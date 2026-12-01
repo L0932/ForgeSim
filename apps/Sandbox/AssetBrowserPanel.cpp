@@ -93,10 +93,33 @@ namespace ForgeSim::Sandbox
             draw->AddImage(ImTextureRef{static_cast<ImTextureID>(preview->texture->Handle())}, low, high);
         }
         else DrawAssetBrowserIcon(iconPosition, iconSize, iconType);
-        const ImVec2 textPosition(tiles ? position.x + 4 : iconPosition.x + iconSize + 6,
+        const float textLeft = tiles ? position.x + 4 : iconPosition.x + iconSize + 6;
+        const float textRight = position.x + width - 4;
+        const float availableTextWidth = std::max(0.0f, textRight - textLeft);
+        std::string label = entry.name;
+        float labelWidth = ImGui::CalcTextSize(label.c_str(), nullptr, false).x;
+        if (labelWidth > availableTextWidth)
+        {
+            constexpr const char* ellipsis = "...";
+            std::size_t end = entry.name.size();
+            do
+            {
+                if (end > 0)
+                {
+                    --end;
+                    // Remove one complete UTF-8 code point, never part of it.
+                    while (end > 0 && (static_cast<unsigned char>(entry.name[end]) & 0xC0) == 0x80) --end;
+                }
+                label = entry.name.substr(0, end) + ellipsis;
+                labelWidth = ImGui::CalcTextSize(label.c_str(), nullptr, false).x;
+            } while (end > 0 && labelWidth > availableTextWidth);
+            if (labelWidth > availableTextWidth) { label.clear(); labelWidth = 0; }
+        }
+        const ImVec2 textPosition(tiles ? position.x + (width - labelWidth) * .5f : textLeft,
             tiles ? position.y + 88 : iconPosition.y);
-        draw->PushClipRect(textPosition, ImVec2(position.x + width - 3, position.y + height), true);
-        draw->AddText(textPosition, ImGui::GetColorU32(entry.available ? ImGuiCol_Text : ImGuiCol_TextDisabled), entry.name.c_str());
+        draw->PushClipRect(ImVec2(textLeft, textPosition.y),
+            ImVec2(std::max(textLeft, textRight), position.y + height), true);
+        draw->AddText(textPosition, ImGui::GetColorU32(entry.available ? ImGuiCol_Text : ImGuiCol_TextDisabled), label.c_str());
         draw->PopClipRect();
         if (hovered)
         {
