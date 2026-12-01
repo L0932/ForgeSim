@@ -9,9 +9,10 @@ contains the detailed implementation record.
 
 ### Added
 
-- Add a read-only Asset Browser under View with project folder navigation,
-  breadcrumbs, refresh, and model-file labels. Cache directory listings and
-  prevent navigation through links outside the active asset root (#125).
+- Add an Asset Browser under View with project folder navigation, breadcrumbs,
+  refresh, model-file labels and viewport drag-and-drop importing. Place models
+  at the cursor's ground-plane intersection, preserve the camera view, and
+  support import undo/redo. Reject stale or outside-project drag references (#125).
 
 ## [0.1.0-preview.12] - 2026-11-25
 

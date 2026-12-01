@@ -1,4 +1,5 @@
 #include "AssetBrowserPanel.hpp"
+#include "ModelAssetDrag.hpp"
 #include <imgui.h>
 
 namespace ForgeSim::Sandbox
@@ -96,12 +97,20 @@ namespace ForgeSim::Sandbox
                         while (clipper.Step()) for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
                         {
                             const auto& entry = listing.entries[static_cast<std::size_t>(i)];
-                            ImGui::PushID(i);
+                            const auto entryId = AssetBrowserText(entry.path);
+                            ImGui::PushID(entryId.c_str());
                             ImGui::BeginDisabled(!entry.available);
                             const auto label = std::string(entry.directory ? "[Folder] " : entry.model ? "[Model] " : "[File] ") + entry.name;
                             ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
                             if (entry.directory && entry.available && ImGui::IsItemHovered() &&
                                 ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) m_Browser.Navigate(entry.path);
+                            if (entry.model && entry.available && ImGui::BeginDragDropSource())
+                            {
+                                const auto payload = EncodeModelAssetDrag(m_Browser.Root(), entry.path);
+                                ImGui::SetDragDropPayload(ModelAssetDragType, payload.data(), payload.size(), ImGuiCond_Once);
+                                ImGui::TextUnformatted(entry.name.c_str());
+                                ImGui::EndDragDropSource();
+                            }
                             ImGui::EndDisabled();
                             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
                                 ImGui::SetTooltip("%s", entry.available ? AssetBrowserText(entry.path).c_str() :

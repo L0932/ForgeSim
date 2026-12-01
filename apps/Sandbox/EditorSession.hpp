@@ -52,7 +52,8 @@ namespace ForgeSim::Sandbox
             const std::filesystem::path& path,
             const std::filesystem::path& bundledRoot) const;
 
-        [[nodiscard]] EditorSession PrepareImportModel(const std::filesystem::path& path) const;
+        [[nodiscard]] EditorSession PrepareImportModel(const std::filesystem::path& path,
+            bool preserveProjectRoot = false) const;
 
         // Save requires an existing scene path.
         void Save();

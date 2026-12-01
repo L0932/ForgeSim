@@ -1,6 +1,8 @@
 #pragma once
 
 #include <glm/vec2.hpp>
+#include <filesystem>
+#include <optional>
 
 #include <ForgeSim/Platform/GlfwWindow.hpp>
 
@@ -35,6 +37,9 @@ namespace ForgeSim::Sandbox
             const glm::vec2& framebufferScale);
 
         void DrawImage(unsigned int textureHandle);
+        // Call immediately after DrawImage: the image is the only drop target.
+        [[nodiscard]] std::optional<std::filesystem::path> AcceptModelDrop(
+            const std::filesystem::path& root, bool allowed);
         [[nodiscard]] bool Maximized() const noexcept { return m_Maximized; }
         void SetMaximized(bool maximized) noexcept
         { if(m_Maximized!=maximized) { m_Maximized=maximized;m_FocusRequested=true; } }
@@ -42,6 +47,7 @@ namespace ForgeSim::Sandbox
 
     private:
         SceneViewportState m_State;
+        bool m_ImageDrawn = false;
         bool m_Maximized=false,m_ToggleMaximizeAfterFrame=false,m_FocusRequested=false;
     };
 }

@@ -19,6 +19,26 @@ from the file list; they are omitted from the folder tree to avoid recursive
 link cycles. Tree expansion is limited to 32 levels; deeper folders remain
 accessible through the file list.
 
-This first increment provides browsing only. Continue using **File > Import
-Model** to import assets. Drag-and-drop model importing, cursor placement, and
-undoable import creation are the next increments of #125.
+Drag a **[Model]** entry into the Scene image to import an independent instance.
+The authored model origin is placed where the cursor ray meets the ground plane
+(y=0); authored scale and pivot are preserved. This does not snap the model's
+lowest point onto the ground. Rays parallel to the ground, pointing away from it,
+or intersecting more than 10,000 world units away use a fallback position three
+world units ahead of the camera.
+
+Imports preserve the current camera pose, clipping and movement speed, select
+the new instance, and mark the scene modified. **Undo** removes the instance and
+restores the previous selection; **Redo** restores its identity and placement.
+Existing history and resources referenced by it remain available. Repeated drops
+of the same model produce independently editable instances sharing immutable
+source resources.
+
+Drops are accepted only on the Scene image, while no scene operation or transform
+edit is pending. Unsupported files, cancelled drags, unavailable sources and drags
+from a different project are ignored. Model loading failures are reported through
+the existing scene message/Console and leave authored scene content unchanged.
+Imports load synchronously using the existing progress display.
+
+**File > Import Model** remains available and now also supports undo/redo while
+preserving the camera view. It retains its existing placement beside current
+objects. This browser does not copy assets or modify files.

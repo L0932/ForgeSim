@@ -11,14 +11,14 @@
 
 namespace ForgeSim::Sandbox
 {
-    EditorSession EditorSession::PrepareImportModel(const std::filesystem::path& path) const
+    EditorSession EditorSession::PrepareImportModel(const std::filesystem::path& path, bool preserveProjectRoot) const
     {
         auto extension = path.extension().string();
         std::transform(extension.begin(), extension.end(), extension.begin(),
             [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         if (extension != ".glb" && extension != ".gltf")
             throw std::invalid_argument("Import Model supports .glb and .gltf files.");
-        const bool adoptRoot = !m_Scene.HasAllocatedObjectIds() && !m_ScenePath &&
+        const bool adoptRoot = !preserveProjectRoot && !m_Scene.HasAllocatedObjectIds() && !m_ScenePath &&
             m_Scene.RenderingSettings().environmentSource != SceneEnvironmentSource::ProjectAsset;
         ModelImportLocation location;
         try { location = ResolveModelImportLocation(path,
