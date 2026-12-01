@@ -79,6 +79,11 @@ namespace ForgeSim::Sandbox
     public:
         [[nodiscard]] bool ConsoleWantsKeyboard() const noexcept { return m_Console.WantsKeyboard() || m_SampleBrowserFocused || m_AssetBrowser.WantsKeyboard(); }
 
+        [[nodiscard]] bool BlocksViewportNavigation() const noexcept
+        {
+            return m_Console.WantsKeyboard() || m_SampleBrowserFocused;
+        }
+
         void RegisterConsoleCommand(std::string name, std::string description, std::string usage,
             std::size_t minimumArguments, std::size_t maximumArguments, ConsoleCommands::Handler handler)
         {

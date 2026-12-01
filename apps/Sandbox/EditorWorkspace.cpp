@@ -117,6 +117,7 @@ namespace ForgeSim::Sandbox
 
         ImGui::DockBuilderDockWindow("Scene", center);
         ImGui::DockBuilderDockWindow("Hierarchy", leftTop);
+        ImGui::DockBuilderDockWindow("Asset Browser", console);
         ImGui::DockBuilderDockWindow("Console###Scene File", console);
         ImGui::DockBuilderDockWindow("ForgeSim Debug", leftBottom);
         ImGui::DockBuilderDockWindow("Inspector", right);

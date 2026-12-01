@@ -733,7 +733,7 @@ namespace ForgeSim::Sandbox
 			const bool previouslyNavigating = viewportNavigationActive;
 
 			if (!rightMouseDown ||
-                sceneFilePanel.ConsoleWantsKeyboard() ||
+                sceneFilePanel.BlocksViewportNavigation() ||
 				changePending ||
 				!viewport.IsDrawable())
 			{
@@ -916,7 +916,7 @@ namespace ForgeSim::Sandbox
             {
                 const auto orbitBounds = getSelectionBounds();
                 if (!orbitBounds) selectionOrbit.Stop();
-                else if (!changePending && viewport.IsDrawable() && !sceneFilePanel.ConsoleWantsKeyboard() &&
+                else if (!changePending && viewport.IsDrawable() && !sceneFilePanel.BlocksViewportNavigation() &&
                     !transformEditor.IsActive() && !leftMouseDown && !ImGui::IsAnyItemActive() &&
                     !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr,
                         ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))

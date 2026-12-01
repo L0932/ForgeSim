@@ -12,7 +12,7 @@ namespace ForgeSim::Sandbox
     private:
         void DrawFolder(const std::filesystem::path& folder, unsigned depth);
         AssetBrowser m_Browser;
-        bool m_Open = false;
+        bool m_Open = true;
         bool m_Focused = false;
     };
 }
