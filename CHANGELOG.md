@@ -5,6 +5,14 @@ This file records meaningful changes in published ForgeSim releases.
 Changes under Unreleased have not yet been published. Git history
 contains the detailed implementation record.
 
+## [Unreleased]
+
+### Added
+
+- Add a read-only Asset Browser under View with project folder navigation,
+  breadcrumbs, refresh, and model-file labels. Cache directory listings and
+  prevent navigation through links outside the active asset root (#125).
+
 ## [0.1.0-preview.12] - 2026-11-25
 
 ### Fixed

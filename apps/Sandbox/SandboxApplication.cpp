@@ -643,7 +643,8 @@ namespace ForgeSim::Sandbox
 									? "opening another scene"
 									: "closing",
                         .recoveryMessage = assetRecoveryMessage,
-                        .canLocateModel = !missingModelReference.empty()
+                        .canLocateModel = !missingModelReference.empty(),
+                        .projectRoot = m_EditorSession->ProjectRoot()
 					});
 
 			TransformEditorUIState editorUI =

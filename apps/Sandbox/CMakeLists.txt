@@ -65,6 +65,9 @@ target_sources(
 		Main.cpp
 		EditorSession.hpp
         EditorSession.cpp
+        AssetBrowser.hpp
+        AssetBrowserPanel.hpp
+        AssetBrowserPanel.cpp
 		EditorWorkspace.hpp
 		EditorWorkspace.cpp
         EditorTheme.hpp
