@@ -68,6 +68,8 @@ target_sources(
         AssetBrowser.hpp
         AssetBrowserPanel.hpp
         AssetBrowserPanel.cpp
+        AssetBrowserIcons.hpp
+        AssetBrowserThumbnails.hpp
         ModelAssetDrag.hpp
         ModelDropPlacement.hpp
 		EditorWorkspace.hpp

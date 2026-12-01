@@ -43,6 +43,15 @@ int main()
         Require(listing.entries.front().directory, "Directories must sort first");
         Require(std::count_if(listing.entries.begin(), listing.entries.end(),
             [](const auto& e) { return e.model; }) == 3, "Model extension/UTF-8 classification failed");
+        std::ofstream(root / "texture.PNG") << "fixture";
+        browser.Refresh();
+        const auto& withImage = browser.Listing(browser.Root());
+        Require(std::count_if(withImage.entries.begin(), withImage.entries.end(),
+            [](const auto& e) { return e.image && !e.model && !e.directory; }) == 1,
+            "Image classification failed");
+        fs::remove(root / "texture.PNG");
+        browser.Refresh();
+        static_cast<void>(browser.Listing(browser.Root()));
         Require(!browser.Contains(outside), "Sibling prefix escaped root");
         Require(!browser.Navigate(root / ".." / "project-other"), "Parent traversal escaped root");
         Require(browser.Navigate(root / "models" / "nested"), "Nested navigation failed");

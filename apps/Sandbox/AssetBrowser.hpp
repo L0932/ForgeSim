@@ -22,6 +22,7 @@ namespace ForgeSim::Sandbox
         bool directory = false;
         bool model = false;
         bool available = true;
+        bool image = false;
     };
 
     struct AssetBrowserListing
@@ -105,7 +106,10 @@ namespace ForgeSim::Sandbox
                     listing.entries.push_back({path, AssetBrowserText(path.filename()), isDirectory,
                         !statusError && std::filesystem::is_regular_file(status) &&
                             (extension == ".glb" || extension == ".gltf"),
-                        !statusError && Contains(path)});
+                        !statusError && Contains(path),
+                        !statusError && std::filesystem::is_regular_file(status) &&
+                            (extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
+                             extension == ".bmp" || extension == ".tga" || extension == ".gif")});
                     it.increment(error);
                 }
                 if (error && listing.error.empty()) listing.error = "Folder read interrupted: " + error.message();

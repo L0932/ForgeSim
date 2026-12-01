@@ -1,5 +1,6 @@
 #include "AssetBrowserPanel.hpp"
 #include "ModelAssetDrag.hpp"
+#include "AssetBrowserIcons.hpp"
 #include <imgui.h>
 
 namespace ForgeSim::Sandbox
@@ -22,7 +23,13 @@ namespace ForgeSim::Sandbox
         // Limit expansion and exclude aliases from the tree to prevent link cycles.
         if (depth >= 32) flags |= ImGuiTreeNodeFlags_Leaf;
         const auto name = folder == m_Browser.Root() ? std::string{"Project"} : AssetBrowserText(folder.filename());
-        const bool open = ImGui::TreeNodeEx("folder", flags, "[Folder] %s", name.c_str());
+        const bool open = ImGui::TreeNodeEx("folder", flags, " ");
+        const auto row = ImGui::GetItemRectMin();
+        const float iconSize = ImGui::GetFontSize();
+        const ImVec2 icon(row.x + ImGui::GetTreeNodeToLabelSpacing(), row.y + ImGui::GetStyle().FramePadding.y);
+        DrawAssetBrowserIcon(icon, iconSize, AssetBrowserIcon::Folder);
+        ImGui::GetWindowDrawList()->AddText(ImVec2(icon.x + iconSize + 5, icon.y),
+            ImGui::GetColorU32(ImGuiCol_Text), name.c_str());
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) m_Browser.Navigate(folder);
         if (open)
         {
@@ -43,17 +50,86 @@ namespace ForgeSim::Sandbox
         ImGui::PopID();
     }
 
+    void AssetBrowserPanel::DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles)
+    {
+        const auto entryId = AssetBrowserText(entry.path);
+        ImGui::PushID(entryId.c_str());
+        ImGui::BeginDisabled(!entry.available);
+        const auto position = ImGui::GetCursorScreenPos();
+        const float height = tiles ? 96.0f + ImGui::GetTextLineHeight() : ImGui::GetFrameHeight();
+        if (ImGui::Selectable("##Entry", entry.path == m_Selected, ImGuiSelectableFlags_AllowDoubleClick,
+            ImVec2(width, height))) m_Selected = entry.path;
+        const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+        if (entry.directory && entry.available && hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+            m_Browser.Navigate(entry.path);
+        if (entry.model && entry.available && ImGui::BeginDragDropSource())
+        {
+            const auto payload = EncodeModelAssetDrag(m_Browser.Root(), entry.path);
+            ImGui::SetDragDropPayload(ModelAssetDragType, payload.data(), payload.size(), ImGuiCond_Once);
+            ImGui::TextUnformatted(entry.name.c_str());
+            ImGui::EndDragDropSource();
+        }
+        ImGui::EndDisabled();
+        const auto iconType = entry.directory ? AssetBrowserIcon::Folder : entry.model ? AssetBrowserIcon::Model :
+            entry.image ? AssetBrowserIcon::Image : AssetBrowserIcon::File;
+        const float iconSize = tiles ? std::clamp(width - 8, 16.0f, 72.0f) : ImGui::GetFontSize();
+        const ImVec2 iconPosition(position.x + (tiles ? std::max(0.0f, (width - iconSize) * .5f) : 3),
+            position.y + (tiles ? 8 : ImGui::GetStyle().FramePadding.y));
+        const auto* preview = entry.image && entry.available ? m_Thumbnails.Request(entry.path, m_Browser.Root()) : nullptr;
+        auto* draw = ImGui::GetWindowDrawList();
+        if (preview && preview->texture)
+        {
+            const float w = preview->aspect >= 1 ? iconSize : iconSize * preview->aspect;
+            const float h = preview->aspect >= 1 ? iconSize / preview->aspect : iconSize;
+            const ImVec2 low(iconPosition.x + (iconSize - w) * .5f, iconPosition.y + (iconSize - h) * .5f);
+            const ImVec2 high(low.x + w, low.y + h);
+            for (float y = low.y; y < high.y; y += 8)
+            for (float x = low.x; x < high.x; x += 8)
+            {
+                const bool dark = (static_cast<int>((x - low.x) / 8) + static_cast<int>((y - low.y) / 8)) % 2 != 0;
+                draw->AddRectFilled(ImVec2(x, y), ImVec2(std::min(x + 8, high.x), std::min(y + 8, high.y)),
+                    ImGui::GetColorU32(dark ? ImGuiCol_FrameBg : ImGuiCol_WindowBg));
+            }
+            draw->AddImage(ImTextureRef{static_cast<ImTextureID>(preview->texture->Handle())}, low, high);
+        }
+        else DrawAssetBrowserIcon(iconPosition, iconSize, iconType);
+        const ImVec2 textPosition(tiles ? position.x + 4 : iconPosition.x + iconSize + 6,
+            tiles ? position.y + 88 : iconPosition.y);
+        draw->PushClipRect(textPosition, ImVec2(position.x + width - 3, position.y + height), true);
+        draw->AddText(textPosition, ImGui::GetColorU32(entry.available ? ImGuiCol_Text : ImGuiCol_TextDisabled), entry.name.c_str());
+        draw->PopClipRect();
+        if (hovered)
+        {
+            ImGui::BeginTooltip();
+            ImGui::TextUnformatted(entry.name.c_str());
+            ImGui::TextUnformatted(entry.available ? entryId.c_str() : "Unavailable or outside the active asset root.");
+            if (entry.image && entry.available)
+                ImGui::TextWrapped("%s", preview ? preview->message.empty() ? "Image preview" : preview->message.c_str() : "Loading preview...");
+            ImGui::EndTooltip();
+        }
+        ImGui::PopID();
+    }
+
     void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
     {
         m_Focused = false;
+        if (root != m_ThumbnailRoot)
+        {
+            m_ThumbnailRoot = root;
+            m_Thumbnails.Reset();
+            m_Selected.clear();
+        }
         m_Browser.SetRoot(root);
         if (!m_Open) return;
+        m_Thumbnails.BeginFrame();
         ImGui::SetNextWindowSize(ImVec2(720, 320), ImGuiCond_FirstUseEver);
         if (ImGui::Begin("Asset Browser", &m_Open))
         {
             m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
             ImGui::BeginDisabled(!interactionAllowed);
-            if (ImGui::Button("Refresh")) m_Browser.Refresh();
+            if (ImGui::Button("Refresh")) { m_Browser.Refresh(); m_Thumbnails.Reset(); }
+            ImGui::SameLine();
+            if (ImGui::Button(m_ThumbnailView ? "List" : "Thumbnails")) m_ThumbnailView = !m_ThumbnailView;
             ImGui::SameLine();
             ImGui::TextWrapped("Asset root: %s", AssetBrowserText(root).c_str());
             if (!m_Browser.Error().empty()) ImGui::TextWrapped("%s", m_Browser.Error().c_str());
@@ -92,30 +168,28 @@ namespace ForgeSim::Sandbox
                         const auto& listing = m_Browser.Listing(m_Browser.Current());
                         if (!listing.error.empty()) ImGui::TextWrapped("%s", listing.error.c_str());
                         if (listing.entries.empty() && listing.error.empty()) ImGui::TextUnformatted("This folder is empty.");
-                        ImGuiListClipper clipper;
-                        clipper.Begin(static_cast<int>(listing.entries.size()));
-                        while (clipper.Step()) for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+                        const float available = ImGui::GetContentRegionAvail().x;
+                        const int columns = m_ThumbnailView ? std::max(1, static_cast<int>(available / 108.0f)) : 1;
+                        const int count = static_cast<int>(listing.entries.size());
+                        const int rows = (count + columns - 1) / columns;
+                        const float height = m_ThumbnailView ? 96.0f + ImGui::GetTextLineHeight() : ImGui::GetFrameHeight();
+                        if (ImGui::BeginTable("##AssetItems", columns, ImGuiTableFlags_SizingStretchSame))
                         {
-                            const auto& entry = listing.entries[static_cast<std::size_t>(i)];
-                            const auto entryId = AssetBrowserText(entry.path);
-                            ImGui::PushID(entryId.c_str());
-                            ImGui::BeginDisabled(!entry.available);
-                            const auto label = std::string(entry.directory ? "[Folder] " : entry.model ? "[Model] " : "[File] ") + entry.name;
-                            ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
-                            if (entry.directory && entry.available && ImGui::IsItemHovered() &&
-                                ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) m_Browser.Navigate(entry.path);
-                            if (entry.model && entry.available && ImGui::BeginDragDropSource())
+                            ImGuiListClipper clipper;
+                            clipper.Begin(rows);
+                            while (clipper.Step()) for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
                             {
-                                const auto payload = EncodeModelAssetDrag(m_Browser.Root(), entry.path);
-                                ImGui::SetDragDropPayload(ModelAssetDragType, payload.data(), payload.size(), ImGuiCond_Once);
-                                ImGui::TextUnformatted(entry.name.c_str());
-                                ImGui::EndDragDropSource();
+                                ImGui::TableNextRow(ImGuiTableRowFlags_None, height);
+                                for (int column = 0; column < columns; ++column)
+                                {
+                                    const int index = row * columns + column;
+                                    if (index >= count) break;
+                                    ImGui::TableSetColumnIndex(column);
+                                    DrawEntry(listing.entries[static_cast<std::size_t>(index)],
+                                        ImGui::GetContentRegionAvail().x, m_ThumbnailView);
+                                }
                             }
-                            ImGui::EndDisabled();
-                            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                                ImGui::SetTooltip("%s", entry.available ? AssetBrowserText(entry.path).c_str() :
-                                    "Unavailable or points outside the active asset root.");
-                            ImGui::PopID();
+                            ImGui::EndTable();
                         }
                     }
                     ImGui::EndChild();

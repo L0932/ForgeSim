@@ -5,8 +5,24 @@ The header shows that root; switching projects resets the browser location.
 
 Select a folder in the left tree or double-click a folder in the file list.
 Use **Up**, **Project**, or the breadcrumb buttons to navigate. Model files
-(`.glb` and `.gltf`, case-insensitive) are labeled **[Model]**; other files remain
-visible with **[File]** labels. Browsing does not modify files or scene content.
+(`.glb` and `.gltf`, case-insensitive) use cube icons. Folders use folder icons;
+other files remain visible with document icons. Browsing does not modify files
+or scene content.
+
+The file area opens as a thumbnail grid. Use **List** / **Thumbnails** to switch
+views. PNG, JPEG, BMP, TGA, and first-frame GIF images receive filtered previews,
+with checkerboard backgrounds for transparency. Hover to see the full filename,
+path, and any preview error. Unsupported files keep generic icons. Previews show
+source image values without scene lighting, material factors, or tone mapping.
+
+Only visible entries request previews. One worker decodes at a time; GPU uploads
+and resource disposal stay on the editor thread. The cache holds at most 128
+96-pixel thumbnails (roughly 6 MiB of RGBA textures including mipmaps). Preview
+inputs are limited to 32 MiB encoded and 16 million source pixels; larger or
+unreadable images keep placeholders. Refresh clears successful and failed preview
+entries. Project switches discard stale worker results and release cached textures.
+The decoder temporarily holds source pixels; the thumbnail cache is not a cap on
+all decoder working memory.
 
 Directory listings are cached, and large file lists use clipped rows. Click
 **Refresh** after changing files outside ForgeSim. Refresh preserves the current

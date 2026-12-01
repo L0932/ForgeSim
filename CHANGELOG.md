@@ -13,6 +13,9 @@ contains the detailed implementation record.
   refresh, model-file labels and viewport drag-and-drop importing. Place models
   at the cursor's ground-plane intersection, preserve the camera view, and
   support import undo/redo. Reject stale or outside-project drag references (#125).
+- Show folder/model/file icons and a thumbnail grid in Asset Browser, with a List
+  toggle, background image decoding, bounded preview caching, and image-size
+  limits. Clear previews on Refresh and project changes (#125).
 
 ## [0.1.0-preview.12] - 2026-11-25
 

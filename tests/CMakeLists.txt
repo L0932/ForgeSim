@@ -1777,3 +1777,20 @@ target_compile_features(ForgeSimModelAssetDropTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimModelAssetDropTests)
 set_target_properties(ForgeSimModelAssetDropTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.ModelAssetDrop COMMAND ForgeSimModelAssetDropTests)
+
+add_executable(ForgeSimImageThumbnailTests ImageThumbnailTest.cpp)
+target_link_libraries(ForgeSimImageThumbnailTests PRIVATE ForgeSim::Assets)
+target_compile_features(ForgeSimImageThumbnailTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimImageThumbnailTests)
+set_target_properties(ForgeSimImageThumbnailTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Assets.ImageThumbnail COMMAND ForgeSimImageThumbnailTests)
+
+add_executable(ForgeSimAssetBrowserThumbnailCacheTests AssetBrowserThumbnailCacheTest.cpp)
+target_include_directories(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE
+    "${PROJECT_SOURCE_DIR}/apps/Sandbox"
+    "${PROJECT_SOURCE_DIR}/engine/Renderer/OpenGL/include")
+target_link_libraries(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE ForgeSim::Assets)
+target_compile_features(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimAssetBrowserThumbnailCacheTests)
+set_target_properties(ForgeSimAssetBrowserThumbnailCacheTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Sandbox.AssetBrowserThumbnailCache COMMAND ForgeSimAssetBrowserThumbnailCacheTests)
