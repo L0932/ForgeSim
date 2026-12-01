@@ -156,8 +156,6 @@ namespace ForgeSim::Sandbox
             if (ImGui::Button("Refresh")) { m_Browser.Refresh(); m_Thumbnails.Reset(); }
             ImGui::SameLine();
             if (ImGui::Button(m_ThumbnailView ? "List" : "Thumbnails")) m_ThumbnailView = !m_ThumbnailView;
-            ImGui::SameLine();
-            ImGui::TextWrapped("Asset root: %s", AssetBrowserText(root).c_str());
             if (!m_Browser.Error().empty()) ImGui::TextWrapped("%s", m_Browser.Error().c_str());
             if (!m_Browser.Root().empty())
             {

@@ -140,6 +140,7 @@ namespace ForgeSim::Sandbox
         std::string m_PresentationMessage;
 
 		bool m_IsVisible = true;
+        bool m_ResetSectionState = true;
 		Renderer::FxaaSettings m_FxaaSettings{};
 		bool m_RuntimeDiagnosticsEnabled = false;
 
