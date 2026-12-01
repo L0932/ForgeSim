@@ -18,7 +18,8 @@ namespace ForgeSim::Sandbox
     {
         const auto key = AssetBrowserText(folder);
         ImGui::PushID(key.c_str());
-        auto flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+        auto flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth |
+            ImGuiTreeNodeFlags_FramePadding;
         if (folder == m_Browser.Current()) flags |= ImGuiTreeNodeFlags_Selected;
         // Limit expansion and exclude aliases from the tree to prevent link cycles.
         if (depth >= 32) flags |= ImGuiTreeNodeFlags_Leaf;
@@ -26,7 +27,9 @@ namespace ForgeSim::Sandbox
         const bool open = ImGui::TreeNodeEx("folder", flags, " ");
         const auto row = ImGui::GetItemRectMin();
         const float iconSize = ImGui::GetFontSize();
-        const ImVec2 icon(row.x + ImGui::GetTreeNodeToLabelSpacing(), row.y + ImGui::GetStyle().FramePadding.y);
+        const float rowHeight = ImGui::GetItemRectSize().y;
+        const float contentTop = row.y + std::max(0.0f, (rowHeight - iconSize) * .5f);
+        const ImVec2 icon(row.x + ImGui::GetTreeNodeToLabelSpacing(), contentTop);
         DrawAssetBrowserIcon(icon, iconSize, AssetBrowserIcon::Folder);
         ImGui::GetWindowDrawList()->AddText(ImVec2(icon.x + iconSize + 5, icon.y),
             ImGui::GetColorU32(ImGuiCol_Text), name.c_str());
