@@ -61,7 +61,15 @@ namespace ForgeSim::Sandbox
         if (explicitRoot)
             return {ExistingDirectory(*explicitRoot), SceneAssetRootSource::ExplicitOverride, std::nullopt};
 
-        auto directory = scene.parent_path();
+        return ResolveSceneSaveAssetRoot(scene, legacyRoot);
+    }
+    SceneAssetRoot ResolveSceneSaveAssetRoot(
+        const std::filesystem::path& scenePath,
+        const std::filesystem::path& legacyRoot)
+    {
+        if (scenePath.empty() || scenePath.filename().empty())
+            throw std::invalid_argument("Save destination must name a scene file.");
+        auto directory = fs::weakly_canonical(fs::absolute(scenePath)).parent_path();
         for (;;)
         {
             const auto manifest = directory / "ForgeSim.project.json";
@@ -75,4 +83,5 @@ namespace ForgeSim::Sandbox
         }
         return {ExistingDirectory(legacyRoot), SceneAssetRootSource::LegacyFallback, std::nullopt};
     }
+
 }

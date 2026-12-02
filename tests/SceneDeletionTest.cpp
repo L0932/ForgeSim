@@ -353,6 +353,35 @@ namespace
             "Browser import changed the active project root");
     }
 
+    void TestCrossProjectSave(const fs::path& root)
+    {
+        TemporaryDirectory destination;
+        std::ofstream(destination.path / "ForgeSim.project.json") << R"({"version":1,"assetRoot":"."})";
+        EditorSession session(SceneDocument{}, root);
+        auto imported = session.PrepareImportModel(root / "model.glb", true);
+        imported = imported.PrepareImportModel(root / "model.glb", true);
+        imported = imported.PrepareImportModel(root / "model.glb", true);
+        const auto output = destination.path / "helmets.scene.json";
+        std::ofstream(output) << "preserve existing file";
+        bool failed = false;
+        try { imported.SaveAs(output); } catch (const std::runtime_error&) { failed = true; }
+        Require(failed && !imported.ScenePath() && imported.HasUnsavedChanges() &&
+            imported.Scene().Objects().size() == 3 && imported.ProjectRoot() == fs::canonical(root),
+            "Cross-project Save As must reject before changing the session");
+        std::ifstream original(output); std::string text; std::getline(original, text);
+        Require(text == "preserve existing file", "Rejected Save As overwrote the destination");
+        original.close();
+        const auto valid = root / "helmets.scene.json";
+        imported.SaveAs(valid);
+        Require(imported.PrepareOpen(valid, root).Scene().Objects().size() == 3,
+            "Saving/reopening within the original root lost repeated model instances");
+        EditorSession empty(SceneDocument{}, root);
+        empty.SaveAs(destination.path / "empty.scene.json");
+        Require(empty.ProjectRoot() == fs::canonical(destination.path), "Empty scene did not adopt destination project");
+        Require(empty.PrepareOpen(destination.path / "empty.scene.json").Scene().Objects().empty(),
+            "Saved empty destination project could not reopen");
+    }
+
     void TestRootRetention(const fs::path& root)
     {
         TemporaryDirectory outside;
@@ -384,6 +413,7 @@ int main()
         TestLightDeletion(root);
         TestRootRetention(root);
         TestImportHistory(root);
+        TestCrossProjectSave(root);
         TestMixedTransformAndDeletion(root);
         TestLightCreation(root);
         std::cout << "Light creation/deletion, undo/redo, visibility, IDs, root retention, and persistence passed\n";

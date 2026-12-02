@@ -3,6 +3,7 @@
 #include "ModelImportLocation.hpp"
 #include "SceneDocumentIO.hpp"
 #include "SceneSerializer.hpp"
+#include "SceneAssetRoot.hpp"
 
 #include <stdexcept>
 #include <algorithm>
@@ -222,10 +223,22 @@ namespace ForgeSim::Sandbox
             std::filesystem::absolute(destination).lexically_normal()
         };
 
-        SaveSceneDocument(
-            document,
-            *scenePath,
-            m_ProjectRoot);
+        auto saveRoot = ResolveSceneSaveAssetRoot(*scenePath, m_ProjectRoot).root;
+        const bool rootChanged = !std::filesystem::equivalent(saveRoot, m_ProjectRoot);
+        if (rootChanged && (m_Scene.HasAllocatedObjectIds() ||
+            document.rendering.environmentSource == SceneEnvironmentSource::ProjectAsset))
+        {
+            throw std::runtime_error("Cannot save this scene into a project with a different asset root. "
+                "Current asset root: " + m_ProjectRoot.string() + ". Destination asset root: " +
+                saveRoot.string() + ". Save inside the current project, or import/copy the models and "
+                "their dependencies into the destination project first. Save As does not copy assets.");
+        }
+        // An untouched empty scene can establish its destination project safely.
+        // Allocated object IDs also protect assets retained by undo history.
+        auto sceneDirectory = rootChanged ? saveRoot / "scenes" : m_DefaultSceneDirectory;
+        SaveSceneDocument(document, *scenePath, saveRoot);
+        m_ProjectRoot.swap(saveRoot);
+        m_DefaultSceneDirectory.swap(sceneDirectory);
 
         m_ChangeBaseline.swap(changeBaseline);
         m_ScenePath.swap(scenePath);

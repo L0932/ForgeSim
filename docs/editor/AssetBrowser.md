@@ -58,3 +58,18 @@ Imports load synchronously using the existing progress display.
 **File > Import Model** remains available and now also supports undo/redo while
 preserving the camera view. It retains its existing placement beside current
 objects. This browser does not copy assets or modify files.
+
+## Saving to another project
+
+Model paths are relative to the active asset root. **Save As** writes the scene
+file; it does not copy models, external glTF buffers/textures, or height images.
+A scene with imported objects cannot be saved beneath a different project's
+manifest while retaining its old references. The editor reports both roots before
+writing anything. Save within the current project, or import/copy the assets into
+the destination project first. An untouched empty scene can adopt the destination
+project root. Full asset collection/project transfer is tracked separately (#145).
+
+For an existing scene saved with a mismatched root, use **Choose asset folder**
+in recovery to select the original root (the folder containing the stored model
+reference). Then save a corrected copy within that project. Selecting the model's
+immediate folder is insufficient when its stored reference includes parent folders.
