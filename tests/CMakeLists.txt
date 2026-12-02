@@ -1810,9 +1810,19 @@ forgesim_set_project_warnings(ForgeSimProjectFolderTests)
 set_target_properties(ForgeSimProjectFolderTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.ProjectFolder COMMAND ForgeSimProjectFolderTests)
 
-add_executable(ForgeSimSceneAssetTransferTests SceneAssetTransferTest.cpp ../apps/Sandbox/SceneAssetTransfer.cpp)
+add_executable(ForgeSimSceneAssetTransferTests SceneAssetTransferTest.cpp
+    ../apps/Sandbox/Transform.cpp
+    ../apps/Sandbox/SceneAssetTransfer.cpp
+    ../apps/Sandbox/SceneAssetRoot.cpp
+    ../apps/Sandbox/SceneDocumentIO.cpp
+    ../apps/Sandbox/SceneSerializer.cpp
+    ../apps/Sandbox/SceneCameraValidation.cpp
+    ../apps/Sandbox/SceneDocumentValidation.cpp
+    ../apps/Sandbox/SceneLightValidation.cpp
+    ../apps/Sandbox/SceneRenderingValidation.cpp
+)
 target_include_directories(ForgeSimSceneAssetTransferTests PRIVATE ../apps/Sandbox)
-target_link_libraries(ForgeSimSceneAssetTransferTests PRIVATE ForgeSim::Assets glm::glm-header-only)
+target_link_libraries(ForgeSimSceneAssetTransferTests PRIVATE ForgeSim::Assets glm::glm-header-only nlohmann_json::nlohmann_json)
 target_compile_definitions(ForgeSimSceneAssetTransferTests PRIVATE GLM_ENABLE_EXPERIMENTAL)
 target_compile_features(ForgeSimSceneAssetTransferTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimSceneAssetTransferTests)

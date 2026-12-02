@@ -1,4 +1,7 @@
 #include "SceneAssetTransfer.hpp"
+#include "SceneSaveDestination.hpp"
+#include "SceneDocumentIO.hpp"
+#include "SceneSerializer.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -44,6 +47,7 @@ int main()
         {
             SceneObjectData object;
             object.id = id;
+            object.name = "Helmet " + std::to_string(id);
             object.modelPath = "models/Helmet/Helmet.gltf";
             MaterialDisplacement height;
             height.heightAsset = "textures/heights/height.png";
@@ -52,7 +56,7 @@ int main()
             scene.objects.push_back(object);
         }
         SceneObjectData cube;
-        cube.id = 4; cube.modelPath = std::string{BuiltinCubeReference};
+        cube.id = 4; cube.name = "Cube"; cube.modelPath = std::string{BuiltinCubeReference};
         scene.objects.push_back(cube);
         scene.rendering.environmentSource = SceneEnvironmentSource::ProjectAsset;
         scene.rendering.environmentAsset = "environments/sky.hdr";
@@ -113,15 +117,42 @@ int main()
         }
         catch (const std::runtime_error&) { saveRejected = true; }
         Require(saveRejected && !fs::exists(discarded), "Exception did not roll back staged files.");
+        // A new project manifest also rolls back if a later scene save fails.
+        {
+            auto staged = StageSceneAssetTransfer(scene, root, destination);
+            staged.CreateProjectManifest();
+            Require(fs::exists(destination / "ForgeSim.project.json"), "Manifest not staged.");
+            Write(destination / "existing.scene.json", "sentinel");
+            Reject([&] { SaveSceneDocument(staged.Document(), destination / "missing/test.scene.json", destination); });
+            Require(fs::file_size(destination / "existing.scene.json") == 8, "Failed save changed existing destination.");
+        }
+        Require(!fs::exists(destination / "ForgeSim.project.json"), "Failed save left a new manifest.");
+        Require(ResolveSceneTransferDestination(destination / "new.scene.json", root).createManifest,
+            "Bare external destination silently inherited the source root.");
+        Require(!ResolveSceneTransferDestination(root / "test.scene.json", root).transfer,
+            "Same-project save incorrectly requests transfer.");
         SceneDocument transferred;
         fs::path committed;
         {
             auto staged = StageSceneAssetTransfer(scene, root, destination);
+            staged.CreateProjectManifest();
             transferred = staged.Document();
             committed = staged.Directory();
+            SaveSceneDocument(transferred, destination / "saved.scene.json", destination);
             staged.Commit();
         }
         Require(fs::is_directory(committed), "Committed transfer was removed.");
+        const auto savedDestination = ResolveSceneTransferDestination(destination / "other.scene.json", root);
+        Require(savedDestination.transfer && !savedDestination.createManifest &&
+            fs::equivalent(savedDestination.root, destination), "Saved project root was not discovered.");
+        const auto persisted = LoadSceneDocument(destination / "saved.scene.json", destination);
+        Require(SerializeSceneDocument(persisted) == SerializeSceneDocument(transferred),
+            "Transferred scene did not round-trip through the actual writer/reader.");
+        {
+            auto collision = StageSceneAssetTransfer(scene, root, destination);
+            Reject([&] { collision.CreateProjectManifest(); });
+        }
+        Require(fs::exists(destination / "ForgeSim.project.json"), "Manifest collision deleted existing project metadata.");
         {
             auto second = StageSceneAssetTransfer(scene, root, destination);
             Require(second.Directory() != committed, "Transfer reused an existing directory.");
@@ -139,6 +170,13 @@ int main()
             Reject([&] { (void)StageSceneAssetTransfer(scene, root, unsafe); });
             Require(!fs::exists(root / "scene"), "Transfer escaped destination through a folder link.");
         }
+        const auto nestedProject = temp / "nested-project";
+        fs::create_directories(nestedProject / "data");
+        Write(nestedProject / "ForgeSim.project.json", R"({"version":1,"assetRoot":"data"})");
+        const auto nestedDestination = ResolveSceneTransferDestination(nestedProject / "scene.scene.json", root);
+        Require(nestedDestination.transfer && !nestedDestination.createManifest &&
+            fs::equivalent(nestedDestination.root, nestedProject / "data"),
+            "Destination manifest assetRoot was ignored.");
         SceneDocument empty;
         {
             auto staged = StageSceneAssetTransfer(empty, root, destination);
@@ -148,7 +186,7 @@ int main()
         fs::remove_all(root);
         const auto relocated = temp / "relocated";
         fs::rename(destination, relocated);
-        Require(PlanSceneAssetTransfer(transferred, relocated).files.size() == 5,
+        Require(PlanSceneAssetTransfer(LoadSceneDocument(relocated / "saved.scene.json", relocated), relocated).files.size() == 5,
             "Relocated transferred scene still depends on the original project.");
         fs::remove_all(temp); return 0;
     }

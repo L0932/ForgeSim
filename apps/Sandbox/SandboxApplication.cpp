@@ -1,5 +1,6 @@
 #include "ModelDropPlacement.hpp"
 #include "ModelImportPanel.hpp"
+#include "SceneSaveTransferPanel.hpp"
 #include "ModelImportLocation.hpp"
 #include "ProjectFolder.hpp"
 #include "SceneAssetPath.hpp"
@@ -423,6 +424,8 @@ namespace ForgeSim::Sandbox
         screenshotTools.Initialize();
 		std::string sceneFileMessage;
         ModelImportPanel modelImportPanel;
+        SceneSaveTransferPanel sceneSaveTransferPanel;
+        bool resumePendingAfterTransfer = false;
 
 		enum class PendingSceneAction
 		{
@@ -503,7 +506,7 @@ namespace ForgeSim::Sandbox
 			}
 
 			const bool changePending =
-				pendingAction != PendingSceneAction::None || modelImportPanel.Pending();
+				pendingAction != PendingSceneAction::None || modelImportPanel.Pending() || sceneSaveTransferPanel.Pending();
 
 			m_Renderer.ReloadChangedShaders();
 
@@ -640,7 +643,7 @@ namespace ForgeSim::Sandbox
 						.navigationActive =
 							input.GetMouseButtonState(
 								Platform::MouseButton::Right).held,
-						.confirmationPending = pendingAction != PendingSceneAction::None && !recoveringAssets,
+						.confirmationPending = pendingAction != PendingSceneAction::None && !recoveringAssets && !sceneSaveTransferPanel.Pending(),
 						.pendingActionText =
 							pendingAction == PendingSceneAction::New
 								? "creating a new scene"
@@ -1411,11 +1414,54 @@ namespace ForgeSim::Sandbox
                 copyModelAfterFrame = true;
             }
 
-			if (fileRequest.action != SceneFileAction::None)
+            // Returns false when an explicit asset-transfer confirmation is pending.
+            const auto saveOrRequestTransfer = [&](const std::filesystem::path& path, bool continuePending)
+            {
+                const auto destination = ResolveSceneTransferDestination(path, m_EditorSession->ProjectRoot());
+                if (!destination.transfer)
+                {
+                    m_EditorSession->SaveAs(destination.scenePath);
+                    sceneFileMessage = "Scene saved: " + destination.scenePath.string();
+                    Core::LogInfo(sceneFileMessage);
+                    return true;
+                }
+                if (IsApplicationAssetRoot(destination.root, BundledAssetDirectory().parent_path()))
+                    throw std::runtime_error("Choose a destination project outside the application directory.");
+                auto document = scene.ToDocument();
+                auto plan = PlanSceneAssetTransfer(document, m_EditorSession->ProjectRoot());
+                sceneSaveTransferPanel.Open({std::move(document), std::move(plan), destination,
+                    transformEditor.CanUndo() || transformEditor.CanRedo(), continuePending});
+                return false;
+            };
+            std::optional<SceneSaveTransferRequest> transferAfterFrame;
+            if (const auto choice = sceneSaveTransferPanel.Draw(); choice != SceneSaveTransferChoice::None)
+            {
+                auto request = sceneSaveTransferPanel.Take();
+                if (choice == SceneSaveTransferChoice::Confirm) transferAfterFrame = std::move(request);
+                else if (choice == SceneSaveTransferChoice::ChooseLocation)
+                {
+                    try
+                    {
+                        if (const auto path = ChooseScenePath(true))
+                        {
+                            if (saveOrRequestTransfer(*path, request.continuePending) && request.continuePending)
+                                resumePendingAfterTransfer = true;
+                        }
+                    }
+                    catch (const std::exception& error)
+                    {
+                        sceneFileMessage = "Scene not saved; the previous destination remains unchanged: " + std::string{error.what()};
+                        Core::LogError(sceneFileMessage);
+                    }
+                    static_cast<void>(timer.Restart());
+                }
+            }
+
+			if (fileRequest.action != SceneFileAction::None || resumePendingAfterTransfer)
 			{
 				try
 				{
-					bool completePendingAction = false;
+					bool completePendingAction = std::exchange(resumePendingAfterTransfer, false);
 
 					switch (fileRequest.action)
 					{
@@ -1569,11 +1615,11 @@ namespace ForgeSim::Sandbox
 								break;
 							}
 
-							m_EditorSession->SaveAs(*path);
+                            if (!saveOrRequestTransfer(*path, false)) break;
 						}
 
-						sceneFileMessage = "Scene saved.";
-                        Core::LogInfo("Scene saved: " + m_EditorSession->DisplayName());
+						sceneFileMessage = "Scene saved: " + m_EditorSession->ScenePath()->string();
+                        Core::LogInfo("Scene saved: " + m_EditorSession->ScenePath()->string());
 						break;
 					}
 
@@ -1592,9 +1638,9 @@ namespace ForgeSim::Sandbox
 							break;
 						}
 
-						m_EditorSession->SaveAs(*path);
-						sceneFileMessage = "Scene saved.";
-                        Core::LogInfo("Scene saved: " + m_EditorSession->DisplayName());
+                        if (!saveOrRequestTransfer(*path, false)) break;
+						sceneFileMessage = "Scene saved: " + m_EditorSession->ScenePath()->string();
+                        Core::LogInfo("Scene saved: " + m_EditorSession->ScenePath()->string());
 						break;
 					}
 
@@ -1628,10 +1674,10 @@ namespace ForgeSim::Sandbox
 								break;
 							}
 
-							m_EditorSession->SaveAs(*path);
+                            if (!saveOrRequestTransfer(*path, true)) break;
 						}
 
-                        Core::LogInfo("Scene saved: " + m_EditorSession->DisplayName());
+                        Core::LogInfo("Scene saved: " + m_EditorSession->ScenePath()->string());
 						completePendingAction = true;
 						break;
 					}
@@ -1767,7 +1813,11 @@ namespace ForgeSim::Sandbox
 				}
 				catch (const std::exception& exception)
 				{
-					sceneFileMessage = exception.what();
+                    const bool saveFailed = fileRequest.action == SceneFileAction::Save ||
+                        fileRequest.action == SceneFileAction::SaveAs || fileRequest.action == SceneFileAction::SaveAndContinue;
+                    sceneFileMessage = saveFailed
+                        ? "Scene not saved; previous destination remains unchanged: " + std::string{exception.what()}
+                        : exception.what();
 					Core::LogError(sceneFileMessage);
 				}
 			}
@@ -1782,6 +1832,61 @@ namespace ForgeSim::Sandbox
                 static_cast<std::uint32_t>(framebufferExtent.height),viewport.IsDrawable());
 
 			m_Window.SwapBuffers();
+            if (transferAfterFrame)
+            {
+                bool committed = false;
+                try
+                {
+                    const auto& request = *transferAfterFrame;
+                    const auto currentDestination = ResolveSceneTransferDestination(
+                        request.destination.scenePath, m_EditorSession->ProjectRoot());
+                    if (currentDestination.createManifest != request.destination.createManifest ||
+                        !std::filesystem::equivalent(currentDestination.root, request.destination.root))
+                        throw std::runtime_error("Destination project changed. Choose Save As again.");
+                    if (IsApplicationAssetRoot(currentDestination.root, BundledAssetDirectory().parent_path()))
+                        throw std::runtime_error("Destination project resolves into the application directory.");
+                    auto staged = StageSceneAssetTransfer(request.document,
+                        request.plan.sourceRoot, request.destination.root);
+                    if (request.destination.createManifest) staged.CreateProjectManifest();
+                    EditorSession replacement(staged.Document(), request.destination.root, request.destination.scenePath);
+                    const auto savedMessage = "Scene saved: " + request.destination.scenePath.string();
+                    const auto drawProgress = [this](const Assets::GltfLoadProgress& progress)
+                    { PresentLoadingFrame(m_Window, m_DebugUI, progress); };
+                    m_Renderer.LoadSceneModels(replacement.ProjectRoot(), replacement.Scene().Objects(),
+                        ResolveSceneEnvironment(replacement.Scene().RenderingSettings(), replacement.ProjectRoot(),
+                            BundledAssetDirectory() / "environments"), drawProgress, std::nullopt, false,
+                        [&]
+                        {
+                            // Resources are fully prepared; a save failure leaves old GPU
+                            // bindings, editor state and history intact. No throwing work
+                            // remains in the authored-state commit after the file is saved.
+                            SaveSceneDocument(staged.Document(), request.destination.scenePath, request.destination.root);
+                            *m_EditorSession = std::move(replacement);
+                            staged.Commit();
+                            committed = true;
+                            resumePendingAfterTransfer = request.continuePending;
+                            transformEditor.ClearHistory();
+                        });
+                    inspectorPanel.Reset();
+                    lightPickTargets.clear();
+                    lightDebugBounds = scene.Objects().empty() ? emptyLightDebugBounds :
+                        CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
+                    sceneFilePanel.RefreshAssets();
+                    m_DebugUI.RefreshEnvironmentInput();
+                    sceneFileMessage = savedMessage;
+                    Core::LogInfo(sceneFileMessage);
+                    resumePendingAfterTransfer = request.continuePending;
+                }
+                catch (const std::exception& error)
+                {
+                    sceneFileMessage = committed
+                        ? "Scene saved; editor refresh reported: " + std::string{error.what()}
+                        : "Scene not saved; active scene and previous destination remain unchanged: " + std::string{error.what()};
+                    Core::LogError(sceneFileMessage);
+                }
+                static_cast<void>(timer.Restart());
+            }
+
             if (browseEnvironmentAfterFrame)
             {
                 try

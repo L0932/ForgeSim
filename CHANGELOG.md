@@ -18,6 +18,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Confirm cross-project Save As, collect each scene's model/image dependencies,
+  copy into a fresh destination folder, and rewrite portable references.
+  Stage renderer resources before saving, roll back new files on failure,
+  and require consent for new manifests and clearing old-project undo/redo (#145).
+
 - Keep external HDR and height-image copies out of the application directory.
   Guide users to choose a project folder and refresh Asset Browser after image
   imports (#145).

@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 #include <type_traits>
+#include <fstream>
 
 namespace ForgeSim::Sandbox
 {
@@ -126,6 +127,11 @@ namespace ForgeSim::Sandbox
 
     StagedSceneAssetTransfer::~StagedSceneAssetTransfer()
     {
+        if (m_OwnsManifest)
+        {
+            std::error_code ignored;
+            std::filesystem::remove(m_Manifest, ignored);
+        }
         if (m_OwnsDirectory)
         {
             std::error_code ignored;
@@ -136,10 +142,39 @@ namespace ForgeSim::Sandbox
     StagedSceneAssetTransfer::StagedSceneAssetTransfer(StagedSceneAssetTransfer&& other) noexcept
         : m_Document(std::move(other.m_Document)), m_Root(std::move(other.m_Root)),
           m_Directory(std::move(other.m_Directory)),
-          m_OwnsDirectory(std::exchange(other.m_OwnsDirectory, false))
+          m_OwnsDirectory(std::exchange(other.m_OwnsDirectory, false)),
+          m_Manifest(std::move(other.m_Manifest)),
+          m_OwnsManifest(std::exchange(other.m_OwnsManifest, false))
     {
         static_assert(std::is_nothrow_move_constructible_v<SceneDocument>);
         static_assert(std::is_nothrow_move_constructible_v<std::filesystem::path>);
+    }
+
+    void StagedSceneAssetTransfer::CreateProjectManifest()
+    {
+        if (m_OwnsManifest) return;
+        m_Manifest = m_Root / "ForgeSim.project.json";
+        fs::path temporaryDirectory;
+        for (unsigned suffix = 0; suffix < 10000; ++suffix)
+        {
+            const auto candidate = m_Root / (".forgesim-transfer-manifest-" + std::to_string(suffix));
+            if (fs::create_directory(candidate)) { temporaryDirectory = candidate; break; }
+        }
+        if (temporaryDirectory.empty()) throw std::runtime_error("Cannot prepare project manifest.");
+        struct Cleanup
+        {
+            fs::path path;
+            ~Cleanup() { std::error_code ignored; fs::remove_all(path, ignored); }
+        } cleanup{temporaryDirectory};
+        const auto temporary = temporaryDirectory / "manifest.json";
+        {
+            std::ofstream output{temporary, std::ios::binary};
+            output << "{\n  \"version\": 1,\n  \"assetRoot\": \".\"\n}\n";
+            output.close();
+            if (!output) throw std::runtime_error("Cannot write destination project manifest.");
+        }
+        fs::copy_file(temporary, m_Manifest, fs::copy_options::none);
+        m_OwnsManifest = true;
     }
 
     StagedSceneAssetTransfer StageSceneAssetTransfer(const SceneDocument& document,

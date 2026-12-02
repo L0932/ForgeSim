@@ -41,7 +41,9 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] const std::filesystem::path& Directory() const noexcept { return m_Directory; }
         // Persist copied assets only after the caller successfully saves and
         // commits the replacement session. This never modifies the source.
-        void Commit() noexcept { m_OwnsDirectory = false; }
+        void Commit() noexcept { m_OwnsDirectory = false; m_OwnsManifest = false; }
+        // Explicitly confirmed creation only. Never overwrites a manifest.
+        void CreateProjectManifest();
 
     private:
         StagedSceneAssetTransfer(SceneDocument document, std::filesystem::path destinationRoot);
@@ -51,6 +53,8 @@ namespace ForgeSim::Sandbox
         std::filesystem::path m_Root;
         std::filesystem::path m_Directory;
         bool m_OwnsDirectory = false;
+        std::filesystem::path m_Manifest;
+        bool m_OwnsManifest = false;
     };
 
     // Copies one active scene into a fresh imports/scene[-N] directory beneath

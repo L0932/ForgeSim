@@ -1,8 +1,8 @@
 # Project asset import
 
 Issue #145 begins with a filesystem-only import API in `ForgeSim::Assets`.
-The editor now uses it for external model imports. The existing cross-project
-Save As guard remains in place.
+The editor uses it for external model imports and confirmed cross-project
+Save As. Direct session saves retain their asset-root guard.
 
 `PlanModelImport` reads a glTF 2.0 or GLB document and returns its distinct
 model, buffer, and image files plus their total byte size. Embedded data stays
@@ -61,10 +61,9 @@ thumbnail textures referenced by the current frame's draw commands.
 
 Review startup/sample root policy and complete the installed-build validation.
 
-Cross-project Save As additionally needs collection and reference rewriting
-for all scene models, HDR and displacement images, renderer rebinding, and
-an explicit undo-history policy. Do not remove the current save guard until
-that complete transfer succeeds.
+Cross-project Save As uses the confirmed transfer workflow below. Direct calls
+to `EditorSession::SaveAs` retain the original root guard; only the editor's
+completed staged transfer may replace the session with rewritten references.
 
 ## Scene transfer preflight
 
@@ -78,10 +77,9 @@ count and total bytes for the future copy confirmation.
 Preflight is read-only. It rejects missing files, dependencies outside the source
 root, malformed references, unsupported model dependencies, and ASCII case or
 file/directory path conflicts. It does not copy, rewrite, save, change the active
-root, or modify undo history. The existing Save As guard remains enabled until
-transactional copying and editor confirmation are implemented. Assets retained
-only by undo history are not part of this active-scene plan; the final transfer
-must explicitly preserve/remap that history or obtain consent to clear it.
+root, or modify undo history. The direct Save As guard remains enabled. Assets retained only by undo history
+are not part of this active-scene plan; the editor requires explicit consent
+to clear undo/redo after a successful transfer.
 
 ## Staged scene copying
 
@@ -103,8 +101,41 @@ loading and atomic scene saving before retaining the files. Cleanup never target
 existing destination assets; an empty parent `imports` folder may remain. Cleanup
 uses best-effort filesystem removal if another process locks a staged file.
 
-This is not yet connected to Save As. It does not create or edit project manifests,
-save a scene file, mutate editor state, or manage renderer/undo history. Those
-operations must be integrated before the existing cross-project save guard can
-be relaxed. `Commit()` is the final nonthrowing step after successful saving and
-session preparation; do not expose it as an early editor action.
+The editor connects staging to Save As. `CreateProjectManifest()` stages a new
+version-1 manifest only after explicit consent, without overwriting an existing
+manifest. Destruction also removes this newly created manifest on failure.
+`Commit()` releases cleanup ownership after successful saving; it is never an
+early editor action.
+
+## Cross-project Save As
+
+Save or Save As resolves the selected destination before writing. Existing
+manifests define the destination root. A save outside the current project with
+no discovered manifest proposes its containing folder as a new project, and
+requires consent to create `ForgeSim.project.json`. No existing manifest changes.
+Destinations inside the application directory are rejected for transfers.
+
+The confirmation shows source/destination roots, scene filename, distinct model
+count, file count and total bytes. It offers copying and saving, choosing another
+location, or cancellation. When undo/redo history exists, the user must agree to
+clear it after saving. Cancellation and failure preserve history; successful
+transfer retains live object IDs, transforms, material/node overrides, selection,
+camera and lighting while clearing old-project undo/redo references.
+
+The editor stages asset files and a replacement session, then stages model and
+environment GPU resources. A renderer commit hook performs the atomic scene save
+only after resource preparation succeeds. Save failure leaves active bindings,
+authored scene state and history intact, and destroys the staged asset/manifest
+copies. After saving succeeds, session ownership, resource bindings and project
+root switch to the destination. Asset Browser refreshes on its next frame.
+
+Normal saves within one project preserve history. The Save and Continue path
+uses the same transfer confirmation before completing New/Open/Close. Success
+reports the full saved path; transfer failure reports that the active scene and
+previous destination remain unchanged. Explicit CLI root overrides still govern
+later scene opening; omit an old `--project-root` override when reopening a scene
+from a different project.
+
+Native dialogs, GPU resource staging and installed Windows builds require manual
+validation. Headless tests cover file/manifest staging, writer/reader round trips,
+collisions, rollback, and relocation without the original project files.

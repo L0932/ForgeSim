@@ -163,7 +163,11 @@ namespace ForgeSim::Sandbox
             const std::optional<std::filesystem::path>& environmentPath,
             const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress = {},
             std::optional<Assets::GltfTexturePolicy> texturePolicy = std::nullopt,
-            bool reuseLoadedModels = true);
+            bool reuseLoadedModels = true,
+            const std::function<void()>& beforeCommit = {});
+
+        // beforeCommit on LoadSceneModels runs after successful resource staging,
+        // before replacing active resources. Throwing preserves active resources.
 
         // Prepare the environment and model before committing either replacement.
         // An absent model retains unused existing model resources for empty scenes.
@@ -171,7 +175,8 @@ namespace ForgeSim::Sandbox
             const std::optional<std::filesystem::path>& modelPath,
             const std::optional<std::filesystem::path>& environmentPath,
             const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress = {},
-            std::optional<Assets::GltfTexturePolicy> texturePolicy = std::nullopt);
+            std::optional<Assets::GltfTexturePolicy> texturePolicy = std::nullopt,
+            const std::function<void()>& beforeCommit = {});
 
 		// Replace the shared model only after all replacement resources are ready.
 		void LoadObjectModel(
