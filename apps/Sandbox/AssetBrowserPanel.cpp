@@ -139,6 +139,7 @@ namespace ForgeSim::Sandbox
     void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
     {
         m_Focused = false;
+        m_Hovered = false;
         if (root != m_ThumbnailRoot)
         {
             m_ThumbnailRoot = root;
@@ -152,6 +153,7 @@ namespace ForgeSim::Sandbox
         if (ImGui::Begin("Asset Browser", &m_Open))
         {
             m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+            m_Hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
             ImGui::BeginDisabled(!interactionAllowed);
             // Use the theme's accent colors and an outline to distinguish project
             // setup from the browser's ordinary navigation/view controls.
