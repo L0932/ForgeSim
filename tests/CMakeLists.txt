@@ -1828,3 +1828,21 @@ target_compile_features(ForgeSimSceneAssetTransferTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimSceneAssetTransferTests)
 set_target_properties(ForgeSimSceneAssetTransferTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.SceneAssetTransfer COMMAND ForgeSimSceneAssetTransferTests)
+
+add_executable(ForgeSimEnvironmentBackgroundQualityTests EnvironmentBackgroundQualityTest.cpp)
+target_include_directories(ForgeSimEnvironmentBackgroundQualityTests PRIVATE ../apps/Sandbox)
+target_link_libraries(ForgeSimEnvironmentBackgroundQualityTests PRIVATE nlohmann_json::nlohmann_json)
+target_compile_features(ForgeSimEnvironmentBackgroundQualityTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimEnvironmentBackgroundQualityTests)
+set_target_properties(ForgeSimEnvironmentBackgroundQualityTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Sandbox.EnvironmentBackgroundQuality COMMAND ForgeSimEnvironmentBackgroundQualityTests)
+
+add_executable(ForgeSimTextureCubeAllocationTests TextureCubeAllocationTest.cpp
+    ../engine/Renderer/OpenGL/src/TextureCube.cpp
+    ../engine/Renderer/OpenGL/src/Texture2D.cpp)
+target_include_directories(ForgeSimTextureCubeAllocationTests PRIVATE ../engine/Renderer/OpenGL/include)
+target_link_libraries(ForgeSimTextureCubeAllocationTests PRIVATE ForgeSim::Glad)
+target_compile_features(ForgeSimTextureCubeAllocationTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimTextureCubeAllocationTests)
+set_target_properties(ForgeSimTextureCubeAllocationTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Renderer.TextureCubeAllocation COMMAND ForgeSimTextureCubeAllocationTests)

@@ -69,6 +69,8 @@ target_sources(
         AssetBrowserPanel.hpp
         ModelImportPanel.hpp
         ProjectFolder.hpp
+        EnvironmentBackgroundQuality.hpp
+        EnvironmentBackgroundPreferences.hpp
         SceneSaveDestination.hpp
         SceneSaveTransferPanel.hpp
         SceneAssetTransfer.hpp

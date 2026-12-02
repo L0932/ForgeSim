@@ -1,6 +1,7 @@
 #include "ModelDropPlacement.hpp"
 #include "ModelImportPanel.hpp"
 #include "SceneSaveTransferPanel.hpp"
+#include "EnvironmentBackgroundPreferences.hpp"
 #include "ModelImportLocation.hpp"
 #include "ProjectFolder.hpp"
 #include "SceneAssetPath.hpp"
@@ -83,6 +84,9 @@ namespace ForgeSim::Sandbox
             Platform::GlfwWindow& window, SandboxDebugUI& ui)
         {
             auto renderer = specification.rendererSpec;
+            EnvironmentBackgroundPreferences backgroundPreferences;
+            backgroundPreferences.Load(EditorSettingsDirectory() / "environment-background.json");
+            renderer.backgroundFaceSize = backgroundPreferences.faceSize;
             if (specification.initialScene)
             {
                 renderer.environmentFilename = ResolveSceneEnvironment(
@@ -1284,6 +1288,7 @@ namespace ForgeSim::Sandbox
                 !sceneFilePanel.ConsoleWantsKeyboard() && viewport.IsDrawable()) toggleOrbit();
 
             bool browseEnvironmentAfterFrame = false;
+            std::optional<std::uint32_t> backgroundFaceSizeAfterFrame;
             const auto applyEnvironment = [&](const SceneRenderingSettings& settings)
             {
                 // Prepare authored state before touching GPU resources.
@@ -1339,6 +1344,8 @@ namespace ForgeSim::Sandbox
                 .applyEnvironment = applyEnvironment,
                 .projectRoot = m_EditorSession->ProjectRoot(),
                 .browseEnvironment = [&] { browseEnvironmentAfterFrame = true; },
+                .backgroundFaceSize = m_Renderer.EnvironmentBackgroundFaceSize(),
+                .setBackgroundFaceSize = [&](std::uint32_t size) { backgroundFaceSizeAfterFrame = size; },
 				}
 			);
 
@@ -1882,6 +1889,26 @@ namespace ForgeSim::Sandbox
                     sceneFileMessage = committed
                         ? "Scene saved; editor refresh reported: " + std::string{error.what()}
                         : "Scene not saved; active scene and previous destination remain unchanged: " + std::string{error.what()};
+                    Core::LogError(sceneFileMessage);
+                }
+                static_cast<void>(timer.Restart());
+            }
+
+            if (backgroundFaceSizeAfterFrame)
+            {
+                try
+                {
+                    m_Renderer.SetEnvironmentBackgroundFaceSize(*backgroundFaceSizeAfterFrame,
+                        [this](const Assets::GltfLoadProgress& progress) { PresentLoadingFrame(m_Window, m_DebugUI, progress); });
+                    EnvironmentBackgroundPreferences preferences{m_Renderer.EnvironmentBackgroundFaceSize()};
+                    const bool saved = preferences.Save(EditorSettingsDirectory() / "environment-background.json");
+                    sceneFileMessage = "HDR background resolution applied: " + std::to_string(preferences.faceSize) +
+                        " pixels per face." + (saved ? "" : " Could not save the editor preference.");
+                    Core::LogInfo(sceneFileMessage);
+                }
+                catch (const std::exception& error)
+                {
+                    sceneFileMessage = "Background resolution unchanged: " + std::string{error.what()};
                     Core::LogError(sceneFileMessage);
                 }
                 static_cast<void>(timer.Restart());

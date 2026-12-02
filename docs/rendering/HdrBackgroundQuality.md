@@ -10,18 +10,48 @@ footprint instead of always forcing the base level.
 The explicit-gradient semantics are defined in the Khronos GLSL specification:
 https://registry.khronos.org/OpenGL/specs/gl/GLSLangSpec.4.60.html
 
-## Current dimensions
+## Background resolution
 
-This first increment retains the existing 512-pixel cubemap faces, 32-pixel diffuse
-irradiance faces, and 128-pixel specular-prefilter faces. It provides a comparison
-of filtering changes before configurable background resolution is introduced.
-Filtering the conversion can affect lighting/reflections as well as the visible
-background because they currently share the converted environment cubemap.
+Under **ForgeSim Debug > Environment asset > Background resolution**, select
+512, 1024 or 2048 pixels per cubemap face. The default is 512. Changes are applied
+after the editor frame, with a loading frame during conversion; no restart is
+needed to compare resolutions. The source image must contain sufficient detail
+for higher cubemap resolutions to improve the background.
 
-A 16K source still passes through the 512-pixel cubemap. Correct filtering can
-reduce aliasing, but cannot retain detail beyond that cubemap's spatial resolution.
-Separate background-resolution settings and transactional quality changes remain
-follow-up work within #165.
+This is a local editor preference, stored as version 1 with a `faceSize` field in
+`environment-background.json` beneath `EditorSettingsDirectory()` (on Windows,
+`%LOCALAPPDATA%/ForgeSim/Settings`). It is not scene data, does not mark a scene
+dirty, and does not participate in scene undo. It applies at startup, across
+New/Open/Save As, and when changing HDR sources. Missing or invalid settings
+use 512. Failed preferred quality at startup reports a warning and keeps the
+working 512 background for that session; it does not overwrite the preference.
+
+| Resource | Face size | Relationship to background setting |
+| --- | ---: | --- |
+| Lighting-source cubemap | 512 | Fixed |
+| Diffuse irradiance | 32 | Fixed |
+| Specular prefilter | 128, five mips | Fixed |
+| Visible background | 512 / 1024 / 2048 | Editor setting |
+
+At 512 the background reuses the lighting-source cubemap. Higher resolutions
+create a separate background cubemap from the retained HDR texture. Changing
+only background resolution does not regenerate the lighting maps or decode the
+HDR again. Source conversion filtering from the first increment still applies
+consistently to both background and lighting conversions.
+
+Full RGB16F mip-chain texel storage is approximately 12 MiB at 512, 48 MiB at
+1024 and 192 MiB at 2048. At higher settings, the separate background is in
+addition to the existing 512 lighting-source cube. Driver padding, source HDR,
+other lighting maps, and temporary resources are excluded. During replacement,
+the old and new background may coexist until the new one commits.
+
+Quality validation, device cubemap limits, and texture-storage allocation checks
+run before replacement. Failed runtime changes retain the active background and
+setting; preferences are saved only after successful application. Environment
+switches stage background, source and lighting resources together. HDR source
+texture dimensions/storage and capture depth storage are checked as well. A
+preference-save failure keeps the current applied setting and reports that it
+could not be persisted.
 
 ## Automated checks performed
 
@@ -56,5 +86,31 @@ loading performance, or GPU memory consumption on Windows.
 5. Compare a reflective and a rough object under the same environment. Record any
    visible lighting/reflection changes instead of assuming they are unchanged.
 
-Record actual Windows results in the PR. Configurable background resolution will
-need its own matched comparison of detail, resource costs and failure recovery.
+Record actual Windows results in the PR. Use the resolution controls for a matched comparison of detail and resource costs.
+
+## Resolution-control checks
+
+Headless CTest coverage:
+
+- `ForgeSim.Sandbox.EnvironmentBackgroundQuality`: supported sizes, malformed
+  preferences, persistence, fixed lighting dimensions and texel-size estimates.
+- `ForgeSim.Renderer.TextureCubeAllocation`: mocked GL device limits and storage
+  failures, preserving an existing cubemap and releasing failed temporary handles.
+  This also covers HDR source texture limit/storage failures; no real OOM is forced.
+
+An additional temporary EGL harness exercised the actual C++ Texture2D,
+TextureCube and EnvironmentMapProcessor implementations with the checked-in
+shaders on Mesa llvmpipe. Its 4096 x 2048 synthetic panorama produced these
+base-face stripe variances: 512: 0.0140182; 1024: 0.0538924; 2048: 0.0668491.
+The higher-resolution cubes retained more of the test pattern. The existing 512
+lighting-source cube read back identically before and after those conversions,
+and the harness completed without GL errors. These are synthetic software-renderer
+checks, not native Windows visual/performance results or a measured GPU budget.
+
+For Windows validation, use the same 16K HDR/viewpoint and switch between 512,
+1024 and 2048. Inspect window frames and foliage while stationary and rotating,
+then compare reflective/rough objects for unchanged lighting. Restart to confirm
+the chosen resolution persists; load another scene and HDR to check the shared
+policy. Use `--loading-diagnostics` to record background conversion wall time.
+Record actual viewport resolution, selected quality, loading timings, and observed
+artifacts in the PR; do not claim synthetic checks establish photographic quality.

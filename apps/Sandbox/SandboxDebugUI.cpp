@@ -1,4 +1,5 @@
 #include "SandboxDebugUI.hpp"
+#include "EnvironmentBackgroundQuality.hpp"
 #include "EditorSectionHeader.hpp"
 #include "SceneViewportToolbar.hpp"
 #include "SandboxScene.hpp"
@@ -709,6 +710,17 @@ namespace ForgeSim::Sandbox
                     m_PresentationMessage=std::string(error->message);
                 else m_PresentationMessage="Environment display updated. Save the scene to keep it.";
             }
+            ImGui::TextUnformatted("Background resolution");
+            int backgroundIndex = 0;
+            for (std::size_t i = 0; i < EnvironmentBackgroundQuality::SupportedFaceSizes.size(); ++i)
+                if (EnvironmentBackgroundQuality::SupportedFaceSizes[i] == context.backgroundFaceSize)
+                    backgroundIndex = static_cast<int>(i);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::Combo("##EnvironmentBackgroundResolution", &backgroundIndex,
+                "512 pixels per face\0" "1024 pixels per face\0" "2048 pixels per face\0") && context.setBackgroundFaceSize)
+                context.setBackgroundFaceSize(EnvironmentBackgroundQuality::SupportedFaceSizes[static_cast<std::size_t>(backgroundIndex)]);
+            ImGui::SetItemTooltip("Higher resolutions preserve more HDR background detail and use more GPU memory.\n"
+                "Lighting and reflection quality are independent. Saved as a local editor preference.");
             if (!m_EnvironmentInputInitialized)
             {
                 std::snprintf(m_EnvironmentAsset.data(), m_EnvironmentAsset.size(), "%s",

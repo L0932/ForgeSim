@@ -342,6 +342,13 @@ namespace ForgeSim::Renderer::OpenGL
 				static_cast<GLsizei>(faceSize),
 				static_cast<GLsizei>(faceSize));
 
+            GLint allocatedDepthWidth = 0;
+            GLint allocatedDepthHeight = 0;
+            glGetNamedRenderbufferParameteriv(m_DepthRenderbuffer, GL_RENDERBUFFER_WIDTH, &allocatedDepthWidth);
+            glGetNamedRenderbufferParameteriv(m_DepthRenderbuffer, GL_RENDERBUFFER_HEIGHT, &allocatedDepthHeight);
+            if (allocatedDepthWidth != static_cast<GLint>(faceSize) || allocatedDepthHeight != static_cast<GLint>(faceSize))
+                throw std::runtime_error("Could not allocate environment capture depth storage.");
+
 			glBindFramebuffer(
 				GL_DRAW_FRAMEBUFFER,
 				m_Framebuffer);

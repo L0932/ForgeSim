@@ -29,6 +29,11 @@ namespace ForgeSim::Renderer::OpenGL
 				"Cubemap size exceeds OpenGL limits.");
 		}
 
+        GLint maximumCubeSize = 0;
+        glGetIntegerv(GL_MAX_CUBE_MAP_TEXTURE_SIZE, &maximumCubeSize);
+        if (maximumCubeSize <= 0 || size > static_cast<std::uint32_t>(maximumCubeSize))
+            throw std::invalid_argument("Cubemap size exceeds this device's supported face resolution.");
+
 		const std::uint32_t maximumMipLevelCount =
 			std::bit_width(size);
 
@@ -56,6 +61,16 @@ namespace ForgeSim::Renderer::OpenGL
 			GL_RGB16F,
 			static_cast<GLsizei>(size),
 			static_cast<GLsizei>(size));
+
+        GLint allocatedWidth = 0;
+        glGetTextureLevelParameteriv(m_Handle, 0, GL_TEXTURE_WIDTH, &allocatedWidth);
+        if (allocatedWidth != static_cast<GLint>(size))
+        {
+            // Constructors do not run their destructor when storage fails.
+            glDeleteTextures(1, &m_Handle);
+            m_Handle = 0;
+            throw std::runtime_error("Could not allocate cubemap texture storage.");
+        }
 
 		glTextureParameteri(
 			m_Handle,
