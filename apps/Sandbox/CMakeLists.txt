@@ -69,6 +69,8 @@ target_sources(
         AssetBrowserPanel.hpp
         ModelImportPanel.hpp
         ProjectFolder.hpp
+        SceneAssetTransfer.hpp
+        SceneAssetTransfer.cpp
         AssetBrowserPanel.cpp
         AssetBrowserIcons.hpp
         AssetBrowserThumbnails.hpp

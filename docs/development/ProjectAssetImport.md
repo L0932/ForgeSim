@@ -65,3 +65,20 @@ Cross-project Save As additionally needs collection and reference rewriting
 for all scene models, HDR and displacement images, renderer rebinding, and
 an explicit undo-history policy. Do not remove the current save guard until
 that complete transfer succeeds.
+
+## Scene transfer preflight
+
+`PlanSceneAssetTransfer` collects unique file destinations for the active scene,
+including model buffer/image dependencies, the project HDR, and external height
+images even when displacement is disabled. Three instances of one model collect
+one model/dependency set. Built-in cubes and bundled environment choices need no
+project file copies. The result provides a source root, file list, distinct model
+count and total bytes for the future copy confirmation.
+
+Preflight is read-only. It rejects missing files, dependencies outside the source
+root, malformed references, unsupported model dependencies, and ASCII case or
+file/directory path conflicts. It does not copy, rewrite, save, change the active
+root, or modify undo history. The existing Save As guard remains enabled until
+transactional copying and editor confirmation are implemented. Assets retained
+only by undo history are not part of this active-scene plan; the final transfer
+must explicitly preserve/remap that history or obtain consent to clear it.
