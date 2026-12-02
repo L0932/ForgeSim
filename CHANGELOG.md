@@ -9,6 +9,10 @@ contains the detailed implementation record.
 
   ### Fixed
 
+- Use mipmapped HDR-to-cubemap sampling with corrected panorama-seam
+  derivatives and footprint-based skybox mip selection to reduce environment
+  background aliasing (#165).
+
 - Center thumbnail labels beneath their icons and improve folder-tree
   text alignment and selection padding (#125).
 - Allow viewport mouse navigation while the Asset Browser is selected (#125).

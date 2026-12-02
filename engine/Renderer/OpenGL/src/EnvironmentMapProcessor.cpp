@@ -114,7 +114,9 @@ namespace ForgeSim::Renderer::OpenGL
 		{
 			return SamplerSpecification{
 				.minificationFilter =
-					MinificationFilter::Linear,
+                    // HDR uploads already generate a full mip chain. Use it
+                    // when reducing the panorama to the capture cubemap.
+                    MinificationFilter::LinearMipmapLinear,
 
 				.magnificationFilter =
 					MagnificationFilter::Linear,

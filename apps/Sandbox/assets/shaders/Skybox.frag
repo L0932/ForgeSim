@@ -12,11 +12,9 @@ void main()
 {
     vec3 direction=normalize(vDirection);
     if (uFlipEnvironmentVertically) direction.y=-direction.y;
-	vec3 environmentColor =
-		textureLod(
-			uEnvironmentMap,
-			direction,
-			0.0).rgb;
+    // Let the projected pixel footprint select a mip level when the
+    // background is minified; magnification still samples the base level.
+    vec3 environmentColor = texture(uEnvironmentMap, direction).rgb;
 
 	fragColor =
 		vec4(
