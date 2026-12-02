@@ -114,7 +114,9 @@ namespace ForgeSim::Renderer::OpenGL
 		{
 			return SamplerSpecification{
 				.minificationFilter =
-					MinificationFilter::Linear,
+                    // HDR uploads already generate a full mip chain. Use it
+                    // when reducing the panorama to the capture cubemap.
+                    MinificationFilter::LinearMipmapLinear,
 
 				.magnificationFilter =
 					MagnificationFilter::Linear,
@@ -339,6 +341,13 @@ namespace ForgeSim::Renderer::OpenGL
 				GL_DEPTH_COMPONENT24,
 				static_cast<GLsizei>(faceSize),
 				static_cast<GLsizei>(faceSize));
+
+            GLint allocatedDepthWidth = 0;
+            GLint allocatedDepthHeight = 0;
+            glGetNamedRenderbufferParameteriv(m_DepthRenderbuffer, GL_RENDERBUFFER_WIDTH, &allocatedDepthWidth);
+            glGetNamedRenderbufferParameteriv(m_DepthRenderbuffer, GL_RENDERBUFFER_HEIGHT, &allocatedDepthHeight);
+            if (allocatedDepthWidth != static_cast<GLint>(faceSize) || allocatedDepthHeight != static_cast<GLint>(faceSize))
+                throw std::runtime_error("Could not allocate environment capture depth storage.");
 
 			glBindFramebuffer(
 				GL_DRAW_FRAMEBUFFER,

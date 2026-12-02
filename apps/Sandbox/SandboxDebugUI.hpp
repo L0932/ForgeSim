@@ -14,6 +14,7 @@
 #include "SceneRenderingSettings.hpp"
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <filesystem>
 #include <string>
@@ -78,6 +79,9 @@ namespace ForgeSim::Sandbox
         std::function<void(const SceneRenderingSettings&)> applyEnvironment;
         std::filesystem::path projectRoot;
         std::function<void()> browseEnvironment;
+        std::uint32_t backgroundFaceSize = 2048;
+        std::uint32_t activeBackgroundFaceSize = 2048;
+        std::function<void(std::uint32_t)> setBackgroundFaceSize;
 	};
 
 	class SandboxDebugUI final

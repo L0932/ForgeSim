@@ -139,6 +139,12 @@ namespace ForgeSim::Renderer::OpenGL
 				"the linear RGB dimensions.");
 		}
 
+        GLint maximumTextureSize = 0;
+        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximumTextureSize);
+        if (maximumTextureSize <= 0 || width > static_cast<std::uint32_t>(maximumTextureSize) ||
+            height > static_cast<std::uint32_t>(maximumTextureSize))
+            throw std::invalid_argument("HDR dimensions exceed this device's supported texture resolution.");
+
 		glCreateTextures(
 			GL_TEXTURE_2D,
 			1,
@@ -162,6 +168,15 @@ namespace ForgeSim::Renderer::OpenGL
 			GL_RGB16F,
 			static_cast<GLsizei>(width),
 			static_cast<GLsizei>(height));
+
+        GLint allocatedWidth = 0;
+        glGetTextureLevelParameteriv(m_Handle, 0, GL_TEXTURE_WIDTH, &allocatedWidth);
+        if (allocatedWidth != static_cast<GLint>(width))
+        {
+            glDeleteTextures(1, &m_Handle);
+            m_Handle = 0;
+            throw std::runtime_error("Could not allocate HDR texture storage.");
+        }
 
 		glTextureSubImage2D(
 			m_Handle,

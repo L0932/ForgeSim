@@ -1,4 +1,5 @@
 #include "SandboxDebugUI.hpp"
+#include "EnvironmentBackgroundQuality.hpp"
 #include "EditorSectionHeader.hpp"
 #include "SceneViewportToolbar.hpp"
 #include "SandboxScene.hpp"
@@ -708,6 +709,24 @@ namespace ForgeSim::Sandbox
                 if (const auto error=context.scene.TrySetRenderingSettings(environmentSettings))
                     m_PresentationMessage=std::string(error->message);
                 else m_PresentationMessage="Environment display updated. Save the scene to keep it.";
+            }
+            ImGui::TextUnformatted("Background resolution");
+            int backgroundIndex = 0;
+            for (std::size_t i = 0; i < EnvironmentBackgroundQuality::SupportedFaceSizes.size(); ++i)
+                if (EnvironmentBackgroundQuality::SupportedFaceSizes[i] == context.backgroundFaceSize)
+                    backgroundIndex = static_cast<int>(i);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::Combo("##EnvironmentBackgroundResolution", &backgroundIndex,
+                "512 pixels per face\0" "1024 pixels per face\0" "2048 pixels per face\0") && context.setBackgroundFaceSize)
+                context.setBackgroundFaceSize(EnvironmentBackgroundQuality::SupportedFaceSizes[static_cast<std::size_t>(backgroundIndex)]);
+            ImGui::SetItemTooltip("Higher resolutions preserve more HDR background detail and use more GPU memory.\n"
+                "Lighting and reflection quality are independent. Save the scene to keep this setting.");
+            if (context.activeBackgroundFaceSize != context.backgroundFaceSize)
+            {
+                ImGui::TextWrapped("Active background: %u pixels per face. The scene's selected resolution could not be applied.",
+                    static_cast<unsigned>(context.activeBackgroundFaceSize));
+                if (ImGui::Button("Retry background resolution") && context.setBackgroundFaceSize)
+                    context.setBackgroundFaceSize(context.backgroundFaceSize);
             }
             if (!m_EnvironmentInputInitialized)
             {

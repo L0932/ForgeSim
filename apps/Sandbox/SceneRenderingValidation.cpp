@@ -53,6 +53,10 @@ namespace ForgeSim::Sandbox
             };
         }
 
+        if (!EnvironmentBackgroundQuality::Supported(settings.backgroundFaceSize))
+            return RenderingValidationError{"environment.backgroundFaceSize",
+                "Background resolution must be 512, 1024 or 2048 pixels per face."};
+
         const DirectionalShadowSettings& shadows =
             settings.directionalShadows;
 

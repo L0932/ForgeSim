@@ -105,6 +105,7 @@ namespace ForgeSim::Sandbox
                 },
                 { "environment", {
                     { "flipVertical", settings.flipEnvironmentVertically },
+                    { "backgroundFaceSize", settings.backgroundFaceSize },
                     { "source",
                         settings.environmentSource == SceneEnvironmentSource::BundledStudio
                             ? "bundledStudio"
@@ -492,6 +493,14 @@ namespace ForgeSim::Sandbox
             if (environment != value.end())
             {
                 const std::string parent = property + ".environment";
+                if (const auto size = environment->find("backgroundFaceSize"); size != environment->end())
+                {
+                    const auto pixels = ReadUnsigned(*size, parent + ".backgroundFaceSize");
+                    if (pixels > std::numeric_limits<std::uint32_t>::max() ||
+                        !EnvironmentBackgroundQuality::Supported(static_cast<std::uint32_t>(pixels)))
+                        ReadError(parent + ".backgroundFaceSize", "Expected 512, 1024 or 2048 pixels per face.");
+                    settings.backgroundFaceSize = static_cast<std::uint32_t>(pixels);
+                }
                 if (const auto flip=environment->find("flipVertical"); flip!=environment->end())
                     settings.flipEnvironmentVertically=ReadBool(*flip,parent + ".flipVertical");
                 const std::string source = ReadString(
