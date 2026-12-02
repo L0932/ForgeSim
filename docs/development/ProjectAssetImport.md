@@ -82,3 +82,29 @@ root, or modify undo history. The existing Save As guard remains enabled until
 transactional copying and editor confirmation are implemented. Assets retained
 only by undo history are not part of this active-scene plan; the final transfer
 must explicitly preserve/remap that history or obtain consent to clear it.
+
+## Staged scene copying
+
+`StageSceneAssetTransfer` preflights and copies the active scene's asset set into
+an exclusively created `imports/scene` directory beneath an existing destination
+root. Existing folders select `scene-1`, `scene-2`, and so on. It preserves the
+collected directory layout so glTF buffer/image URIs do not need editing.
+
+The returned document prefixes model, project HDR and external height references
+with the new directory. Built-in references and bundled environment choices stay
+unchanged. Object IDs, transforms, material settings, visibility, lights and camera
+remain in the document copy. The copied dependencies are checked again before
+returning. Source files must remain stable during copying; size changes are
+rejected, but same-size concurrent edits are not detected.
+
+The move-only staging object owns its new directory. Destruction removes that
+directory unless `Commit()` has been called, so a caller can attempt resource
+loading and atomic scene saving before retaining the files. Cleanup never targets
+existing destination assets; an empty parent `imports` folder may remain. Cleanup
+uses best-effort filesystem removal if another process locks a staged file.
+
+This is not yet connected to Save As. It does not create or edit project manifests,
+save a scene file, mutate editor state, or manage renderer/undo history. Those
+operations must be integrated before the existing cross-project save guard can
+be relaxed. `Commit()` is the final nonthrowing step after successful saving and
+session preparation; do not expose it as an early editor action.

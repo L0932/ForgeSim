@@ -8,6 +8,8 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <type_traits>
 
 namespace ForgeSim::Sandbox
 {
@@ -117,4 +119,84 @@ namespace ForgeSim::Sandbox
         }
         return plan;
     }
+
+    StagedSceneAssetTransfer::StagedSceneAssetTransfer(SceneDocument document,
+        std::filesystem::path destinationRoot)
+        : m_Document(std::move(document)), m_Root(std::move(destinationRoot)) {}
+
+    StagedSceneAssetTransfer::~StagedSceneAssetTransfer()
+    {
+        if (m_OwnsDirectory)
+        {
+            std::error_code ignored;
+            std::filesystem::remove_all(m_Directory, ignored);
+        }
+    }
+
+    StagedSceneAssetTransfer::StagedSceneAssetTransfer(StagedSceneAssetTransfer&& other) noexcept
+        : m_Document(std::move(other.m_Document)), m_Root(std::move(other.m_Root)),
+          m_Directory(std::move(other.m_Directory)),
+          m_OwnsDirectory(std::exchange(other.m_OwnsDirectory, false))
+    {
+        static_assert(std::is_nothrow_move_constructible_v<SceneDocument>);
+        static_assert(std::is_nothrow_move_constructible_v<std::filesystem::path>);
+    }
+
+    StagedSceneAssetTransfer StageSceneAssetTransfer(const SceneDocument& document,
+        const std::filesystem::path& sourceRoot, const std::filesystem::path& destinationRoot)
+    {
+        const auto plan = PlanSceneAssetTransfer(document, sourceRoot);
+        const auto destination = fs::canonical(destinationRoot);
+        if (!fs::is_directory(destination) || fs::equivalent(plan.sourceRoot, destination))
+            throw std::runtime_error("Choose a different existing destination project root.");
+        StagedSceneAssetTransfer staged{document, destination};
+        if (plan.files.empty()) return staged;
+        const auto parent = destination / "imports";
+        const auto plannedParent = fs::weakly_canonical(parent).lexically_relative(destination);
+        const auto bytes = plannedParent.generic_u8string();
+        if (!IsValidSceneAssetPath(std::string{bytes.begin(), bytes.end()}))
+            throw std::runtime_error("Scene transfer folder must remain inside the destination project.");
+        fs::create_directories(parent);
+        for (unsigned suffix = 0; suffix < 10000; ++suffix)
+        {
+            staged.m_Directory = parent / (suffix == 0 ? "scene" : "scene-" + std::to_string(suffix));
+            if (!fs::create_directory(staged.m_Directory)) continue;
+            staged.m_OwnsDirectory = true;
+            break;
+        }
+        if (!staged.m_OwnsDirectory)
+            throw std::runtime_error("Cannot reserve a fresh scene transfer folder.");
+        if (!Inside(staged.m_Directory / "probe", destination))
+            throw std::runtime_error("Scene transfer folder resolved outside the destination project.");
+        for (const auto& file : plan.files)
+        {
+            const auto target = staged.m_Directory / file.relativePath;
+            fs::create_directories(target.parent_path());
+            fs::copy_file(file.source, target, fs::copy_options::none);
+            if (fs::file_size(target) != file.bytes)
+                throw std::runtime_error("A source asset changed size while transferring the scene.");
+        }
+        const auto prefix = staged.m_Directory.lexically_relative(destination);
+        const auto rewrite = [&](const std::string& reference)
+        {
+            const auto relative = prefix / ReferencePath(reference);
+            const auto text = relative.generic_u8string();
+            return std::string{text.begin(), text.end()};
+        };
+        for (auto& object : staged.m_Document.objects)
+        {
+            if (object.modelPath != BuiltinCubeReference) object.modelPath = rewrite(object.modelPath);
+            for (auto& [materialIndex, height] : object.displacement)
+            {
+                (void)materialIndex;
+                if (!height.heightAsset.empty()) height.heightAsset = rewrite(height.heightAsset);
+            }
+        }
+        if (staged.m_Document.rendering.environmentSource == SceneEnvironmentSource::ProjectAsset)
+            staged.m_Document.rendering.environmentAsset = rewrite(staged.m_Document.rendering.environmentAsset);
+        // Verify the destination copy is self-contained before the caller saves it.
+        (void)PlanSceneAssetTransfer(staged.m_Document, destination);
+        return staged;
+    }
+
 }

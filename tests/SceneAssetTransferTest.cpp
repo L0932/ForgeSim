@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace ForgeSim::Sandbox;
@@ -86,6 +87,69 @@ int main()
         }
         else std::cout << "Source symlink test skipped: " << linkError.message() << '\n';
         Require(fs::is_empty(destination), "Failed preflight modified destination.");
+        // Cancellation or a later load/save exception rolls back only this copy.
+        Write(destination / "unrelated.txt", "keep");
+        fs::path discarded;
+        {
+            auto staged = StageSceneAssetTransfer(scene, root, destination);
+            discarded = staged.Directory();
+            Require(fs::is_directory(discarded), "Transfer directory missing.");
+            Require(PlanSceneAssetTransfer(staged.Document(), destination).files.size() == 5,
+                "Staged scene has unresolved dependencies.");
+            Require(staged.Document().objects[0].modelPath == staged.Document().objects[1].modelPath,
+                "Repeated instances no longer share their copied model.");
+            Require(staged.Document().objects[3].modelPath == BuiltinCubeReference, "Built-in reference was rewritten.");
+            auto moved = std::move(staged);
+            Require(moved.Directory() == discarded, "Move lost transfer ownership.");
+        }
+        Require(!fs::exists(discarded) && fs::file_size(destination / "unrelated.txt") == 4,
+            "Rollback removed unrelated assets or left its transfer directory.");
+        bool saveRejected = false;
+        try
+        {
+            auto staged = StageSceneAssetTransfer(scene, root, destination);
+            discarded = staged.Directory();
+            throw std::runtime_error("Simulated later save failure");
+        }
+        catch (const std::runtime_error&) { saveRejected = true; }
+        Require(saveRejected && !fs::exists(discarded), "Exception did not roll back staged files.");
+        SceneDocument transferred;
+        fs::path committed;
+        {
+            auto staged = StageSceneAssetTransfer(scene, root, destination);
+            transferred = staged.Document();
+            committed = staged.Directory();
+            staged.Commit();
+        }
+        Require(fs::is_directory(committed), "Committed transfer was removed.");
+        {
+            auto second = StageSceneAssetTransfer(scene, root, destination);
+            Require(second.Directory() != committed, "Transfer reused an existing directory.");
+        }
+        Require(fs::is_directory(committed), "Second transfer rollback removed committed files.");
+        Require(scene.objects[0].modelPath == "models/Helmet/Helmet.gltf" &&
+            scene.rendering.environmentAsset == "environments/sky.hdr", "Transfer modified the source document.");
+        Reject([&] { (void)StageSceneAssetTransfer(scene, root, root); });
+        const auto unsafe = temp / "unsafe";
+        fs::create_directory(unsafe);
+        linkError.clear();
+        fs::create_directory_symlink(root, unsafe / "imports", linkError);
+        if (!linkError)
+        {
+            Reject([&] { (void)StageSceneAssetTransfer(scene, root, unsafe); });
+            Require(!fs::exists(root / "scene"), "Transfer escaped destination through a folder link.");
+        }
+        SceneDocument empty;
+        {
+            auto staged = StageSceneAssetTransfer(empty, root, destination);
+            Require(staged.Directory().empty(), "Asset-free scene created an unnecessary transfer directory.");
+        }
+        // Prove relocation no longer depends on original project files.
+        fs::remove_all(root);
+        const auto relocated = temp / "relocated";
+        fs::rename(destination, relocated);
+        Require(PlanSceneAssetTransfer(transferred, relocated).files.size() == 5,
+            "Relocated transferred scene still depends on the original project.");
         fs::remove_all(temp); return 0;
     }
     catch (const std::exception& error)
