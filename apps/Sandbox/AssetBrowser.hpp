@@ -1,0 +1,150 @@
+#pragma once
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace ForgeSim::Sandbox
+{
+    inline std::string AssetBrowserText(const std::filesystem::path& path)
+    {
+        const auto bytes = path.generic_u8string();
+        return {bytes.begin(), bytes.end()};
+    }
+
+    struct AssetBrowserEntry
+    {
+        std::filesystem::path path;
+        std::string name;
+        bool directory = false;
+        bool model = false;
+        bool available = true;
+        bool image = false;
+    };
+
+    struct AssetBrowserListing
+    {
+        std::vector<AssetBrowserEntry> entries;
+        std::string error;
+    };
+
+    // Read-only filesystem snapshots. No scene data or rendering dependencies.
+    class AssetBrowser final
+    {
+    public:
+        void SetRoot(const std::filesystem::path& root)
+        {
+            if (m_Initialized && root == m_RequestedRoot) return;
+            m_Initialized = true;
+            m_RequestedRoot = root;
+            RefreshRoot();
+        }
+
+        void Refresh()
+        {
+            const auto previous = m_Current;
+            RefreshRoot();
+            if (Contains(previous)) Navigate(previous);
+        }
+
+        [[nodiscard]] const std::filesystem::path& Root() const { return m_Root; }
+        [[nodiscard]] const std::filesystem::path& Current() const { return m_Current; }
+        [[nodiscard]] const std::string& Error() const { return m_Error; }
+
+        [[nodiscard]] bool Contains(const std::filesystem::path& path) const
+        {
+            if (m_Root.empty() || path.empty()) return false;
+            std::error_code error;
+            const auto canonical = std::filesystem::canonical(path, error);
+            if (error) return false;
+            auto candidate = canonical.begin();
+            for (const auto& part : m_Root)
+            {
+                if (candidate == canonical.end() || *candidate != part) return false;
+                ++candidate;
+            }
+            return true;
+        }
+
+        bool Navigate(const std::filesystem::path& path)
+        {
+            std::error_code error;
+            if (!Contains(path) || !std::filesystem::is_directory(path, error) || error)
+            {
+                m_Error = "Folder is unavailable or outside the active asset root. Refresh to retry.";
+                return false;
+            }
+            m_Current = std::filesystem::canonical(path, error);
+            m_Error.clear();
+            return true;
+        }
+
+        const AssetBrowserListing& Listing(const std::filesystem::path& directory)
+        {
+            if (const auto found = m_Listings.find(directory); found != m_Listings.end())
+                return found->second;
+            AssetBrowserListing listing;
+            if (!Contains(directory))
+                listing.error = "Folder is unavailable or outside the active asset root.";
+            else
+            {
+                std::error_code error;
+                std::filesystem::directory_iterator it(directory, error), end;
+                if (error) listing.error = "Cannot read folder: " + error.message();
+                while (!error && it != end)
+                {
+                    const auto path = it->path();
+                    std::error_code statusError;
+                    const auto status = it->status(statusError);
+                    const bool isDirectory = !statusError && std::filesystem::is_directory(status);
+                    auto extension = AssetBrowserText(path.extension());
+                    std::transform(extension.begin(), extension.end(), extension.begin(),
+                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    listing.entries.push_back({path, AssetBrowserText(path.filename()), isDirectory,
+                        !statusError && std::filesystem::is_regular_file(status) &&
+                            (extension == ".glb" || extension == ".gltf"),
+                        !statusError && Contains(path),
+                        !statusError && std::filesystem::is_regular_file(status) &&
+                            (extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
+                             extension == ".bmp" || extension == ".tga" || extension == ".gif")});
+                    it.increment(error);
+                }
+                if (error && listing.error.empty()) listing.error = "Folder read interrupted: " + error.message();
+                std::sort(listing.entries.begin(), listing.entries.end(), [](const auto& a, const auto& b)
+                {
+                    if (a.directory != b.directory) return a.directory;
+                    return a.name < b.name;
+                });
+            }
+            return m_Listings.emplace(directory, std::move(listing)).first->second;
+        }
+
+    private:
+        void RefreshRoot()
+        {
+            m_Listings.clear();
+            m_Root.clear();
+            m_Current.clear();
+            m_Error.clear();
+            std::error_code error;
+            if (!m_RequestedRoot.empty()) m_Root = std::filesystem::canonical(m_RequestedRoot, error);
+            if (error || m_Root.empty() || !std::filesystem::is_directory(m_Root, error) || error)
+            {
+                m_Root.clear();
+                m_Error = "The active asset root is unavailable. Check the project folder, then Refresh.";
+                return;
+            }
+            m_Current = m_Root;
+        }
+
+        bool m_Initialized = false;
+        std::filesystem::path m_RequestedRoot;
+        std::filesystem::path m_Root;
+        std::filesystem::path m_Current;
+        std::string m_Error;
+        std::map<std::filesystem::path, AssetBrowserListing> m_Listings;
+    };
+}

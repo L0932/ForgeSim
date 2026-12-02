@@ -1,0 +1,23 @@
+#pragma once
+#include "AssetBrowser.hpp"
+#include "AssetBrowserThumbnails.hpp"
+
+namespace ForgeSim::Sandbox
+{
+    class AssetBrowserPanel final
+    {
+    public:
+        void DrawMenu();
+        void Draw(const std::filesystem::path& root, bool interactionAllowed);
+        [[nodiscard]] bool WantsKeyboard() const { return m_Focused; }
+    private:
+        void DrawFolder(const std::filesystem::path& folder, unsigned depth);
+        void DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles);
+        AssetBrowser m_Browser;
+        AssetBrowserThumbnails m_Thumbnails;
+        std::filesystem::path m_ThumbnailRoot, m_Selected;
+        bool m_ThumbnailView = true;
+        bool m_Open = true;
+        bool m_Focused = false;
+    };
+}

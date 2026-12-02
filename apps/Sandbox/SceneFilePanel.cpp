@@ -97,6 +97,7 @@ namespace ForgeSim::Sandbox
             ImGui::EndDisabled();
             ImGui::EndMenu();
         }
+        m_AssetBrowser.DrawMenu();
         if (ImGui::BeginMenu("Help"))
         {
             if (ImGui::MenuItem("Keyboard Controls...")) m_KeyboardControlsOpen = true;
@@ -263,6 +264,7 @@ namespace ForgeSim::Sandbox
                 request.path = m_SampleFilename;
         }
 
+        m_AssetBrowser.Draw(context.projectRoot, actionsAllowed);
         m_Console.Draw(context.sceneName, context.scenePath, context.dirty);
         DrawSampleBrowser(actionsAllowed, request);
 

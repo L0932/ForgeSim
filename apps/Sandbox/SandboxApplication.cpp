@@ -1,3 +1,4 @@
+#include "ModelDropPlacement.hpp"
 #include "SceneAssetPath.hpp"
 #include "FreeCameraController.hpp"
 #include "BundledSamples.hpp"
@@ -643,7 +644,8 @@ namespace ForgeSim::Sandbox
 									? "opening another scene"
 									: "closing",
                         .recoveryMessage = assetRecoveryMessage,
-                        .canLocateModel = !missingModelReference.empty()
+                        .canLocateModel = !missingModelReference.empty(),
+                        .projectRoot = m_EditorSession->ProjectRoot()
 					});
 
 			TransformEditorUIState editorUI =
@@ -682,6 +684,7 @@ namespace ForgeSim::Sandbox
 			};
 
             SceneViewportState viewport = sceneViewportPanel.Begin(framebufferScale);
+            std::optional<std::filesystem::path> droppedModel;
 
 			if (viewport.IsDrawable())
 			{
@@ -693,6 +696,10 @@ namespace ForgeSim::Sandbox
 
 				sceneViewportPanel.DrawImage(
 					m_Renderer.SceneColorTexture());
+                droppedModel = sceneViewportPanel.AcceptModelDrop(m_EditorSession->ProjectRoot(),
+                    !changePending && !transformEditor.IsActive() &&
+                    !input.GetMouseButtonState(Platform::MouseButton::Right).held &&
+                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createLight);
 			}
 
             screenshotTools.HandleShortcuts(changePending || transformEditor.IsActive() ||
@@ -726,7 +733,7 @@ namespace ForgeSim::Sandbox
 			const bool previouslyNavigating = viewportNavigationActive;
 
 			if (!rightMouseDown ||
-                sceneFilePanel.ConsoleWantsKeyboard() ||
+                sceneFilePanel.BlocksViewportNavigation() ||
 				changePending ||
 				!viewport.IsDrawable())
 			{
@@ -909,7 +916,7 @@ namespace ForgeSim::Sandbox
             {
                 const auto orbitBounds = getSelectionBounds();
                 if (!orbitBounds) selectionOrbit.Stop();
-                else if (!changePending && viewport.IsDrawable() && !sceneFilePanel.ConsoleWantsKeyboard() &&
+                else if (!changePending && viewport.IsDrawable() && !sceneFilePanel.BlocksViewportNavigation() &&
                     !transformEditor.IsActive() && !leftMouseDown && !ImGui::IsAnyItemActive() &&
                     !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr,
                         ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
@@ -1072,7 +1079,7 @@ namespace ForgeSim::Sandbox
 				!viewport.hovered ||
 				changePending ||
 				viewportNavigationActive ||
-				transformEditor.SuppressesPicking();
+				transformEditor.SuppressesPicking() || ImGui::GetDragDropPayload() != nullptr || droppedModel.has_value();
 
             // Feed the same visible subset to picking and all render passes,
             // including object bounds, highlights, and shadows.
@@ -1390,7 +1397,8 @@ namespace ForgeSim::Sandbox
 				});
 
 			bool openAfterFrame = false;
-            std::optional<std::filesystem::path> importAfterFrame;
+            std::optional<std::filesystem::path> importAfterFrame = droppedModel;
+
 			if (fileRequest.action != SceneFileAction::None)
 			{
 				try
@@ -1780,7 +1788,11 @@ namespace ForgeSim::Sandbox
             {
                 try
                 {
-                    EditorSession replacement = m_EditorSession->PrepareImportModel(*importAfterFrame);
+                    const auto dropPosition = droppedModel ? std::optional{ModelDropPosition(
+                        Renderer::CreateViewportRay(viewport.cursorPixels.x, viewport.cursorPixels.y,
+                            viewport.framebufferExtent.width, viewport.framebufferExtent.height, view, projection),
+                        camera.Position(), camera.ForwardDirection())} : std::nullopt;
+                    EditorSession replacement = m_EditorSession->PrepareImportModel(*importAfterFrame, droppedModel.has_value());
                     auto& imported = replacement.Scene().Objects().back();
                     const auto drawProgress = [this](const Assets::GltfLoadProgress& progress)
                     { PresentLoadingFrame(m_Window, m_DebugUI, progress); };
@@ -1788,7 +1800,8 @@ namespace ForgeSim::Sandbox
                         ResolveSceneEnvironment(replacement.Scene().RenderingSettings(), replacement.ProjectRoot(),
                             BundledAssetDirectory() / "environments"), drawProgress);
                     const auto previous = scene.Objects();
-                    if (!previous.empty())
+                    if (dropPosition) imported.transform.position = *dropPosition;
+                    else if (!previous.empty())
                     {
                         const auto existing = CalculateSceneBounds(previous, m_Renderer.ObjectLocalBounds());
                         const auto& importedBounds = *imported.localBounds;
@@ -1796,17 +1809,24 @@ namespace ForgeSim::Sandbox
                             importedBounds.maximum.x - importedBounds.minimum.x) * 0.1f;
                         imported.transform.position.x = existing.maximum.x + gap - importedBounds.minimum.x;
                     }
-                    const auto id = imported.id;
+                    SceneSelection importedSelection;
+                    importedSelection.SelectObject(imported.id);
+                    ObjectBatchEdit edit;
+                    edit.beforeSelection = selection;
+                    edit.afterSelection = importedSelection;
+                    edit.edits.emplace_back(ObjectCreationEdit{imported, scene.Objects().size(), true});
+                    // Allocate the history entry before committing the prepared session.
+                    // Renderer staging retains existing and history-referenced resources.
+                    transformEditor.RecordObjectEdits(std::move(edit));
+                    static_assert(std::is_nothrow_move_assignable_v<EditorSession>);
+                    static_assert(std::is_nothrow_move_assignable_v<SceneSelection>);
                     *m_EditorSession = std::move(replacement);
-                    sceneNavigationResetRequested = true;
-                    selection.SelectObject(id);
+                    selection = std::move(importedSelection);
                     inspectorPanel.Reset();
                     lightPickTargets.clear();
                     lightDebugBounds = CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
-                    const auto framing = CreateSceneCameraFraming(lightDebugBounds, aspectRatio);
-                    cameraRestoreRequest = CaptureSceneCamera(framing.camera);
-                    cameraFramingRequested = false;
-                    sceneFileMessage = "Model imported. Save the scene to keep it.";
+                    // Preserve camera pose, clipping, controller speed, and existing history.
+                    sceneFileMessage = "Model imported. Undo removes it. Save the scene to keep it.";
                 }
                 catch (const std::exception& error)
                 {

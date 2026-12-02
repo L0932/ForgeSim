@@ -1,4 +1,5 @@
 #include "SceneViewportPanel.hpp"
+#include "ModelAssetDrag.hpp"
 #include "SceneKeyboardShortcuts.hpp"
 
 #include <algorithm>
@@ -12,6 +13,7 @@ namespace ForgeSim::Sandbox
         const glm::vec2& framebufferScale)
     {
         m_State = {};
+        m_ImageDrawn = false;
 
         if(m_Maximized)
         {
@@ -127,6 +129,7 @@ namespace ForgeSim::Sandbox
             return;
         }
 
+        m_ImageDrawn = true;
         ImGui::Image(
             ImTextureRef{
                 static_cast<ImTextureID>(textureHandle)
@@ -134,6 +137,23 @@ namespace ForgeSim::Sandbox
             ImVec2{ m_State.size.x, m_State.size.y },
             ImVec2{ 0.0f, 1.0f },
             ImVec2{ 1.0f, 0.0f });
+    }
+
+    std::optional<std::filesystem::path> SceneViewportPanel::AcceptModelDrop(
+        const std::filesystem::path& root, bool allowed)
+    {
+        std::optional<std::filesystem::path> result;
+        if (allowed && m_ImageDrawn && m_State.IsDrawable() && ImGui::BeginDragDropTarget())
+        {
+            if (const auto* payload = ImGui::AcceptDragDropPayload(ModelAssetDragType))
+            {
+                if (payload->Data && payload->DataSize > 0)
+                    result = ResolveModelAssetDrag(std::string_view{
+                        static_cast<const char*>(payload->Data), static_cast<std::size_t>(payload->DataSize)}, root);
+            }
+            ImGui::EndDragDropTarget();
+        }
+        return result;
     }
 
     void SceneViewportPanel::End()

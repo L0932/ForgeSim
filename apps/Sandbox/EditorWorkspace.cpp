@@ -77,7 +77,8 @@ namespace ForgeSim::Sandbox
 
         ImGuiID center = dockspaceId;
         ImGuiID console = 0;
-        ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.22f, &console, &center);
+        // Reserve enough height for the Asset Browser tree and multiple tile rows.
+        ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.35f, &console, &center);
         ImGuiID left = 0;
         ImGuiID right = 0;
 
@@ -117,6 +118,7 @@ namespace ForgeSim::Sandbox
 
         ImGui::DockBuilderDockWindow("Scene", center);
         ImGui::DockBuilderDockWindow("Hierarchy", leftTop);
+        ImGui::DockBuilderDockWindow("Asset Browser", console);
         ImGui::DockBuilderDockWindow("Console###Scene File", console);
         ImGui::DockBuilderDockWindow("ForgeSim Debug", leftBottom);
         ImGui::DockBuilderDockWindow("Inspector", right);

@@ -65,6 +65,13 @@ target_sources(
 		Main.cpp
 		EditorSession.hpp
         EditorSession.cpp
+        AssetBrowser.hpp
+        AssetBrowserPanel.hpp
+        AssetBrowserPanel.cpp
+        AssetBrowserIcons.hpp
+        AssetBrowserThumbnails.hpp
+        ModelAssetDrag.hpp
+        ModelDropPlacement.hpp
 		EditorWorkspace.hpp
 		EditorWorkspace.cpp
         EditorTheme.hpp

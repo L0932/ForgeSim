@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EditorConsole.hpp"
+#include "AssetBrowserPanel.hpp"
 #include "SceneLight.hpp"
 #include <optional>
 #include "BundledSamples.hpp"
@@ -26,6 +27,7 @@ namespace ForgeSim::Sandbox
         std::string_view pendingActionText;
         std::string_view recoveryMessage;
         bool canLocateModel = false;
+        std::filesystem::path projectRoot;
     };
 
     enum class SceneFileAction
@@ -75,7 +77,12 @@ namespace ForgeSim::Sandbox
     class SceneFilePanel final
     {
     public:
-        [[nodiscard]] bool ConsoleWantsKeyboard() const noexcept { return m_Console.WantsKeyboard() || m_SampleBrowserFocused; }
+        [[nodiscard]] bool ConsoleWantsKeyboard() const noexcept { return m_Console.WantsKeyboard() || m_SampleBrowserFocused || m_AssetBrowser.WantsKeyboard(); }
+
+        [[nodiscard]] bool BlocksViewportNavigation() const noexcept
+        {
+            return m_Console.WantsKeyboard() || m_SampleBrowserFocused;
+        }
 
         void RegisterConsoleCommand(std::string name, std::string description, std::string usage,
             std::size_t minimumArguments, std::size_t maximumArguments, ConsoleCommands::Handler handler)
@@ -99,6 +106,7 @@ namespace ForgeSim::Sandbox
         bool m_KeyboardControlsOpen = false;
         ImGuiTextFilter m_KeyboardControlsFilter;
         EditorConsole m_Console;
+        AssetBrowserPanel m_AssetBrowser;
         std::optional<SceneLightKind> m_CreateLightRequest;
         bool m_CreateCubeRequest = false;
         SceneFileAction m_MenuAction = SceneFileAction::None;

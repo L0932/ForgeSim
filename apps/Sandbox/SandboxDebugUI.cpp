@@ -283,6 +283,14 @@ namespace ForgeSim::Sandbox
             "ForgeSim Debug",
             &m_IsVisible);
 
+        if (m_ResetSectionState)
+        {
+            // This window's tree/header state only: leave scene settings intact.
+            // Clear nested sections too, even while their parents are closed.
+            ImGui::GetStateStorage()->Clear();
+            m_ResetSectionState = false;
+        }
+
         ImGui::Text(
             "ForgeSim Sandbox %s",
             ForgeSim::Build::Version);
@@ -291,7 +299,7 @@ namespace ForgeSim::Sandbox
             "Press F1 to show or hide this panel.");
 
         ImGui::Spacing();
-        if (EditorSectionHeader("Viewport", ImGuiTreeNodeFlags_DefaultOpen))
+        if (EditorSectionHeader("Viewport"))
         {
             ImGui::Checkbox(
                 "Show reference grid",
@@ -550,7 +558,7 @@ namespace ForgeSim::Sandbox
         SceneRenderingSettings rendering = context.scene.RenderingSettings();
         bool renderingChanged = false;
 
-        if (EditorSectionHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen))
+        if (EditorSectionHeader("Rendering"))
         {
             ImGui::BeginDisabled(context.cameraEditingDisabled);
 
@@ -854,7 +862,11 @@ namespace ForgeSim::Sandbox
 	bool SandboxDebugUI::BeginWorkspace(const std::function<void()>& drawMainToolbar)
 	{
         const bool reset = m_Workspace.Draw(drawMainToolbar);
-        if (reset) m_IsVisible = true;
+        if (reset)
+        {
+            m_IsVisible = true;
+            m_ResetSectionState = true;
+        }
         return reset;
 	}
 

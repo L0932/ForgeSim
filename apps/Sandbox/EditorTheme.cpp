@@ -95,6 +95,9 @@ namespace ForgeSim::Sandbox
 
     void ApplyEditorTheme(EditorTheme theme)
     {
+        // Keep disabled controls readable without fading whole editor panels.
+        // BeginDisabled still suppresses interaction and preserves disabled state.
+        ImGui::GetStyle().DisabledAlpha = 1.0f;
         // The built-in palette functions replace colors, leaving font/DPI
         // settings and widget dimensions untouched.
         switch (theme)

@@ -302,6 +302,86 @@ namespace
         try { static_cast<void>(SerializeSceneDocument(invalid)); } catch (const std::invalid_argument&) { failed = true; }
         Require(failed, "Visibility must not reference an absent directional light");
     }
+    void TestImportHistory(const fs::path& root)
+    {
+        EditorSession session(SceneDocument{}, root);
+        SceneEditHistory history;
+        SceneSelection selection;
+        Require(history.CreateCube(session.Scene(), selection, {1, 2, 3}), "Initial cube creation failed");
+        const auto cubeId = *selection.SelectedObjectId();
+        SceneCameraData authoredCamera;
+        authoredCamera.position = {8, 9, 10};
+        Require(!session.Scene().TrySetSavedCamera(authoredCamera), "Saved camera rejected");
+        Require(!session.Scene().TrySetCameraMovementSpeed(7.0f), "Camera speed rejected");
+        auto imported = session.PrepareImportModel(root / "model.glb", true);
+        auto& object = imported.Scene().Objects().back();
+        object.transform.position = {4, 0, -2};
+        const auto importedId = object.id;
+        SceneSelection after;
+        after.SelectObject(importedId);
+        ObjectBatchEdit edit;
+        edit.beforeSelection = selection;
+        edit.afterSelection = after;
+        edit.edits.emplace_back(ObjectCreationEdit{object, session.Scene().Objects().size(), true});
+        history.RecordApplied(std::move(edit));
+        session = std::move(imported);
+        selection = after;
+        Require(session.HasUnsavedChanges(), "Import must mark scene dirty");
+        Require(history.Undo(session.Scene(), &selection), "Import undo failed");
+        Require(!session.Scene().FindObject(importedId) && selection.SelectedObjectId() == cubeId,
+            "Import undo did not restore previous selection");
+        Require(history.Undo(session.Scene(), &selection) && session.Scene().Objects().empty(),
+            "Import discarded earlier history");
+        Require(history.Redo(session.Scene(), &selection) && history.Redo(session.Scene(), &selection),
+            "Import redo failed");
+        Require(selection.SelectedObjectId() == importedId &&
+            session.Scene().FindObject(importedId)->transform.position == glm::vec3(4, 0, -2),
+            "Redo changed import identity, selection or placement");
+        const auto roundTrip = DeserializeSceneDocument(SerializeSceneDocument(session.Scene().ToDocument()));
+        Require(roundTrip.objects.size() == 2 && roundTrip.objects.back().id == importedId &&
+            roundTrip.objects.back().transform.position == glm::vec3(4, 0, -2), "Imported placement did not persist");
+        Require(roundTrip.camera && roundTrip.camera->position == authoredCamera.position &&
+            roundTrip.camera->forwardDirection == authoredCamera.forwardDirection &&
+            roundTrip.camera->nearClippingPlane == authoredCamera.nearClippingPlane &&
+            roundTrip.cameraMovementSpeed == 7.0f, "Import changed saved camera or speed");
+        EditorSession empty(SceneDocument{}, root);
+        fs::create_directories(root / "subfolder");
+        std::ofstream(root / "subfolder/model.glb") << "placeholder";
+        const auto nested = empty.PrepareImportModel(root / "subfolder/model.glb", true);
+        Require(nested.ProjectRoot() == fs::canonical(root) &&
+            nested.Scene().Objects().back().modelPath == "subfolder/model.glb",
+            "Browser import changed the active project root");
+    }
+
+    void TestCrossProjectSave(const fs::path& root)
+    {
+        TemporaryDirectory destination;
+        std::ofstream(destination.path / "ForgeSim.project.json") << R"({"version":1,"assetRoot":"."})";
+        EditorSession session(SceneDocument{}, root);
+        auto imported = session.PrepareImportModel(root / "model.glb", true);
+        imported = imported.PrepareImportModel(root / "model.glb", true);
+        imported = imported.PrepareImportModel(root / "model.glb", true);
+        const auto output = destination.path / "helmets.scene.json";
+        std::ofstream(output) << "preserve existing file";
+        bool failed = false;
+        try { imported.SaveAs(output); } catch (const std::runtime_error&) { failed = true; }
+        Require(failed && !imported.ScenePath() && imported.HasUnsavedChanges() &&
+            imported.Scene().Objects().size() == 3 && imported.ProjectRoot() == fs::canonical(root),
+            "Cross-project Save As must reject before changing the session");
+        std::ifstream original(output); std::string text; std::getline(original, text);
+        Require(text == "preserve existing file", "Rejected Save As overwrote the destination");
+        original.close();
+        const auto valid = root / "helmets.scene.json";
+        imported.SaveAs(valid);
+        Require(imported.PrepareOpen(valid, root).Scene().Objects().size() == 3,
+            "Saving/reopening within the original root lost repeated model instances");
+        EditorSession empty(SceneDocument{}, root);
+        empty.SaveAs(destination.path / "empty.scene.json");
+        Require(empty.ProjectRoot() == fs::canonical(destination.path), "Empty scene did not adopt destination project");
+        Require(empty.PrepareOpen(destination.path / "empty.scene.json").Scene().Objects().empty(),
+            "Saved empty destination project could not reopen");
+    }
+
     void TestRootRetention(const fs::path& root)
     {
         TemporaryDirectory outside;
@@ -332,6 +412,8 @@ int main()
         TestObjectDeletion(root);
         TestLightDeletion(root);
         TestRootRetention(root);
+        TestImportHistory(root);
+        TestCrossProjectSave(root);
         TestMixedTransformAndDeletion(root);
         TestLightCreation(root);
         std::cout << "Light creation/deletion, undo/redo, visibility, IDs, root retention, and persistence passed\n";

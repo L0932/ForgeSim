@@ -21,4 +21,8 @@ namespace ForgeSim::Sandbox
         const std::filesystem::path& scenePath,
         const std::optional<std::filesystem::path>& explicitRoot,
         const std::filesystem::path& legacyRoot);
+    // Resolve a destination before it exists, without creating or modifying files.
+    [[nodiscard]] SceneAssetRoot ResolveSceneSaveAssetRoot(
+        const std::filesystem::path& scenePath,
+        const std::filesystem::path& legacyRoot);
 }
