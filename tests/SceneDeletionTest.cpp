@@ -399,6 +399,29 @@ namespace
         Require(history.Undo(session.Scene(), &selection), "Original model remains undoable after rejected outside-root import");
     }
 }
+namespace
+{
+    void TestProjectSelection(const fs::path& root)
+    {
+        const auto project = root / "new-project";
+        fs::create_directories(project);
+        EditorSession session(SceneDocument{}, root);
+        const auto before = SerializeSceneDocument(session.Scene().ToDocument());
+        auto replacement = session.PrepareProjectFolder(project);
+        Require(replacement.ProjectRoot() == fs::canonical(project), "Project selection did not adopt root.");
+        Require(replacement.DefaultSceneDirectory() == fs::canonical(project) / "scenes", "Project save folder incorrect.");
+        Require(SerializeSceneDocument(replacement.Scene().ToDocument()) == before, "Project selection changed scene settings.");
+        Require(session.ProjectRoot() == fs::canonical(root), "Preparing project changed active session.");
+        SceneSelection selection;
+        SceneEditHistory history;
+        Require(history.CreateCube(session.Scene(), selection, {0,0,0}), "Prepare root-switch rejection.");
+        Require(history.Undo(session.Scene(), &selection), "Undo root-switch fixture.");
+        bool rejected = false;
+        try { (void)session.PrepareProjectFolder(project); } catch (const std::exception&) { rejected = true; }
+        Require(rejected, "Project change invalidated model references retained by history.");
+        Require(history.Redo(session.Scene(), &selection), "Project rejection damaged undo history.");
+    }
+}
 int main()
 {
     try
@@ -406,6 +429,7 @@ int main()
         TemporaryDirectory temporary;
         const auto root = temporary.path;
         std::ofstream(root / "model.glb") << "placeholder";
+        TestProjectSelection(root);
         TestCopyNames(root);
         TestDuplication(root);
         TestCubeCreation(root);

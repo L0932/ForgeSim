@@ -200,13 +200,13 @@ namespace ForgeSim::Assets
         return plan;
     }
 
-    std::filesystem::path CopyModelIntoProject(const std::filesystem::path& model,
+    ModelAssetCopy CopyModelAssets(const std::filesystem::path& model,
         const std::filesystem::path& projectRoot)
     {
         const auto plan = PlanModelImport(model);
         const auto root = fs::canonical(projectRoot);
         if (!fs::is_directory(root)) throw std::runtime_error("Choose an existing project folder.");
-        if (Within(plan.model, root)) return plan.model.lexically_relative(root);
+        if (Within(plan.model, root)) return {plan.model.lexically_relative(root), std::nullopt};
         const auto models = root / "models";
         fs::create_directories(models);
         if (!Within(fs::canonical(models), root))
@@ -228,7 +228,7 @@ namespace ForgeSim::Assets
                 }
                 // Verify the copied document still resolves all supported dependencies.
                 (void)PlanModelImport(destination / plan.model.filename());
-                return (destination / plan.model.filename()).lexically_relative(root);
+                return {(destination / plan.model.filename()).lexically_relative(root), destination};
             }
             catch (...)
             {
@@ -238,5 +238,11 @@ namespace ForgeSim::Assets
             }
         }
         throw std::runtime_error("Cannot find an unused model import folder.");
+    }
+
+    std::filesystem::path CopyModelIntoProject(const std::filesystem::path& model,
+        const std::filesystem::path& projectRoot)
+    {
+        return CopyModelAssets(model, projectRoot).relativeModel;
     }
 }

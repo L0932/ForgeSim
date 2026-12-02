@@ -265,6 +265,9 @@ namespace ForgeSim::Sandbox
         }
 
         m_AssetBrowser.Draw(context.projectRoot, actionsAllowed);
+        if (m_AssetBrowser.ConsumeProjectFolderRequest() && actionsAllowed &&
+            request.action == SceneFileAction::None)
+            request.action = SceneFileAction::ChooseProjectFolder;
         m_Console.Draw(context.sceneName, context.scenePath, context.dirty);
         DrawSampleBrowser(actionsAllowed, request);
 

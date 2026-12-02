@@ -41,6 +41,21 @@ namespace ForgeSim::Sandbox
         return replacement;
     }
 
+    EditorSession EditorSession::PrepareProjectFolder(const std::filesystem::path& root) const
+    {
+        if (m_ScenePath || m_Scene.HasAllocatedObjectIds() ||
+            m_Scene.RenderingSettings().environmentSource == SceneEnvironmentSource::ProjectAsset)
+            throw std::runtime_error("Choose a project folder before adding objects or project images. "
+                "Start a New Scene first; moving an existing scene requires asset transfer.");
+        const auto canonical = std::filesystem::canonical(root);
+        if (!std::filesystem::is_directory(canonical))
+            throw std::runtime_error("Choose an existing project folder.");
+        EditorSession replacement = *this;
+        replacement.m_ProjectRoot = canonical;
+        replacement.m_DefaultSceneDirectory = canonical / "scenes";
+        return replacement;
+    }
+
     EditorSession::EditorSession(
         const SceneDocument& document,
         const std::filesystem::path& projectRoot,

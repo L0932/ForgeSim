@@ -18,6 +18,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add explicit project-folder selection for new unsaved scenes and confirm
+  copying external glTF/GLB models, buffers and textures into the project.
+  Preserve existing asset files, return portable references, refresh Asset
+  Browser, and clean up new model copies if loading fails (#145).
+
 - Add an Asset Browser under View with project folder navigation, breadcrumbs,
   refresh, model-file labels and viewport drag-and-drop importing. Place models
   at the cursor's ground-plane intersection, preserve the camera view, and

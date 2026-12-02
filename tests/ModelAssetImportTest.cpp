@@ -63,6 +63,13 @@ int main()
         Require(fs::exists(project / imported.parent_path() / "textures/stone color.png"), "Texture missing.");
         Require(PlanModelImport(project / imported).files.size() == 3, "Copied document references are broken.");
         Require(CopyModelIntoProject(project / imported, project) == imported, "In-project asset must be reused.");
+        const auto receipt = CopyModelAssets(project / imported, project);
+        Require(!receipt.createdDirectory && receipt.relativeModel == imported,
+            "Reused assets must never be owned by a new import operation.");
+        const auto fresh = CopyModelAssets(model, project);
+        Require(fresh.createdDirectory && fs::exists(*fresh.createdDirectory), "Fresh copy must return cleanup ownership.");
+        fs::remove_all(*fresh.createdDirectory);
+        Require(fs::exists(project / imported), "Fresh copy cleanup removed original assets.");
         const auto collision = CopyModelIntoProject(model, project);
         Require(collision == fs::path{"models/Helmet_1/Helmet.gltf"}, "Collision must choose a fresh directory.");
         Require(fs::file_size(project / imported) == json.size(), "Collision overwrote original model.");

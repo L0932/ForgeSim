@@ -67,6 +67,8 @@ target_sources(
         EditorSession.cpp
         AssetBrowser.hpp
         AssetBrowserPanel.hpp
+        ModelImportPanel.hpp
+        ProjectFolder.hpp
         AssetBrowserPanel.cpp
         AssetBrowserIcons.hpp
         AssetBrowserThumbnails.hpp

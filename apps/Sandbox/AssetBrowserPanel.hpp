@@ -8,7 +8,14 @@ namespace ForgeSim::Sandbox
     {
     public:
         void DrawMenu();
+        void Refresh() { m_Browser.Refresh(); m_Thumbnails.Reset(); }
         void Draw(const std::filesystem::path& root, bool interactionAllowed);
+        [[nodiscard]] bool ConsumeProjectFolderRequest() noexcept
+        {
+            const bool requested = m_ProjectFolderRequested;
+            m_ProjectFolderRequested = false;
+            return requested;
+        }
         [[nodiscard]] bool WantsKeyboard() const { return m_Focused; }
     private:
         void DrawFolder(const std::filesystem::path& folder, unsigned depth);
@@ -19,5 +26,6 @@ namespace ForgeSim::Sandbox
         bool m_ThumbnailView = true;
         bool m_Open = true;
         bool m_Focused = false;
+        bool m_ProjectFolderRequested = false;
     };
 }

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 namespace ForgeSim::Assets
@@ -23,6 +24,18 @@ namespace ForgeSim::Assets
     // embedded data, and dependencies beneath the selected model's directory.
     // Unsupported or missing dependencies fail before any destination is created.
     [[nodiscard]] ModelImportPlan PlanModelImport(const std::filesystem::path& model);
+
+    struct ModelAssetCopy
+    {
+        std::filesystem::path relativeModel;
+        // Present only for a fresh copy owned by this operation. Callers may
+        // remove this directory if loading fails before committing scene state.
+        std::optional<std::filesystem::path> createdDirectory;
+    };
+
+    [[nodiscard]] ModelAssetCopy CopyModelAssets(
+        const std::filesystem::path& model,
+        const std::filesystem::path& projectRoot);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.
