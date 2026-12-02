@@ -5,20 +5,7 @@ This file records meaningful changes in published ForgeSim releases.
 Changes under Unreleased have not yet been published. Git history
 contains the detailed implementation record.
 
-## [0.1.0-preview.13] - 2026-12-01
-
-  ### Fixed
-
-- Use mipmapped HDR-to-cubemap sampling with corrected panorama-seam
-  derivatives and footprint-based skybox mip selection to reduce environment
-  background aliasing (#165).
-
-- Center thumbnail labels beneath their icons and improve folder-tree
-  text alignment and selection padding (#125).
-- Allow viewport mouse navigation while the Asset Browser is selected (#125).
-- Reject scene saves into a different project asset root when existing
-  asset references would become invalid. Report the conflict before
-  writing the destination file (#125).
+## [Unreleased]
 
 ### Added
 
@@ -35,6 +22,25 @@ contains the detailed implementation record.
   copying external glTF/GLB models, buffers and textures into the project.
   Preserve existing asset files, return portable references, refresh Asset
   Browser, and clean up new model copies if loading fails (#145).
+
+### Fixed
+
+- Use mipmapped HDR-to-cubemap sampling with corrected panorama-seam
+  derivatives and footprint-based skybox mip selection to reduce environment
+  background aliasing (#165).
+
+## [0.1.0-preview.13] - 2026-12-01
+
+  ### Fixed
+
+- Center thumbnail labels beneath their icons and improve folder-tree
+  text alignment and selection padding (#125).
+- Allow viewport mouse navigation while the Asset Browser is selected (#125).
+- Reject scene saves into a different project asset root when existing
+  asset references would become invalid. Report the conflict before
+  writing the destination file (#125).
+
+### Added
 
 - Add an Asset Browser under View with project folder navigation, breadcrumbs,
   refresh, model-file labels and viewport drag-and-drop importing. Place models
