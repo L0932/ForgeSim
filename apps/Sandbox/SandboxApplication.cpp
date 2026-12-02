@@ -1,7 +1,6 @@
 #include "ModelDropPlacement.hpp"
 #include "ModelImportPanel.hpp"
 #include "SceneSaveTransferPanel.hpp"
-#include "EnvironmentBackgroundPreferences.hpp"
 #include "ModelImportLocation.hpp"
 #include "ProjectFolder.hpp"
 #include "SceneAssetPath.hpp"
@@ -84,9 +83,8 @@ namespace ForgeSim::Sandbox
             Platform::GlfwWindow& window, SandboxDebugUI& ui)
         {
             auto renderer = specification.rendererSpec;
-            EnvironmentBackgroundPreferences backgroundPreferences;
-            backgroundPreferences.Load(EditorSettingsDirectory() / "environment-background.json");
-            renderer.backgroundFaceSize = backgroundPreferences.faceSize;
+            renderer.backgroundFaceSize = specification.initialScene
+                ? specification.initialScene->rendering.backgroundFaceSize : EnvironmentBackgroundQuality::DefaultFaceSize;
             if (specification.initialScene)
             {
                 renderer.environmentFilename = ResolveSceneEnvironment(
@@ -217,7 +215,8 @@ namespace ForgeSim::Sandbox
 
         m_Renderer.LoadSceneModels(projectRoot, m_EditorSession->Scene().Objects(),
             ResolveSceneEnvironment(m_EditorSession->Scene().RenderingSettings(), projectRoot,
-                BundledAssetDirectory() / "environments"));
+                BundledAssetDirectory() / "environments"), {}, std::nullopt, true, {},
+            m_Renderer.EnvironmentBackgroundFaceSize());
 
 
 		Core::LogInfo(
@@ -1297,7 +1296,7 @@ namespace ForgeSim::Sandbox
                     throw std::invalid_argument(std::string{ error->message });
                 const auto environment = ResolveSceneEnvironment(settings,
                     m_EditorSession->ProjectRoot(), BundledAssetDirectory() / "environments");
-                m_Renderer.LoadSceneResources(std::nullopt, environment);
+                m_Renderer.LoadSceneResources(std::nullopt, environment, {}, std::nullopt, {}, settings.backgroundFaceSize);
                 static_assert(std::is_nothrow_move_assignable_v<SandboxScene>);
                 scene = std::move(replacement);
                 static_cast<void>(timer.Restart());
@@ -1344,7 +1343,8 @@ namespace ForgeSim::Sandbox
                 .applyEnvironment = applyEnvironment,
                 .projectRoot = m_EditorSession->ProjectRoot(),
                 .browseEnvironment = [&] { browseEnvironmentAfterFrame = true; },
-                .backgroundFaceSize = m_Renderer.EnvironmentBackgroundFaceSize(),
+                .backgroundFaceSize = scene.RenderingSettings().backgroundFaceSize,
+                .activeBackgroundFaceSize = m_Renderer.EnvironmentBackgroundFaceSize(),
                 .setBackgroundFaceSize = [&](std::uint32_t size) { backgroundFaceSizeAfterFrame = size; },
 				}
 			);
@@ -1786,7 +1786,8 @@ namespace ForgeSim::Sandbox
 
                             m_Renderer.LoadSceneModels(replacement.ProjectRoot(), replacement.Scene().Objects(),
                                 ResolveSceneEnvironment(replacement.Scene().RenderingSettings(),
-                                    replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), {}, std::nullopt, false);
+                                    replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), {}, std::nullopt, false, {},
+                                replacement.Scene().RenderingSettings().backgroundFaceSize);
 
 							// Keep the EditorSession and its SandboxScene
 							// at their existing addresses.
@@ -1873,7 +1874,7 @@ namespace ForgeSim::Sandbox
                             committed = true;
                             resumePendingAfterTransfer = request.continuePending;
                             transformEditor.ClearHistory();
-                        });
+                        }, replacement.Scene().RenderingSettings().backgroundFaceSize);
                     inspectorPanel.Reset();
                     lightPickTargets.clear();
                     lightDebugBounds = scene.Objects().empty() ? emptyLightDebugBounds :
@@ -1898,12 +1899,16 @@ namespace ForgeSim::Sandbox
             {
                 try
                 {
-                    m_Renderer.SetEnvironmentBackgroundFaceSize(*backgroundFaceSizeAfterFrame,
+                    auto settings = scene.RenderingSettings();
+                    settings.backgroundFaceSize = *backgroundFaceSizeAfterFrame;
+                    EditorSession replacement = *m_EditorSession;
+                    if (const auto error = replacement.Scene().TrySetRenderingSettings(settings))
+                        throw std::invalid_argument(std::string{error->message});
+                    m_Renderer.SetEnvironmentBackgroundFaceSize(settings.backgroundFaceSize,
                         [this](const Assets::GltfLoadProgress& progress) { PresentLoadingFrame(m_Window, m_DebugUI, progress); });
-                    EnvironmentBackgroundPreferences preferences{m_Renderer.EnvironmentBackgroundFaceSize()};
-                    const bool saved = preferences.Save(EditorSettingsDirectory() / "environment-background.json");
-                    sceneFileMessage = "HDR background resolution applied: " + std::to_string(preferences.faceSize) +
-                        " pixels per face." + (saved ? "" : " Could not save the editor preference.");
+                    *m_EditorSession = std::move(replacement);
+                    sceneFileMessage = "HDR background resolution applied: " + std::to_string(settings.backgroundFaceSize) +
+                        " pixels per face. Save the scene to keep it.";
                     Core::LogInfo(sceneFileMessage);
                 }
                 catch (const std::exception& error)
@@ -1993,7 +1998,8 @@ namespace ForgeSim::Sandbox
                     { PresentLoadingFrame(m_Window, m_DebugUI, progress); };
                     m_Renderer.LoadSceneModels(replacement.ProjectRoot(), replacement.Scene().Objects(),
                         ResolveSceneEnvironment(replacement.Scene().RenderingSettings(), replacement.ProjectRoot(),
-                            BundledAssetDirectory() / "environments"), drawProgress);
+                            BundledAssetDirectory() / "environments"), drawProgress, std::nullopt, true, {},
+                        replacement.Scene().RenderingSettings().backgroundFaceSize);
                     const auto previous = scene.Objects();
                     if (dropPosition) imported.transform.position = *dropPosition;
                     else if (!previous.empty())
@@ -2073,7 +2079,8 @@ namespace ForgeSim::Sandbox
 
                     m_Renderer.LoadSceneModels(replacement.ProjectRoot(), replacement.Scene().Objects(),
                         ResolveSceneEnvironment(replacement.Scene().RenderingSettings(),
-							replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), drawProgress, pendingTexturePolicy, false);
+							replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), drawProgress, pendingTexturePolicy, false, {},
+                        replacement.Scene().RenderingSettings().backgroundFaceSize);
                     logTiming("Scene resources ready", resourcesStart);
                     restoreSavedOrbitRequested = true;
 

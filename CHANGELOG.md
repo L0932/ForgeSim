@@ -9,10 +9,10 @@ contains the detailed implementation record.
 
 ### Added
 
-- Add 512/1024/2048 HDR background resolution controls as a persistent local
-  editor preference. Build detailed backgrounds independently of lighting maps,
-  stage quality changes before committing, and report unsupported or failed
-  texture allocations without replacing the active environment (#165).
+- Add scene-saved 512/1024/2048 HDR background resolution controls with a 2048
+  default for new and older scenes without the field. Restore each scene's value
+  independently of its HDR path, keep lighting-map sizes fixed, and preserve the
+  active scene and environment when a quality change fails (#165).
 
 - Confirm cross-project Save As, collect each scene's model/image dependencies,
   copy into a fresh destination folder, and rewrite portable references.

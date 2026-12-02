@@ -1034,7 +1034,7 @@ namespace ForgeSim::Sandbox
         try { SetEnvironmentBackgroundFaceSize(specification.backgroundFaceSize, specification.drawStartupProgress); }
         catch (const std::exception& error)
         {
-            Core::LogWarning("Cannot apply preferred HDR background resolution; using 512: " + std::string{error.what()});
+            Core::LogWarning("Cannot apply scene HDR background resolution; using 512: " + std::string{error.what()});
         }
 		glEnable(GL_DEPTH_TEST);
 		glDepthFunc(GL_LESS);
@@ -2677,7 +2677,7 @@ namespace ForgeSim::Sandbox
         const std::optional<std::filesystem::path>& environmentPath,
         const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress,
         std::optional<Assets::GltfTexturePolicy> texturePolicy, bool reuseLoadedModels,
-        const std::function<void()>& beforeCommit)
+        const std::function<void()>& beforeCommit, std::optional<std::uint32_t> backgroundFaceSize)
     {
         const auto resourcesStart = LoadClock::now();
         std::size_t loadedModels = 0;
@@ -2778,7 +2778,7 @@ namespace ForgeSim::Sandbox
             prepareHeight(object,models.at(path)->asset,path);
         }
         LogLoadTiming(m_LoadingDiagnostics, "all models including height and bounds", resourcesStart);
-        LoadSceneResources(std::nullopt, environmentPath, drawProgress, texturePolicy, beforeCommit);
+        LoadSceneResources(std::nullopt, environmentPath, drawProgress, texturePolicy, beforeCommit, backgroundFaceSize);
         const auto commitStart = LoadClock::now();
         m_RenderSubmissions.clear();
         m_ModelBindings.swap(bindings);
@@ -2811,21 +2811,7 @@ namespace ForgeSim::Sandbox
     void SandboxRenderer::SetEnvironmentBackgroundFaceSize(std::uint32_t size,
         const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress)
     {
-        EnvironmentBackgroundQuality::Validate(size);
-        if (size == m_BackgroundFaceSize) return;
-        std::optional<Renderer::OpenGL::TextureCube> replacement;
-        if (m_EnvironmentPath && size != EnvironmentBackgroundQuality::LightingFaceSize)
-        {
-            if (drawProgress) drawProgress({"Preparing HDR background", Assets::GltfProgressPhase::Started,
-                0, std::nullopt, std::chrono::milliseconds{0}});
-            const auto start = LoadClock::now();
-            replacement = m_EnvironmentMapProcessor.ConvertEquirectangularToCubemap(m_EnvironmentEquirectangularTexture, size);
-            LogLoadTiming(m_LoadingDiagnostics, "background cubemap conversion", start);
-        }
-        // Allocation, capture and observers must all succeed before committing.
-        static_assert(std::is_nothrow_swappable_v<decltype(replacement)>);
-        m_BackgroundCubemap.swap(replacement);
-        m_BackgroundFaceSize = size;
+        LoadSceneResources(std::nullopt, m_EnvironmentPath, drawProgress, std::nullopt, {}, size);
     }
 
     void SandboxRenderer::LoadSceneResources(
@@ -2833,10 +2819,12 @@ namespace ForgeSim::Sandbox
         const std::optional<std::filesystem::path>& environmentPath,
         const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress,
         std::optional<Assets::GltfTexturePolicy> texturePolicy,
-        const std::function<void()>& beforeCommit)
+        const std::function<void()>& beforeCommit, std::optional<std::uint32_t> backgroundFaceSize)
     {
         if (modelPath && beforeCommit)
             throw std::invalid_argument("Resource commit hooks require LoadSceneModels.");
+        const auto requestedSize = backgroundFaceSize.value_or(m_BackgroundFaceSize);
+        EnvironmentBackgroundQuality::Validate(requestedSize);
         auto replacementPath = environmentPath;
         if (replacementPath)
             replacementPath = std::filesystem::absolute(*replacementPath).lexically_normal();
@@ -2844,8 +2832,24 @@ namespace ForgeSim::Sandbox
         if (replacementPath == m_EnvironmentPath)
         {
             if (m_LoadingDiagnostics) Core::LogInfo("Environment resources reused (unchanged path).");
+            std::optional<Renderer::OpenGL::TextureCube> background;
+            if (requestedSize != m_BackgroundFaceSize && replacementPath &&
+                requestedSize != EnvironmentBackgroundQuality::LightingFaceSize)
+            {
+                if (drawProgress) drawProgress({"Preparing HDR background", Assets::GltfProgressPhase::Started,
+                    0, std::nullopt, std::chrono::milliseconds{0}});
+                const auto start = LoadClock::now();
+                background = m_EnvironmentMapProcessor.ConvertEquirectangularToCubemap(
+                    m_EnvironmentEquirectangularTexture, requestedSize);
+                LogLoadTiming(m_LoadingDiagnostics, "background cubemap conversion", start);
+            }
             if (modelPath) LoadObjectModel(*modelPath, drawProgress, texturePolicy);
             if (beforeCommit) beforeCommit();
+            if (requestedSize != m_BackgroundFaceSize)
+            {
+                m_BackgroundCubemap.swap(background);
+                m_BackgroundFaceSize = requestedSize;
+            }
             return;
         }
 
@@ -2861,8 +2865,8 @@ namespace ForgeSim::Sandbox
         stageStart = LoadClock::now();
         auto cubemap = m_EnvironmentMapProcessor.ConvertEquirectangularToCubemap(texture, EnvironmentBackgroundQuality::LightingFaceSize);
         std::optional<Renderer::OpenGL::TextureCube> background;
-        if (replacementPath && m_BackgroundFaceSize != EnvironmentBackgroundQuality::LightingFaceSize)
-            background = m_EnvironmentMapProcessor.ConvertEquirectangularToCubemap(texture, m_BackgroundFaceSize);
+        if (replacementPath && requestedSize != EnvironmentBackgroundQuality::LightingFaceSize)
+            background = m_EnvironmentMapProcessor.ConvertEquirectangularToCubemap(texture, requestedSize);
         LogLoadTiming(m_LoadingDiagnostics, "environment cubemap conversion", stageStart);
         stageStart = LoadClock::now();
         auto diffuse = m_EnvironmentMapProcessor.CreateDiffuseIrradianceMap(cubemap, EnvironmentBackgroundQuality::DiffuseFaceSize);
@@ -2880,6 +2884,7 @@ namespace ForgeSim::Sandbox
         m_EnvironmentEquirectangularTexture = std::move(texture);
         m_EnvironmentCubemap = std::move(cubemap);
         m_BackgroundCubemap.swap(background);
+        m_BackgroundFaceSize = requestedSize;
         m_DiffuseIrradianceMap = std::move(diffuse);
         m_PrefilteredSpecularMap = std::move(specular);
         m_EnvironmentPath.swap(replacementPath);

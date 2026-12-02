@@ -172,7 +172,8 @@ namespace ForgeSim::Sandbox
             const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress = {},
             std::optional<Assets::GltfTexturePolicy> texturePolicy = std::nullopt,
             bool reuseLoadedModels = true,
-            const std::function<void()>& beforeCommit = {});
+            const std::function<void()>& beforeCommit = {},
+            std::optional<std::uint32_t> backgroundFaceSize = std::nullopt);
 
         // beforeCommit on LoadSceneModels runs after successful resource staging,
         // before replacing active resources. Throwing preserves active resources.
@@ -184,7 +185,8 @@ namespace ForgeSim::Sandbox
             const std::optional<std::filesystem::path>& environmentPath,
             const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress = {},
             std::optional<Assets::GltfTexturePolicy> texturePolicy = std::nullopt,
-            const std::function<void()>& beforeCommit = {});
+            const std::function<void()>& beforeCommit = {},
+            std::optional<std::uint32_t> backgroundFaceSize = std::nullopt);
 
 		// Replace the shared model only after all replacement resources are ready.
 		void LoadObjectModel(
@@ -391,7 +393,7 @@ namespace ForgeSim::Sandbox
 			m_EnvironmentCubemap;
 
         std::optional<Renderer::OpenGL::TextureCube> m_BackgroundCubemap;
-        std::uint32_t m_BackgroundFaceSize = EnvironmentBackgroundQuality::DefaultFaceSize;
+        std::uint32_t m_BackgroundFaceSize = EnvironmentBackgroundQuality::LightingFaceSize;
 
 		ShaderFileMonitor m_SkyboxShaderMonitor;
 

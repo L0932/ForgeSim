@@ -1829,9 +1829,23 @@ forgesim_set_project_warnings(ForgeSimSceneAssetTransferTests)
 set_target_properties(ForgeSimSceneAssetTransferTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.SceneAssetTransfer COMMAND ForgeSimSceneAssetTransferTests)
 
-add_executable(ForgeSimEnvironmentBackgroundQualityTests EnvironmentBackgroundQualityTest.cpp)
+add_executable(ForgeSimEnvironmentBackgroundQualityTests EnvironmentBackgroundQualityTest.cpp
+    ../apps/Sandbox/SceneEditHistory.cpp
+    ../apps/Sandbox/EditorSession.cpp
+    ../apps/Sandbox/SandboxScene.cpp
+    ../apps/Sandbox/SandboxSceneDocument.cpp
+    ../apps/Sandbox/SceneDocumentIO.cpp
+    ../apps/Sandbox/SceneSerializer.cpp
+    ../apps/Sandbox/SceneAssetRoot.cpp
+    ../apps/Sandbox/SceneCameraValidation.cpp
+    ../apps/Sandbox/SceneDocumentValidation.cpp
+    ../apps/Sandbox/SceneLightValidation.cpp
+    ../apps/Sandbox/SceneRenderingValidation.cpp
+    ../apps/Sandbox/Transform.cpp
+)
 target_include_directories(ForgeSimEnvironmentBackgroundQualityTests PRIVATE ../apps/Sandbox)
-target_link_libraries(ForgeSimEnvironmentBackgroundQualityTests PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(ForgeSimEnvironmentBackgroundQualityTests PRIVATE ForgeSim::Renderer nlohmann_json::nlohmann_json)
+target_compile_definitions(ForgeSimEnvironmentBackgroundQualityTests PRIVATE GLM_ENABLE_EXPERIMENTAL)
 target_compile_features(ForgeSimEnvironmentBackgroundQualityTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimEnvironmentBackgroundQualityTests)
 set_target_properties(ForgeSimEnvironmentBackgroundQualityTests PROPERTIES FOLDER "ForgeSim/Tests")

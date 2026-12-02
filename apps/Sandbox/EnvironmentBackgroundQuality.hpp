@@ -8,7 +8,7 @@ namespace ForgeSim::Sandbox
 {
     struct EnvironmentBackgroundQuality
     {
-        static constexpr std::uint32_t DefaultFaceSize = 512;
+        static constexpr std::uint32_t DefaultFaceSize = 2048;
         static constexpr std::uint32_t LightingFaceSize = 512;
         static constexpr std::uint32_t DiffuseFaceSize = 32;
         static constexpr std::uint32_t SpecularFaceSize = 128;

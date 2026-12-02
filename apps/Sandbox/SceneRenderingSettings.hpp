@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DirectionalShadowSettings.hpp"
+#include "EnvironmentBackgroundQuality.hpp"
 
 #include <string>
 #include <optional>
@@ -45,6 +46,7 @@ namespace ForgeSim::Sandbox
 
         bool showEnvironmentBackground = false;
         bool flipEnvironmentVertically = false;
+        std::uint32_t backgroundFaceSize = EnvironmentBackgroundQuality::DefaultFaceSize;
         DirectionalShadowSettings directionalShadows{};
 
         SceneEnvironmentSource environmentSource =
