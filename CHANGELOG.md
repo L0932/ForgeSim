@@ -5,7 +5,16 @@ This file records meaningful changes in published ForgeSim releases.
 Changes under Unreleased have not yet been published. Git history
 contains the detailed implementation record.
 
-## [Unreleased]
+## [0.1.0-preview.13] - 2026-12-01
+
+  ### Fixed
+
+- Center thumbnail labels beneath their icons and improve folder-tree
+  text alignment and selection padding (#125).
+- Allow viewport mouse navigation while the Asset Browser is selected (#125).
+- Reject scene saves into a different project asset root when existing
+  asset references would become invalid. Report the conflict before
+  writing the destination file (#125).
 
 ### Added
 
@@ -16,6 +25,13 @@ contains the detailed implementation record.
 - Show folder/model/file icons and a thumbnail grid in Asset Browser, with a List
   toggle, background image decoding, bounded preview caching, and image-size
   limits. Clear previews on Refresh and project changes (#125).
+
+  ### Changed
+
+- Open the Asset Browser by default alongside Console and increase the
+  bottom panel's default height. Start Debug categories collapsed (#125).
+- Preserve editor control opacity while navigating the viewport and when
+  controls are disabled (#125).
 
 ## [0.1.0-preview.12] - 2026-11-25
 
