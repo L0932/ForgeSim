@@ -1794,3 +1794,37 @@ target_compile_features(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE cxx_std_
 forgesim_set_project_warnings(ForgeSimAssetBrowserThumbnailCacheTests)
 set_target_properties(ForgeSimAssetBrowserThumbnailCacheTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.AssetBrowserThumbnailCache COMMAND ForgeSimAssetBrowserThumbnailCacheTests)
+
+add_executable(ForgeSimModelAssetImportTests ModelAssetImportTest.cpp)
+target_link_libraries(ForgeSimModelAssetImportTests PRIVATE ForgeSim::Assets)
+target_compile_features(ForgeSimModelAssetImportTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimModelAssetImportTests)
+set_target_properties(ForgeSimModelAssetImportTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Assets.ModelAssetImport COMMAND ForgeSimModelAssetImportTests)
+
+add_executable(ForgeSimProjectFolderTests ProjectFolderTest.cpp ../apps/Sandbox/SceneAssetRoot.cpp)
+target_include_directories(ForgeSimProjectFolderTests PRIVATE ../apps/Sandbox)
+target_link_libraries(ForgeSimProjectFolderTests PRIVATE nlohmann_json::nlohmann_json)
+target_compile_features(ForgeSimProjectFolderTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimProjectFolderTests)
+set_target_properties(ForgeSimProjectFolderTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Sandbox.ProjectFolder COMMAND ForgeSimProjectFolderTests)
+
+add_executable(ForgeSimSceneAssetTransferTests SceneAssetTransferTest.cpp
+    ../apps/Sandbox/Transform.cpp
+    ../apps/Sandbox/SceneAssetTransfer.cpp
+    ../apps/Sandbox/SceneAssetRoot.cpp
+    ../apps/Sandbox/SceneDocumentIO.cpp
+    ../apps/Sandbox/SceneSerializer.cpp
+    ../apps/Sandbox/SceneCameraValidation.cpp
+    ../apps/Sandbox/SceneDocumentValidation.cpp
+    ../apps/Sandbox/SceneLightValidation.cpp
+    ../apps/Sandbox/SceneRenderingValidation.cpp
+)
+target_include_directories(ForgeSimSceneAssetTransferTests PRIVATE ../apps/Sandbox)
+target_link_libraries(ForgeSimSceneAssetTransferTests PRIVATE ForgeSim::Assets glm::glm-header-only nlohmann_json::nlohmann_json)
+target_compile_definitions(ForgeSimSceneAssetTransferTests PRIVATE GLM_ENABLE_EXPERIMENTAL)
+target_compile_features(ForgeSimSceneAssetTransferTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimSceneAssetTransferTests)
+set_target_properties(ForgeSimSceneAssetTransferTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Sandbox.SceneAssetTransfer COMMAND ForgeSimSceneAssetTransferTests)

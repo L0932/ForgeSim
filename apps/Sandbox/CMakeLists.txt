@@ -67,6 +67,12 @@ target_sources(
         EditorSession.cpp
         AssetBrowser.hpp
         AssetBrowserPanel.hpp
+        ModelImportPanel.hpp
+        ProjectFolder.hpp
+        SceneSaveDestination.hpp
+        SceneSaveTransferPanel.hpp
+        SceneAssetTransfer.hpp
+        SceneAssetTransfer.cpp
         AssetBrowserPanel.cpp
         AssetBrowserIcons.hpp
         AssetBrowserThumbnails.hpp

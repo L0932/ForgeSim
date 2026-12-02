@@ -36,6 +36,7 @@ namespace ForgeSim::Sandbox
         New,
         Open,
         ImportModel,
+        ChooseProjectFolder,
         OpenSample,
         BrowseExternalSample,
         OpenExternalSample,
@@ -90,6 +91,8 @@ namespace ForgeSim::Sandbox
             m_Console.RegisterCommand(std::move(name), std::move(description), std::move(usage),
                 minimumArguments, maximumArguments, std::move(handler));
         }
+
+        void RefreshAssets() { m_AssetBrowser.Refresh(); }
 
         void DrawMenu(bool actionsAllowed, bool hasScenePath, bool hasDirectionalLight);
         void ResetSampleBrowserLayout();

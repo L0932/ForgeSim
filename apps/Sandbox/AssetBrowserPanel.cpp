@@ -139,6 +139,7 @@ namespace ForgeSim::Sandbox
     void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
     {
         m_Focused = false;
+        m_Hovered = false;
         if (root != m_ThumbnailRoot)
         {
             m_ThumbnailRoot = root;
@@ -146,13 +147,35 @@ namespace ForgeSim::Sandbox
             m_Selected.clear();
         }
         m_Browser.SetRoot(root);
+        if (m_RefreshRequested)
+        {
+            m_Browser.Refresh();
+            m_Thumbnails.Reset();
+            m_RefreshRequested = false;
+        }
         if (!m_Open) return;
         m_Thumbnails.BeginFrame();
         ImGui::SetNextWindowSize(ImVec2(720, 320), ImGuiCond_FirstUseEver);
         if (ImGui::Begin("Asset Browser", &m_Open))
         {
             m_Focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+            m_Hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
             ImGui::BeginDisabled(!interactionAllowed);
+            // Use the theme's accent colors and an outline to distinguish project
+            // setup from the browser's ordinary navigation/view controls.
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderHovered));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+            ImGui::PushStyleColor(ImGuiCol_Border, ImGui::GetStyleColorVec4(ImGuiCol_HeaderHovered));
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+            if (ImGui::Button("Choose Project Folder...")) m_ProjectFolderRequested = true;
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor(4);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Set the project folder shown here and used for imported assets.\n"
+                    "Choose it in a new scene before adding objects.\n"
+                    "Moving an existing scene to another project requires asset transfer.");
+            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.0f);
             if (ImGui::Button("Refresh")) { m_Browser.Refresh(); m_Thumbnails.Reset(); }
             ImGui::SameLine();
             if (ImGui::Button(m_ThumbnailView ? "List" : "Thumbnails")) m_ThumbnailView = !m_ThumbnailView;

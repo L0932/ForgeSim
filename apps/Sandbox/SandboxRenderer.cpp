@@ -2671,7 +2671,8 @@ namespace ForgeSim::Sandbox
         std::span<SandboxObject> objects,
         const std::optional<std::filesystem::path>& environmentPath,
         const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress,
-        std::optional<Assets::GltfTexturePolicy> texturePolicy, bool reuseLoadedModels)
+        std::optional<Assets::GltfTexturePolicy> texturePolicy, bool reuseLoadedModels,
+        const std::function<void()>& beforeCommit)
     {
         const auto resourcesStart = LoadClock::now();
         std::size_t loadedModels = 0;
@@ -2772,7 +2773,7 @@ namespace ForgeSim::Sandbox
             prepareHeight(object,models.at(path)->asset,path);
         }
         LogLoadTiming(m_LoadingDiagnostics, "all models including height and bounds", resourcesStart);
-        LoadSceneResources(std::nullopt, environmentPath, drawProgress, texturePolicy);
+        LoadSceneResources(std::nullopt, environmentPath, drawProgress, texturePolicy, beforeCommit);
         const auto commitStart = LoadClock::now();
         m_RenderSubmissions.clear();
         m_ModelBindings.swap(bindings);
@@ -2806,8 +2807,11 @@ namespace ForgeSim::Sandbox
         const std::optional<std::filesystem::path>& modelPath,
         const std::optional<std::filesystem::path>& environmentPath,
         const std::function<void(const Assets::GltfLoadProgress&)>& drawProgress,
-        std::optional<Assets::GltfTexturePolicy> texturePolicy)
+        std::optional<Assets::GltfTexturePolicy> texturePolicy,
+        const std::function<void()>& beforeCommit)
     {
+        if (modelPath && beforeCommit)
+            throw std::invalid_argument("Resource commit hooks require LoadSceneModels.");
         auto replacementPath = environmentPath;
         if (replacementPath)
             replacementPath = std::filesystem::absolute(*replacementPath).lexically_normal();
@@ -2816,6 +2820,7 @@ namespace ForgeSim::Sandbox
         {
             if (m_LoadingDiagnostics) Core::LogInfo("Environment resources reused (unchanged path).");
             if (modelPath) LoadObjectModel(*modelPath, drawProgress, texturePolicy);
+            if (beforeCommit) beforeCommit();
             return;
         }
 
@@ -2841,6 +2846,7 @@ namespace ForgeSim::Sandbox
 
         // LoadObjectModel itself commits only after successful import/upload.
         if (modelPath) LoadObjectModel(*modelPath, drawProgress, texturePolicy);
+        if (beforeCommit) beforeCommit();
         static_assert(std::is_nothrow_move_assignable_v<decltype(texture)>);
         static_assert(std::is_nothrow_move_assignable_v<decltype(cubemap)>);
         m_EnvironmentEquirectangularTexture = std::move(texture);

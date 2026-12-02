@@ -8,8 +8,18 @@ namespace ForgeSim::Sandbox
     {
     public:
         void DrawMenu();
+        void Refresh() noexcept { m_RefreshRequested = true; }
         void Draw(const std::filesystem::path& root, bool interactionAllowed);
-        [[nodiscard]] bool WantsKeyboard() const { return m_Focused; }
+        [[nodiscard]] bool ConsumeProjectFolderRequest() noexcept
+        {
+            const bool requested = m_ProjectFolderRequested;
+            m_ProjectFolderRequested = false;
+            return requested;
+        }
+        // Retained tab focus must not suppress scene shortcuts after the mouse
+        // returns to the viewport. Text-entry and active-item guards remain in
+        // the shortcut handlers.
+        [[nodiscard]] bool WantsKeyboard() const { return m_Focused && m_Hovered; }
     private:
         void DrawFolder(const std::filesystem::path& folder, unsigned depth);
         void DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles);
@@ -18,6 +28,9 @@ namespace ForgeSim::Sandbox
         std::filesystem::path m_ThumbnailRoot, m_Selected;
         bool m_ThumbnailView = true;
         bool m_Open = true;
+        bool m_RefreshRequested = false;
         bool m_Focused = false;
+        bool m_Hovered = false;
+        bool m_ProjectFolderRequested = false;
     };
 }

@@ -12,6 +12,7 @@ target_sources(
 	ForgeSimAssets
 	PRIVATE
 		src/GltfLoader.cpp
+        src/ModelAssetImport.cpp
         src/ImageDecodeQueue.hpp
         src/ImageCacheChecksum.hpp
         src/ImageCacheCodec.hpp
@@ -26,6 +27,7 @@ target_sources(
 		BASE_DIRS include
 		FILES
 			include/ForgeSim/Assets/GltfLoader.hpp
+            include/ForgeSim/Assets/ModelAssetImport.hpp
 			include/ForgeSim/Assets/ImageLoader.hpp
 			include/ForgeSim/Assets/MaterialData.hpp
 			include/ForgeSim/Assets/MeshData.hpp

@@ -55,6 +55,10 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] EditorSession PrepareImportModel(const std::filesystem::path& path,
             bool preserveProjectRoot = false) const;
 
+        // Change the project of an unsaved scene only before model identities or
+        // project-relative environment references have been allocated.
+        [[nodiscard]] EditorSession PrepareProjectFolder(const std::filesystem::path& root) const;
+
         // Save requires an existing scene path.
         void Save();
 
