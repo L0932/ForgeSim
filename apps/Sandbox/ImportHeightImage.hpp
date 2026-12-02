@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SceneAssetPath.hpp"
+#include "ProjectFolder.hpp"
 
 #include <filesystem>
 #include <stdexcept>
@@ -13,7 +14,8 @@ namespace ForgeSim::Sandbox
     // fails, remove only the copy made by this operation.
     template<typename Apply>
     void ImportHeightImage(const std::filesystem::path& selected,
-        const std::filesystem::path& projectRoot, Apply&& apply)
+        const std::filesystem::path& projectRoot, Apply&& apply,
+        const std::filesystem::path& bundledRoot = {})
     {
         namespace fs = std::filesystem;
         const auto root = fs::canonical(projectRoot);
@@ -32,7 +34,13 @@ namespace ForgeSim::Sandbox
             return;
         }
 
+        // Reusing an existing asset requires no installation write. External
+        // copies must target a user project, even in a writable developer build.
+        RequireExternalAssetDestination(root, bundledRoot);
         const auto directory = root / "textures" / "heights";
+        // Check existing symlink/junction ancestors before creating directories.
+        if (!IsValidSceneAssetPath(reference(fs::weakly_canonical(directory))))
+            throw std::runtime_error("Image destination must remain inside the project asset root.");
         fs::create_directories(directory);
         const auto destinationDirectory = fs::canonical(directory);
         if (!IsValidSceneAssetPath(reference(destinationDirectory)))

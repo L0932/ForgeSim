@@ -25,6 +25,15 @@ namespace ForgeSim::Sandbox
         }
     }
 
+    inline void RequireExternalAssetDestination(const std::filesystem::path& root,
+        const std::filesystem::path& bundledRoot)
+    {
+        if (!bundledRoot.empty() && IsApplicationAssetRoot(root, bundledRoot))
+            throw std::runtime_error("External images cannot be copied into the application directory. "
+                "For a new scene, use Choose Project Folder in Asset Browser before adding objects or images. "
+                "Existing scenes need asset transfer to change projects.");
+    }
+
     // Explicit folder selection establishes a project; never edits an existing
     // manifest. The temporary probe checks actual writes, not permission bits.
     [[nodiscard]] inline std::filesystem::path PrepareWritableProjectFolder(

@@ -1395,7 +1395,9 @@ namespace ForgeSim::Sandbox
                         if (!selected) return std::nullopt;
                         static_cast<void>(Assets::LoadHeightPng(*selected));
                         std::optional<std::string> imported;
-                        ImportHeightImage(*selected,m_EditorSession->ProjectRoot(),[&](const std::string& path) { imported = path; });
+                        ImportHeightImage(*selected,m_EditorSession->ProjectRoot(),[&](const std::string& path) { imported = path; },
+                            BundledAssetDirectory().parent_path());
+                        sceneFilePanel.RefreshAssets();
                         return imported;
                     }
 				});
@@ -1802,7 +1804,8 @@ namespace ForgeSim::Sandbox
                             settings.environmentSource = SceneEnvironmentSource::ProjectAsset;
                             settings.environmentAsset = asset;
                             applyEnvironment(settings);
-                        });
+                        }, BundledAssetDirectory().parent_path());
+                        sceneFilePanel.RefreshAssets();
                         m_DebugUI.RefreshEnvironmentInput();
                         sceneFileMessage = "Environment applied. Save the scene to keep it.";
                         Core::LogInfo(sceneFileMessage);

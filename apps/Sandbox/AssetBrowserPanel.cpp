@@ -147,6 +147,12 @@ namespace ForgeSim::Sandbox
             m_Selected.clear();
         }
         m_Browser.SetRoot(root);
+        if (m_RefreshRequested)
+        {
+            m_Browser.Refresh();
+            m_Thumbnails.Reset();
+            m_RefreshRequested = false;
+        }
         if (!m_Open) return;
         m_Thumbnails.BeginFrame();
         ImGui::SetNextWindowSize(ImVec2(720, 320), ImGuiCond_FirstUseEver);

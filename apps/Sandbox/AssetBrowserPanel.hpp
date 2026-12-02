@@ -8,7 +8,7 @@ namespace ForgeSim::Sandbox
     {
     public:
         void DrawMenu();
-        void Refresh() { m_Browser.Refresh(); m_Thumbnails.Reset(); }
+        void Refresh() noexcept { m_RefreshRequested = true; }
         void Draw(const std::filesystem::path& root, bool interactionAllowed);
         [[nodiscard]] bool ConsumeProjectFolderRequest() noexcept
         {
@@ -28,6 +28,7 @@ namespace ForgeSim::Sandbox
         std::filesystem::path m_ThumbnailRoot, m_Selected;
         bool m_ThumbnailView = true;
         bool m_Open = true;
+        bool m_RefreshRequested = false;
         bool m_Focused = false;
         bool m_Hovered = false;
         bool m_ProjectFolderRequested = false;

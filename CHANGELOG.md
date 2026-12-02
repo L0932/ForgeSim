@@ -18,6 +18,10 @@ contains the detailed implementation record.
 
 ### Added
 
+- Keep external HDR and height-image copies out of the application directory.
+  Guide users to choose a project folder and refresh Asset Browser after image
+  imports (#145).
+
 - Add explicit project-folder selection for new unsaved scenes and confirm
   copying external glTF/GLB models, buffers and textures into the project.
   Preserve existing asset files, return portable references, refresh Asset

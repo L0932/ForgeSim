@@ -52,9 +52,14 @@ continue to govern scene opening.
 
 ## Remaining work
 
-Apply writable-project selection consistently to HDR and height-image imports,
-and review startup/sample root policy. The current change protects external
-model import from writing into the bundled application directory.
+External HDR and height-image copies now reject the application directory and
+its subdirectories before creating destination folders. Existing images beneath
+the active root can still be reused without copying. Custom project imports keep
+the existing portable paths, collision handling and copy rollback. Successful
+image imports request an Asset Browser refresh on its next frame, preserving
+thumbnail textures referenced by the current frame's draw commands.
+
+Review startup/sample root policy and complete the installed-build validation.
 
 Cross-project Save As additionally needs collection and reference rewriting
 for all scene models, HDR and displacement images, renderer rebinding, and
