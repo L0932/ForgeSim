@@ -76,6 +76,8 @@ namespace ForgeSim::Sandbox
         std::function<void(bool)> setFocusDistanceEnabled;
         bool focusDistanceTracking = false;
         float effectiveFlySpeed = 0;
+        bool gridPrecisionEnabled = false;
+        std::function<void(bool)> setGridPrecisionEnabled;
         std::function<void()> stopFocusDistanceTracking;
         bool orbitActive = false;
         bool focusActive = false;

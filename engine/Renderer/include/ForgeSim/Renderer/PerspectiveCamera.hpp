@@ -44,6 +44,7 @@ namespace ForgeSim::Renderer
 		glm::vec3 m_Position;
 		glm::vec3 m_Target;
 		glm::vec3 m_Up;
+        glm::dvec3 m_TranslationRemainder{0};
 
 		float m_VerticalFieldOfViewRadians;
 		float m_NearClippingPlane;

@@ -1526,7 +1526,9 @@ add_test(NAME ForgeSim.Sandbox.ModelImport COMMAND ForgeSimModelImportTests)
 
 add_executable(ForgeSimCameraNavigationTests CameraNavigationTest.cpp
     ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneCameraFraming.cpp
-    ${PROJECT_SOURCE_DIR}/apps/Sandbox/FreeCameraController.cpp)
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/FreeCameraController.cpp
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneCameraState.cpp
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneCameraValidation.cpp)
 target_include_directories(ForgeSimCameraNavigationTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")
 target_link_libraries(ForgeSimCameraNavigationTests PRIVATE ForgeSim::Platform ForgeSim::Renderer)
 target_compile_features(ForgeSimCameraNavigationTests PRIVATE cxx_std_20)

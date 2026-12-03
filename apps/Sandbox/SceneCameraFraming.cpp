@@ -90,7 +90,8 @@ namespace ForgeSim::Sandbox
                 throw std::invalid_argument("Speed adjustment requires finite, ordered selection bounds.");
             longest = std::max(longest, static_cast<double>(bounds.maximum[axis]) - bounds.minimum[axis]);
         }
-        return static_cast<float>(std::clamp(longest * 0.5, 0.0001, 10000.0));
+        return static_cast<float>(std::clamp(longest * 0.5, static_cast<double>(MinimumCameraMovementSpeed),
+            static_cast<double>(MaximumCameraMovementSpeed)));
     }
 
     float SuggestedLightMovementSpeed(const glm::vec3& cameraPosition, const glm::vec3& lightPosition)
@@ -103,7 +104,8 @@ namespace ForgeSim::Sandbox
             const double delta = static_cast<double>(cameraPosition[axis]) - lightPosition[axis];
             squaredDistance += delta * delta;
         }
-        return static_cast<float>(std::clamp(std::sqrt(squaredDistance) * 0.5, 0.0001, 10000.0));
+        return static_cast<float>(std::clamp(std::sqrt(squaredDistance) * 0.5, static_cast<double>(MinimumCameraMovementSpeed),
+            static_cast<double>(MaximumCameraMovementSpeed)));
     }
 
     FreeCameraController CreateSceneCameraController(

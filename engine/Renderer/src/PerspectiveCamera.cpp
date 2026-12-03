@@ -93,8 +93,12 @@ namespace ForgeSim::Renderer
 	void PerspectiveCamera::Translate(
 		const glm::vec3& displacement) noexcept
 	{
-		m_Position += displacement;
-		m_Target += displacement;
+        const auto requested = glm::dvec3{displacement} + m_TranslationRemainder;
+        const glm::vec3 next{glm::dvec3{m_Position} + requested};
+        const auto preciseApplied = glm::dvec3{next} - glm::dvec3{m_Position};
+        m_TranslationRemainder = requested - preciseApplied;
+        m_Target += glm::vec3{preciseApplied};
+        m_Position = next;
 	}
 
 	const glm::vec3&

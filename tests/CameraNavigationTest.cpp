@@ -1,5 +1,8 @@
 #include "SceneCameraFraming.hpp"
 #include "FocusDistanceNavigation.hpp"
+#include "GridPrecisionNavigation.hpp"
+#include "SceneCameraValidation.hpp"
+#include "SelectionFocusToggle.hpp"
 #include <ForgeSim/Renderer/DebugGeometry.hpp>
 #include <cmath>
 #include <iostream>
@@ -104,7 +107,7 @@ int main()
             "Speed suggestion must use half the longest extent per second");
         Require(Sandbox::SuggestedCameraMovementSpeed({{100,200,300},{102,206,301}}) == 3.0f,
             "Translation must not affect suggested speed");
-        Require(Sandbox::SuggestedCameraMovementSpeed({{0,0,0},{0,0,0}}) == .0001f &&
+        Require(Sandbox::SuggestedCameraMovementSpeed({{0,0,0},{0,0,0}}) == Sandbox::MinimumCameraMovementSpeed &&
             Sandbox::SuggestedCameraMovementSpeed({glm::vec3{-std::numeric_limits<float>::max()},
                 glm::vec3{std::numeric_limits<float>::max()}}) == 10000.0f,
             "Point and enormous selections must clamp safely without extent overflow");
@@ -122,7 +125,7 @@ int main()
             std::abs(Sandbox::SuggestedLightMovementSpeed({0,0,.02f},{0,0,0}) - .01f) < 1e-7f,
             "Light speed must follow distance instead of fixed focus bounds");
         Require(Sandbox::SuggestedLightMovementSpeed({5,2,5},{5,2,3}) == 1.0f &&
-            Sandbox::SuggestedLightMovementSpeed({0,0,0},{0,0,0}) == .0001f &&
+            Sandbox::SuggestedLightMovementSpeed({0,0,0},{0,0,0}) == Sandbox::MinimumCameraMovementSpeed &&
             Sandbox::SuggestedLightMovementSpeed(glm::vec3{-std::numeric_limits<float>::max()},
                 glm::vec3{std::numeric_limits<float>::max()}) == 10000.0f,
             "Light distance speed must be translation invariant and safely bounded");
@@ -215,6 +218,35 @@ int main()
         tracking.Start(objectSelection,11);
         Require(tracking.EffectiveSpeed(objectSelection,11,{0,0,3},box).has_value(),
             "F must activate adaptation again after re-enabling the preference");
+        Sandbox::GridPrecisionNavigation gridPrecision;
+        Require(!gridPrecision.EffectiveSpeed(11,.001f,true),"Grid precision must be explicitly enabled");
+        gridPrecision.SetEnabled(true);
+        Require(*gridPrecision.EffectiveSpeed(11,.001f,true) < .0001f,
+            "Grid precision must support practical speeds below the old minimum");
+        Require(*gridPrecision.EffectiveSpeed(11,.00001f,true) < *gridPrecision.EffectiveSpeed(11,.001f,true),
+            "Grid precision must slow continuously on approach");
+        Require(!gridPrecision.EffectiveSpeed(11,.001f,false),"Hidden grids must not alter navigation");
+        Require(*gridPrecision.EffectiveSpeed(11,0,true)==Sandbox::MinimumCameraMovementSpeed,
+            "Grid precision must remain bounded at the plane");
+        Sandbox::FreeCameraController micro;
+        micro.SetMovementSpeed(Sandbox::MinimumCameraMovementSpeed);
+        Require(!Sandbox::ValidateCameraMovementSpeed(micro.MovementSpeed()),
+            "Scene persistence validation must accept the same lower speed as navigation");
+        Require(!Sandbox::CreateSceneCameraController(prop,micro.MovementSpeed()).AdjustMovementSpeed(-1),
+            "Wheel adjustment must safely clamp at the new minimum");
+        Renderer::PerspectiveCamera accumulated{{7,0,8},{7,0,7},{0,1,0},.8f,.1f,100};
+        const auto startPosition=accumulated.Position();
+        Sandbox::SelectionFocusToggle precisionFocus;
+        for(int step=0;step<200;++step)
+        {
+            accumulated=precisionFocus.EndForNavigation(accumulated);
+            accumulated.Translate({1e-8f,0,0});
+        }
+        Require(accumulated.Position().x>startPosition.x &&
+            std::abs((accumulated.Position().x-startPosition.x)-2e-6f)<5e-7f,
+            "Sub-float translation must accumulate instead of getting discarded every frame");
+        Require(glm::dot(accumulated.ForwardDirection(),glm::vec3{0,0,-1})>.999f,
+            "Accumulated translation must preserve camera orientation");
         Platform::InputState input;
         input.SetKeyState(Platform::Key::W, true);
         auto normal = large.camera;

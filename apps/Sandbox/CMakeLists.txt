@@ -72,6 +72,8 @@ target_sources(
         EnvironmentBackgroundQuality.hpp
         FocusDistanceNavigation.hpp
         GridScaleOverlay.hpp
+        CameraNavigationLimits.hpp
+        GridPrecisionNavigation.hpp
         SceneSaveDestination.hpp
         SceneSaveTransferPanel.hpp
         SceneAssetTransfer.hpp

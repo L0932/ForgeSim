@@ -82,3 +82,23 @@ across the view. The values describe the active grid tiers, not model rescaling.
 The badge follows the displayed grid, hides with grid visibility, moves above the
 orbit hint, and uses a compact label in narrow viewports. It does not capture
 input or appear in renderer-only screenshot output.
+
+## Precision navigation and small units
+
+The badge uses ASCII `um` for micrometers so missing font glyphs cannot display
+question marks. `100 um` is 0.1 mm, `10 um` is 0.01 mm, and `1 um` is 0.001 mm.
+The grid still stops refining at 1 um; reaching the plane can make cells disappear.
+It does not imply that models have changed size.
+
+Fly speed can be set as low as 0.00000001 m/s. The slider, wheel, focused navigation
+and scene validation share that limit. Ctrl retains its additional 10x precision.
+Fractional camera translations accumulate across frames rather than being lost
+when smaller than a float position increment. This does not make scene geometry
+arbitrarily precise: float positions still impose resolution limits far from zero.
+
+For empty-grid inspection, enable **Debug > Camera > Grid precision (slow near
+Y=0)**. This session-only option is off by default so existing fixed-speed behavior
+is preserved. It caps effective speed continuously with height above the grid,
+without rewriting saved base speed, and works without a focused selection. Hiding
+the grid bypasses it. Editing speed, resetting it, using fixed speed, or scrolling
+fly speed disables it so explicit speed choices take precedence.

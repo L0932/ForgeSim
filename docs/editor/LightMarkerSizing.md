@@ -52,7 +52,7 @@ navigation; moving away speeds it up. Objects use distance to their combined
 world AABB surface, with a minimum proportional to their size so movement remains
 usable on or inside the box. Lights use distance to the actual anchor, independent
 of their framing neighborhoods, ranges and rendered marker sizes. All effective
-speeds are clamped to 0.0001–10000 m/s; Ctrl retains its 10x precision modifier.
+speeds are clamped to 0.00000001–10000 m/s; Ctrl retains its 10x precision modifier.
 
 **Current fly speed** shows the effective speed used for navigation. While adapting,
 the Camera panel also shows the saved base speed. Editing the slider, resetting

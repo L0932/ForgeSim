@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include "CameraNavigationLimits.hpp"
 
 #include <ForgeSim/Platform/InputState.hpp>
 #include <ForgeSim/Renderer/PerspectiveCamera.hpp>

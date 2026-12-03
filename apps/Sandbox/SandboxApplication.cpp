@@ -16,6 +16,7 @@
 #include "LightDebugLayout.hpp"
 #include "FocusDistanceNavigation.hpp"
 #include "GridScaleOverlay.hpp"
+#include "GridPrecisionNavigation.hpp"
 #include "LightPicking.hpp"
 #include "SandboxApplication.hpp"
 #include "SandboxPaths.hpp"
@@ -460,6 +461,7 @@ namespace ForgeSim::Sandbox
 		bool cameraFramingRequested = true;
         bool sceneNavigationResetRequested = true;
         FocusDistanceNavigation focusDistanceNavigation;
+        GridPrecisionNavigation gridPrecisionNavigation;
         std::optional<SceneCameraData> cameraRestoreRequest;
         SelectionFocusToggle selectionFocusToggle;
         SelectionOrbitController selectionOrbit;
@@ -703,6 +705,14 @@ namespace ForgeSim::Sandbox
                 return focusDistanceNavigation.EffectiveSpeed(selection,
                     cameraController.MovementSpeed(), camera.Position(), bounds);
             };
+            const auto effectiveNavigationSpeed = [&]() -> std::optional<float>
+            {
+                const auto focused = trackedFocusSpeed();
+                const auto grid = gridPrecisionNavigation.EffectiveSpeed(
+                    focused.value_or(cameraController.MovementSpeed()),camera.Position().y,
+                    scene.RenderingSettings().viewport.showReferenceGrid);
+                return grid ? grid : focused;
+            };
             selectionOrbit.ObserveSelection(selection);
 
 			const bool previouslyNavigating = viewportNavigationActive;
@@ -914,12 +924,13 @@ namespace ForgeSim::Sandbox
 			{
                 if (input.GetScrollDelta() != 0)
                 {
-                    if (const auto fixed = trackedFocusSpeed())
+                    if (const auto fixed = effectiveNavigationSpeed())
                     {
                         cameraController.SetMovementSpeed(*fixed);
                         static_cast<void>(scene.TrySetCameraMovementSpeed(*fixed));
                     }
                     focusDistanceNavigation.Reset();
+                    gridPrecisionNavigation.SetEnabled(false);
                 }
                 if (cameraController.AdjustMovementSpeed(input.GetScrollDelta()))
                     static_cast<void>(scene.TrySetCameraMovementSpeed(cameraController.MovementSpeed()));
@@ -929,7 +940,7 @@ namespace ForgeSim::Sandbox
                 // Use a copy for temporary precision: saved/manual base speed
                 // is never rewritten by movement toward or away from the light.
                 auto navigationController = cameraController;
-                if (const auto speed = trackedFocusSpeed()) navigationController.SetMovementSpeed(*speed);
+                if (const auto speed = effectiveNavigationSpeed()) navigationController.SetMovementSpeed(*speed);
                 navigationController.Update(camera, input, deltaSeconds);
                 camera = selectionFocusToggle.ObserveNavigation(camera);
 			}
@@ -1336,12 +1347,15 @@ namespace ForgeSim::Sandbox
                 .focusDistanceEnabled = focusDistanceNavigation.Enabled(),
                 .setFocusDistanceEnabled = [&](bool enabled) { focusDistanceNavigation.SetEnabled(enabled); },
                 .focusDistanceTracking = trackedFocusSpeed().has_value(),
-                .effectiveFlySpeed = trackedFocusSpeed().value_or(cameraController.MovementSpeed()),
+                .effectiveFlySpeed = effectiveNavigationSpeed().value_or(cameraController.MovementSpeed()),
+                .gridPrecisionEnabled = gridPrecisionNavigation.Enabled(),
+                .setGridPrecisionEnabled = [&](bool enabled) { gridPrecisionNavigation.SetEnabled(enabled); },
                 .stopFocusDistanceTracking = [&]
                 {
-                    if (const auto fixed = trackedFocusSpeed())
+                    if (const auto fixed = effectiveNavigationSpeed())
                         if (!scene.TrySetCameraMovementSpeed(*fixed)) cameraController.SetMovementSpeed(*fixed);
                     focusDistanceNavigation.Reset();
+                    gridPrecisionNavigation.SetEnabled(false);
                 },
                 .orbitActive = selectionOrbit.Active(),
                 .focusActive = selectionFocusToggle.HasReturnView(camera),

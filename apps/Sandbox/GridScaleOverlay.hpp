@@ -16,7 +16,7 @@ namespace ForgeSim::Sandbox
         double divisor = 1;
         const char* unit = "m";
         if (meters >= 1000) { divisor=1000; unit="km"; }
-        else if (meters < .001) { divisor=.000001; unit="\xC2\xB5m"; }
+        else if (meters < .001) { divisor=.000001; unit="um"; }
         else if (meters < .01) { divisor=.001; unit="mm"; }
         else if (meters < 1) { divisor=.01; unit="cm"; }
         std::ostringstream output;

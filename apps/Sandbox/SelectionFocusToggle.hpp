@@ -75,6 +75,11 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] Renderer::PerspectiveCamera EndForNavigation(
             const Renderer::PerspectiveCamera& current)
         {
+            if (!m_Previous || !m_Focused)
+            {
+                Reset();
+                return current; // Preserve accumulated fractional translation while flying.
+            }
             auto state = CaptureSceneCamera(current);
 
             if (m_Previous && m_Focused)
