@@ -11,6 +11,7 @@ contains the detailed implementation record.
 
 - Add Asset Browser name search across the current folder and subfolders, with
   case-insensitive ASCII matching, relative paths, Clear, and cached results.
+  Right-click a file or folder to show and select it in Windows Explorer.
 
 - Add scene-saved 512/1024/2048 HDR background resolution controls with a 2048
   default for new and older scenes without the field. Restore each scene's value

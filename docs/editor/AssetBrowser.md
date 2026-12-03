@@ -89,3 +89,11 @@ The initial search scans folders synchronously and can take longer in large tree
 Directory aliases are not traversed, external links are excluded, and traversal
 uses the folder tree's 32-level depth limit. A warning reports unreadable folders
 or the depth limit; results may then be incomplete.
+
+## Show in Explorer
+
+On Windows, right-click a file or folder in the main asset panel and choose
+**Show in Explorer**. Explorer opens its containing folder and selects the item.
+This works in list, thumbnail and search views. It reveals the asset without
+opening the file in its associated application. Missing assets or shell failures
+are reported in the Asset Browser; Refresh updates stale folder snapshots.

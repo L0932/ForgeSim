@@ -2,6 +2,8 @@
 #include "ModelAssetDrag.hpp"
 #include "AssetBrowserIcons.hpp"
 #include <imgui.h>
+#include <ForgeSim/Platform/FileManager.hpp>
+#include <stdexcept>
 
 namespace ForgeSim::Sandbox
 {
@@ -71,6 +73,22 @@ namespace ForgeSim::Sandbox
             ImGui::SetDragDropPayload(ModelAssetDragType, payload.data(), payload.size(), ImGuiCond_Once);
             ImGui::TextUnformatted(entry.name.c_str());
             ImGui::EndDragDropSource();
+        }
+        if (ImGui::BeginPopupContextItem("##AssetContext"))
+        {
+            m_Selected = entry.path;
+            if (ImGui::MenuItem("Show in Explorer"))
+            {
+                m_FileManagerError.clear();
+                try
+                {
+                    if (!m_Browser.Contains(entry.path))
+                        throw std::runtime_error("This asset is unavailable. Refresh the Asset Browser.");
+                    Platform::RevealInFileManager(entry.path);
+                }
+                catch (const std::exception& error) { m_FileManagerError = error.what(); }
+            }
+            ImGui::EndPopup();
         }
         ImGui::EndDisabled();
         const auto iconType = entry.directory ? AssetBrowserIcon::Folder : entry.model ? AssetBrowserIcon::Model :
@@ -146,6 +164,7 @@ namespace ForgeSim::Sandbox
             m_Thumbnails.Reset();
             m_Selected.clear();
             m_Search.fill(0);
+            m_FileManagerError.clear();
         }
         m_Browser.SetRoot(root);
         if (m_RefreshRequested)
@@ -185,6 +204,7 @@ namespace ForgeSim::Sandbox
                 m_Search.data(), m_Search.size());
             ImGui::SameLine();
             if (ImGui::Button("Clear")) m_Search.fill(0);
+            if (!m_FileManagerError.empty()) ImGui::TextWrapped("%s", m_FileManagerError.c_str());
             if (!m_Browser.Error().empty()) ImGui::TextWrapped("%s", m_Browser.Error().c_str());
             if (!m_Browser.Root().empty())
             {

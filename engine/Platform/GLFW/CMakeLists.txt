@@ -11,6 +11,7 @@ target_sources(
     PRIVATE
         src/ApplicationPaths.cpp
         src/FileDialogs.cpp
+        src/FileManager.cpp
         src/GlfwWindow.cpp
     PUBLIC
         FILE_SET HEADERS
@@ -18,6 +19,7 @@ target_sources(
         FILES
             include/ForgeSim/Platform/ApplicationPaths.hpp
             include/ForgeSim/Platform/FileDialogs.hpp
+            include/ForgeSim/Platform/FileManager.hpp
             include/ForgeSim/Platform/GlfwWindow.hpp
 )
 
