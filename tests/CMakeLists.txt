@@ -1860,3 +1860,15 @@ target_compile_features(ForgeSimTextureCubeAllocationTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimTextureCubeAllocationTests)
 set_target_properties(ForgeSimTextureCubeAllocationTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Renderer.TextureCubeAllocation COMMAND ForgeSimTextureCubeAllocationTests)
+
+add_executable(ForgeSimWorldScaleTests WorldScaleTest.cpp
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneBounds.cpp
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/Transform.cpp)
+target_include_directories(ForgeSimWorldScaleTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")
+target_link_libraries(ForgeSimWorldScaleTests PRIVATE ForgeSim::Assets ForgeSim::Renderer)
+target_compile_features(ForgeSimWorldScaleTests PRIVATE cxx_std_20)
+target_compile_definitions(ForgeSimWorldScaleTests PRIVATE GLM_ENABLE_EXPERIMENTAL
+    FORGESIM_TEST_ASSET_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+forgesim_set_project_warnings(ForgeSimWorldScaleTests)
+set_target_properties(ForgeSimWorldScaleTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Sandbox.WorldScale COMMAND ForgeSimWorldScaleTests)

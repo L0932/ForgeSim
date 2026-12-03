@@ -19,6 +19,15 @@ namespace ForgeSim::Sandbox
         }
     }
 
+    glm::dvec3 BoundsDimensionsMeters(const Renderer::AxisAlignedBoundingBox& bounds)
+    {
+        if (!IsFinite(bounds.minimum) || !IsFinite(bounds.maximum) ||
+            bounds.minimum.x > bounds.maximum.x || bounds.minimum.y > bounds.maximum.y ||
+            bounds.minimum.z > bounds.maximum.z)
+            throw std::invalid_argument("Dimensions require finite, ordered bounds.");
+        return glm::dvec3{bounds.maximum} - glm::dvec3{bounds.minimum};
+    }
+
     Renderer::AxisAlignedBoundingBox CalculateSceneBounds(
         std::span<const SandboxObject> objects,
         const Renderer::AxisAlignedBoundingBox& modelBounds)
