@@ -5,7 +5,7 @@ This file records meaningful changes in published ForgeSim releases.
 Changes under Unreleased have not yet been published. Git history
 contains the detailed implementation record.
 
-## [Unreleased]
+## [0.1.0-preview.14] - 2026-12-03
 
 ### Added
 
