@@ -73,3 +73,42 @@ For an existing scene saved with a mismatched root, use **Choose asset folder**
 in recovery to select the original root (the folder containing the stored model
 reference). Then save a corrected copy within that project. Selecting the model's
 immediate folder is insufficient when its stored reference includes parent folders.
+
+## Search
+
+Type in the search field to find file and folder names in the current folder and
+its subfolders. ASCII letters match without case sensitivity; other UTF-8 text
+matches exactly. Extensions such as `.glb` work too. Results show relative paths
+to distinguish identical names in different folders and retain thumbnails, folder
+navigation and model drag-and-drop. Clear restores the ordinary folder view.
+
+Use Project to search the entire project, or navigate to a folder to narrow the
+scope. The query stays active when navigating and clears when the project root
+changes. Searches use cached folder snapshots; Refresh picks up filesystem changes.
+The initial search scans folders synchronously and can take longer in large trees.
+Directory aliases are not traversed, external links are excluded, and traversal
+uses the folder tree's 32-level depth limit. A warning reports unreadable folders
+or the depth limit; results may then be incomplete.
+
+## Show in Explorer
+
+On Windows, right-click a file or folder in the main asset panel and choose
+**Show in Explorer**. Explorer opens its containing folder and selects the item.
+This works in list, thumbnail and search views. It reveals the asset without
+opening the file in its associated application. Missing assets or shell failures
+are reported in the Asset Browser; Refresh updates stale folder snapshots.
+
+## File-type filter
+
+The funnel icon beside search opens a menu offering All files, Models (.glb/.gltf), GLB, glTF,
+Textures, HDR (.hdr), and Scenes (.scene.json). Extensions match without case
+sensitivity. With no search text it filters the current folder; entering text
+combines the filter with recursive name search. Folders remain visible when their
+names match the search, allowing navigation through the filtered view.
+
+Textures includes raster images and HDR/EXR/DDS/KTX files; listing a format does
+not imply thumbnail decoding or importing support. Clear removes search text but
+keeps the type filter. Choose All files to reset the filter. Both controls reset
+when the project root changes, and Refresh updates cached results. The funnel
+button is highlighted while a type filter is active, and its tooltip names the
+selected type.

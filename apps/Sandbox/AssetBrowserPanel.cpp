@@ -2,6 +2,8 @@
 #include "ModelAssetDrag.hpp"
 #include "AssetBrowserIcons.hpp"
 #include <imgui.h>
+#include <ForgeSim/Platform/FileManager.hpp>
+#include <stdexcept>
 
 namespace ForgeSim::Sandbox
 {
@@ -71,6 +73,22 @@ namespace ForgeSim::Sandbox
             ImGui::SetDragDropPayload(ModelAssetDragType, payload.data(), payload.size(), ImGuiCond_Once);
             ImGui::TextUnformatted(entry.name.c_str());
             ImGui::EndDragDropSource();
+        }
+        if (ImGui::BeginPopupContextItem("##AssetContext"))
+        {
+            m_Selected = entry.path;
+            if (ImGui::MenuItem("Show in Explorer"))
+            {
+                m_FileManagerError.clear();
+                try
+                {
+                    if (!m_Browser.Contains(entry.path))
+                        throw std::runtime_error("This asset is unavailable. Refresh the Asset Browser.");
+                    Platform::RevealInFileManager(entry.path);
+                }
+                catch (const std::exception& error) { m_FileManagerError = error.what(); }
+            }
+            ImGui::EndPopup();
         }
         ImGui::EndDisabled();
         const auto iconType = entry.directory ? AssetBrowserIcon::Folder : entry.model ? AssetBrowserIcon::Model :
@@ -145,6 +163,9 @@ namespace ForgeSim::Sandbox
             m_ThumbnailRoot = root;
             m_Thumbnails.Reset();
             m_Selected.clear();
+            m_Search.fill(0);
+            m_Filter = AssetBrowserFilter::All;
+            m_FileManagerError.clear();
         }
         m_Browser.SetRoot(root);
         if (m_RefreshRequested)
@@ -179,6 +200,7 @@ namespace ForgeSim::Sandbox
             if (ImGui::Button("Refresh")) { m_Browser.Refresh(); m_Thumbnails.Reset(); }
             ImGui::SameLine();
             if (ImGui::Button(m_ThumbnailView ? "List" : "Thumbnails")) m_ThumbnailView = !m_ThumbnailView;
+            if (!m_FileManagerError.empty()) ImGui::TextWrapped("%s", m_FileManagerError.c_str());
             if (!m_Browser.Error().empty()) ImGui::TextWrapped("%s", m_Browser.Error().c_str());
             if (!m_Browser.Root().empty())
             {
@@ -210,11 +232,76 @@ namespace ForgeSim::Sandbox
                     if (ImGui::BeginChild("##Folders", ImVec2(0, 0))) DrawFolder(m_Browser.Root(), 0);
                     ImGui::EndChild();
                     ImGui::TableNextColumn();
+                    // Compact search belongs to the file panel, aligned with its first tile.
+                    const float fontSize = ImGui::GetFontSize();
+                    const float groupWidth = std::min(fontSize * 22.0f, ImGui::GetContentRegionAvail().x);
+                    const float frameHeight = ImGui::GetFrameHeight();
+                    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+                    const float inputWidth = std::max(1.0f, groupWidth - frameHeight - spacing);
+                    const auto padding = ImGui::GetStyle().FramePadding;
+                    ImGui::SetNextItemWidth(inputWidth);
+                    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(padding.x + fontSize, padding.y));
+                    ImGui::InputTextWithHint("##AssetSearch", "Search assets...", m_Search.data(), m_Search.size());
+                    ImGui::PopStyleVar();
+                    const auto low = ImGui::GetItemRectMin();
+                    const auto high = ImGui::GetItemRectMax();
+                    const float radius = fontSize * 0.24f;
+                    const ImVec2 center(low.x + padding.x + fontSize * 0.37f, (low.y + high.y) * 0.5f - radius * 0.2f);
+                    auto* searchDraw = ImGui::GetWindowDrawList();
+                    const auto color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+                    searchDraw->PushClipRect(low, high, true);
+                    searchDraw->AddCircle(center, radius, color, 16, std::max(1.0f, fontSize * 0.08f));
+                    searchDraw->AddLine(ImVec2(center.x + radius * 0.7f, center.y + radius * 0.7f),
+                        ImVec2(center.x + radius * 1.6f, center.y + radius * 1.6f), color,
+                        std::max(1.0f, fontSize * 0.08f));
+                    searchDraw->PopClipRect();
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Search names in this folder and its subfolders. Use Project to search everything.");
+                    ImGui::SameLine();
+                    if (ImGui::Button("x##ClearAssetSearch", ImVec2(frameHeight, frameHeight))) m_Search.fill(0);
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear search");
+                    const float nextFilterX = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + spacing;
+                    const float filterRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+                    if (filterRight - nextFilterX >= frameHeight) ImGui::SameLine();
+                    const bool filtered = m_Filter != AssetBrowserFilter::All;
+                    if (filtered)
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+                    if (ImGui::Button("##AssetTypeFilter", ImVec2(frameHeight, frameHeight)))
+                        ImGui::OpenPopup("##AssetTypeFilterMenu");
+                    if (filtered) ImGui::PopStyleColor();
+                    const auto filterLow = ImGui::GetItemRectMin();
+                    const float inset = frameHeight * 0.24f;
+                    const float left = filterLow.x + inset, right = filterLow.x + frameHeight - inset;
+                    const float top = filterLow.y + inset, middle = filterLow.y + frameHeight * 0.54f;
+                    const float stem = frameHeight * 0.08f, centerX = filterLow.x + frameHeight * 0.5f;
+                    const float bottom = filterLow.y + frameHeight - inset;
+                    const ImVec2 funnel[] = {{left, top}, {right, top}, {centerX + stem, middle},
+                        {centerX + stem, bottom - stem}, {centerX - stem, bottom}, {centerX - stem, middle}};
+                    ImGui::GetWindowDrawList()->AddPolyline(funnel, 6, ImGui::GetColorU32(ImGuiCol_Text),
+                        ImDrawFlags_Closed, std::max(1.0f, fontSize * 0.08f));
+                    constexpr const char* filterLabels[] = {
+                        "All files", "Models (.glb/.gltf)", "GLB (.glb)", "glTF (.gltf)",
+                        "Textures", "HDR (.hdr)", "Scenes (.scene.json)"};
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("File type: %s", filterLabels[static_cast<int>(m_Filter)]);
+                    if (ImGui::BeginPopup("##AssetTypeFilterMenu"))
+                    {
+                        ImGui::TextUnformatted("File type");
+                        ImGui::Separator();
+                        for (int index = 0; index < 7; ++index)
+                            if (ImGui::MenuItem(filterLabels[index], nullptr,
+                                static_cast<int>(m_Filter) == index))
+                                m_Filter = static_cast<AssetBrowserFilter>(index);
+                        ImGui::EndPopup();
+                    }
                     if (ImGui::BeginChild("##Files", ImVec2(0, 0)))
                     {
-                        const auto& listing = m_Browser.Listing(m_Browser.Current());
+                        const bool searching = m_Search[0] != '\0';
+                        const auto& listing = m_Browser.Search(m_Search.data(), m_Filter);
+                        if (searching || m_Filter != AssetBrowserFilter::All)
+                            ImGui::Text("%zu items (including folders)", listing.entries.size());
                         if (!listing.error.empty()) ImGui::TextWrapped("%s", listing.error.c_str());
-                        if (listing.entries.empty() && listing.error.empty()) ImGui::TextUnformatted("This folder is empty.");
+                        if (listing.entries.empty() && listing.error.empty())
+                            ImGui::TextUnformatted(searching || m_Filter != AssetBrowserFilter::All ? "No assets match the current search and type filter." : "This folder is empty.");
                         const float available = ImGui::GetContentRegionAvail().x;
                         const int columns = m_ThumbnailView ? std::max(1, static_cast<int>(available / 108.0f)) : 1;
                         const int count = static_cast<int>(listing.entries.size());
