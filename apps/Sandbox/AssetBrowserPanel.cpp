@@ -259,17 +259,40 @@ namespace ForgeSim::Sandbox
                     ImGui::SameLine();
                     if (ImGui::Button("x##ClearAssetSearch", ImVec2(frameHeight, frameHeight))) m_Search.fill(0);
                     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear search");
-                    const float filterWidth = fontSize * 12.0f;
                     const float nextFilterX = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + spacing;
                     const float filterRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
-                    if (filterRight - nextFilterX >= filterWidth) ImGui::SameLine();
-                    ImGui::SetNextItemWidth(std::min(filterWidth, ImGui::GetContentRegionAvail().x));
-                    int filter = static_cast<int>(m_Filter);
-                    if (ImGui::Combo("##AssetTypeFilter", &filter,
-                        "All files\0Models (.glb/.gltf)\0GLB (.glb)\0glTF (.gltf)\0Textures\0HDR (.hdr)\0Scenes (.scene.json)\0"))
-                        m_Filter = static_cast<AssetBrowserFilter>(filter);
+                    if (filterRight - nextFilterX >= frameHeight) ImGui::SameLine();
+                    const bool filtered = m_Filter != AssetBrowserFilter::All;
+                    if (filtered)
+                        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+                    if (ImGui::Button("##AssetTypeFilter", ImVec2(frameHeight, frameHeight)))
+                        ImGui::OpenPopup("##AssetTypeFilterMenu");
+                    if (filtered) ImGui::PopStyleColor();
+                    const auto filterLow = ImGui::GetItemRectMin();
+                    const float inset = frameHeight * 0.24f;
+                    const float left = filterLow.x + inset, right = filterLow.x + frameHeight - inset;
+                    const float top = filterLow.y + inset, middle = filterLow.y + frameHeight * 0.54f;
+                    const float stem = frameHeight * 0.08f, centerX = filterLow.x + frameHeight * 0.5f;
+                    const float bottom = filterLow.y + frameHeight - inset;
+                    const ImVec2 funnel[] = {{left, top}, {right, top}, {centerX + stem, middle},
+                        {centerX + stem, bottom - stem}, {centerX - stem, bottom}, {centerX - stem, middle}};
+                    ImGui::GetWindowDrawList()->AddPolyline(funnel, 6, ImGui::GetColorU32(ImGuiCol_Text),
+                        ImDrawFlags_Closed, std::max(1.0f, fontSize * 0.08f));
+                    constexpr const char* filterLabels[] = {
+                        "All files", "Models (.glb/.gltf)", "GLB (.glb)", "glTF (.gltf)",
+                        "Textures", "HDR (.hdr)", "Scenes (.scene.json)"};
                     if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Filter by file type. Folders remain visible for navigation. Clear search keeps this filter; choose All files to reset it.");
+                        ImGui::SetTooltip("File type: %s", filterLabels[static_cast<int>(m_Filter)]);
+                    if (ImGui::BeginPopup("##AssetTypeFilterMenu"))
+                    {
+                        ImGui::TextUnformatted("File type");
+                        ImGui::Separator();
+                        for (int index = 0; index < 7; ++index)
+                            if (ImGui::MenuItem(filterLabels[index], nullptr,
+                                static_cast<int>(m_Filter) == index))
+                                m_Filter = static_cast<AssetBrowserFilter>(index);
+                        ImGui::EndPopup();
+                    }
                     if (ImGui::BeginChild("##Files", ImVec2(0, 0)))
                     {
                         const bool searching = m_Search[0] != '\0';
