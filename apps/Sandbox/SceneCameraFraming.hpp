@@ -16,6 +16,15 @@ namespace ForgeSim::Sandbox
 
     [[nodiscard]] SceneCameraFraming CreateEmptySceneCameraFraming(float aspectRatio);
 
+    // Explicit convenience command: traverse the longest selection extent in
+    // roughly two seconds. Never called automatically during framing/import.
+    [[nodiscard]] float SuggestedCameraMovementSpeed(
+        const Renderer::AxisAlignedBoundingBox& selectionBounds);
+
+    // Light markers have no useful world-size extent: use camera distance instead.
+    [[nodiscard]] float SuggestedLightMovementSpeed(
+        const glm::vec3& cameraPosition, const glm::vec3& lightPosition);
+
     // Restore navigation independently of the saved camera pose.
     [[nodiscard]] FreeCameraController CreateSceneCameraController(
         const Renderer::AxisAlignedBoundingBox& bounds,

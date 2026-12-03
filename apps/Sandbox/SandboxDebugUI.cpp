@@ -357,15 +357,31 @@ namespace ForgeSim::Sandbox
             ImGui::BeginDisabled(context.cameraEditingDisabled);
             if (ImGui::Button("Reset fly speed to 10 m/s"))
             {
+                if (context.stopLightDistanceTracking) context.stopLightDistanceTracking();
                 static_cast<void>(context.scene.TrySetCameraMovementSpeed(std::nullopt));
                 context.cameraController.SetMovementSpeed(10.0f);
             }
             float speed = context.cameraController.MovementSpeed();
-            if (ImGui::SliderFloat("Fly speed (m/s)", &speed, 0.0001f, 10000.0f,
+            if (ImGui::SliderFloat("Base fly speed (m/s)", &speed, 0.0001f, 10000.0f,
                 "%.4f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
             {
+                if (context.stopLightDistanceTracking) context.stopLightDistanceTracking();
                 if (!context.scene.TrySetCameraMovementSpeed(speed))
                     context.cameraController.SetMovementSpeed(speed);
+            }
+            ImGui::BeginDisabled(!context.canAdjustSpeedToSelection || !context.adjustSpeedToSelection);
+            if (ImGui::Button("Adjust speed to selection") && context.adjustSpeedToSelection)
+                context.adjustSpeedToSelection();
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Objects: half the longest selected extent per second.\n"
+                    "Lights: half the current camera distance, with temporary distance tracking.\n"
+                    "Manual speed edits stop tracking. Save keeps the base speed, not tracking mode.");
+            if (context.lightDistanceTracking)
+            {
+                ImGui::Text("Light distance tracking: %.6g m/s", context.effectiveLightFlySpeed);
+                if (ImGui::Button("Use fixed speed") && context.stopLightDistanceTracking)
+                    context.stopLightDistanceTracking();
             }
             ImGui::TextWrapped("Fly speed is saved with the scene. Capture the viewpoint to save position and clipping; saved object orbit updates it automatically.");
             ImGui::TextDisabled("RMB + WASD to fly; wheel adjusts speed. Ctrl moves 10x slower.");

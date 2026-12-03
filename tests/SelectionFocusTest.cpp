@@ -51,6 +51,18 @@ int main()
             const auto position = id == 1 ? directional.position : id == 2 ? points[0].position : spots[0].position;
             Require(bounds && Near((bounds->minimum + bounds->maximum) * 0.5f, position),
                 "Each light type must frame its editor position, including disabled lights");
+            const auto emptyScene = SelectionFocusBounds({}, lights, selection, fallback);
+            auto unrelated = objects;
+            unrelated[1].transform.position = {1000000,1000000,1000000};
+            unrelated[1].transform.scale = {10000,10000,10000};
+            const Renderer::AxisAlignedBoundingBox hugeFallback{{-100000,-100000,-100000},{100000,100000,100000}};
+            const auto hugeScene = SelectionFocusBounds(unrelated, lights, selection, hugeFallback);
+            Require(emptyScene && hugeScene && Near(emptyScene->minimum, bounds->minimum) &&
+                Near(hugeScene->minimum, bounds->minimum) && Near(hugeScene->maximum, bounds->maximum),
+                "Unrelated assets or fallback bounds must not change light focus");
+            const float expectedRadius = id == 1 ? .25f : id == 2 ? 2.0f : .0001f;
+            Require(Near(bounds->maximum - bounds->minimum, glm::vec3{expectedRadius * 2}),
+                "Light focus must use its documented anchor/range neighborhood");
             const auto camera = CreateSceneCameraFraming(*bounds, 1.6f).camera;
             Require(std::isfinite(camera.Position().x) && camera.NearClippingPlane() > 0,
                 "Light focus must produce a finite camera with usable clipping");

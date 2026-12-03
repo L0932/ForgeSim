@@ -9,6 +9,12 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add an explicit Adjust speed to selection command using selected world-space
+  dimensions. Preserve fly speed during framing and remove unrelated scene
+  bounds from light focus neighborhoods (#167). Light adjustment uses current
+  camera distance and enables visible, temporary precision tracking. Preserve the
+  saved base speed during tracking and stop on manual edits or selection changes.
+
 - Size editor light markers and their picking targets from camera depth and
   viewport height rather than scene bounds. Keep marker sizing stable across
   asset scales and display scaling, without changing light ranges or shadows

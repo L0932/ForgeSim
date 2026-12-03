@@ -34,10 +34,42 @@ shadow-fitting calculation changes. Suggested initial light placement when
 opening a model directly still uses its bounds, under `CalculateInitialLightAnchor`.
 Existing lights never move when importing unrelated objects.
 
-This increment does not change selection focus/orbit neighborhoods, navigation
-speed policy, or import-scale controls. Light focus currently still derives a
-neighborhood from scene size; that and the explicit speed-to-selection workflow
-remain follow-ups within #167. Do not close #167 after this patch alone.
+## Focus and navigation
+
+Light focus no longer uses the aggregate scene size. Directional-light anchors
+use a fixed 0.25-meter radius neighborhood (0.5 meters across). Point and spot
+lights use 10% of their own range, clamped to a radius of 0.0001 to 10 meters.
+Adding, scaling or moving unrelated objects cannot change these neighborhoods.
+The normal focus camera still adapts clipping to retain the scene in view.
+
+Under **ForgeSim Debug > Camera**, **Adjust speed to selection** behaves as follows:
+
+- Objects and imported nodes: set the base fly speed once to half the longest
+  selected world-space bounds extent per second (about two seconds across it).
+- Lights: set the base speed from half the current camera-to-light distance and
+  enable temporary distance tracking for that selected light. Effective speed
+  slows as the camera approaches and increases when moving away.
+
+Both suggestions are clamped to 0.0001–10000 m/s. Ctrl adds the existing 10x slow
+movement modifier. Selecting the gallery at Scale 1 still suggests about 0.0072 m/s.
+A light 0.02 m away instead starts at 0.01 m/s, then slows further as it approaches;
+it does not use the light's fixed focus neighborhood or rendered marker size.
+
+**Base fly speed** remains the scene-saved value. The separate **Light distance
+tracking** readout shows effective m/s while the mode is active. Movement uses a
+temporary controller copy, so it never rewrites base speed or dirties the scene
+on each frame. **Use fixed speed** stops tracking and keeps the current effective
+speed as the new base. Editing the speed slider, resetting speed, or scrolling
+fly speed also stops tracking; scrolling starts from the current effective value.
+Selection changes, deleted lights and scene switching clear the temporary mode.
+Click Adjust speed to selection again to activate it for another light.
+
+Save/reopen preserves base speed, not tracking mode. Focus, Frame scene, imports
+and orbit preserve base speed; effective speed follows camera distance while the
+explicit light-tracking mode is active. A scene with no saved speed opens at the
+default 10 m/s. Framing preserves the existing controller instead of substituting
+the framing helper's default. Import unit correction remains the explicit instance
+Scale described in #72, without automatic normalization or unit guessing.
 
 ## Verification
 
@@ -67,5 +99,26 @@ In Windows Debug/Release:
    the guide must remain whole and selectable while scene meshes still clip.
    Markers behind the camera must not be picked.
 
-Keep visual results separate from the existing scene-dependent focus behavior,
-which this increment deliberately leaves for the next patch.
+Also verify navigation:
+
+1. Select a tiny prop and click Adjust speed to selection. Verify a small m/s
+   value appears, fine movement is practical, and Ctrl slows it further.
+2. Set a recognizable manual speed. Focus (F), return with F, Frame scene, orbit,
+   import another model, and return from orbit; speed must stay unchanged.
+3. Save/reopen the scene and check its speed. Open a different scene without a
+   saved speed and check the default 10 m/s is restored.
+4. Select each light type and focus it before/after moving an unrelated object
+   far away. The focused neighborhood must stay the same. F must still toggle
+   back to the previous viewpoint.
+
+CPU CameraNavigation checks cover speed suggestions and existing precision/manual
+speed rules. SelectionFocus checks fixed/range-based light neighborhoods against
+empty and huge unrelated scenes. Windows interaction and persistence checks remain
+manual validation.
+
+For distance tracking, select a directional/point/spot light, click Adjust speed
+to selection, and approach it with RMB+W. Effective speed should decrease as you
+approach. Try Use fixed speed, a wheel adjustment, manual slider changes, another
+selection and save/reopen; each must leave the temporary mode off as described.
+CameraNavigation tests cover this transient state, decreasing approach steps,
+bounded distance calculations and preservation of the base controller speed.

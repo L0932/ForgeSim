@@ -14,6 +14,7 @@
 #include "ConsoleImageCache.hpp"
 #include "ConsoleLoadingDiagnostics.hpp"
 #include "LightDebugLayout.hpp"
+#include "LightDistanceNavigation.hpp"
 #include "LightPicking.hpp"
 #include "SandboxApplication.hpp"
 #include "SandboxPaths.hpp"
@@ -457,6 +458,7 @@ namespace ForgeSim::Sandbox
 		bool exitRequested = false;
 		bool cameraFramingRequested = true;
         bool sceneNavigationResetRequested = true;
+        LightDistanceNavigation lightDistanceNavigation;
         std::optional<SceneCameraData> cameraRestoreRequest;
         SelectionFocusToggle selectionFocusToggle;
         SelectionOrbitController selectionOrbit;
@@ -681,6 +683,21 @@ namespace ForgeSim::Sandbox
                     SceneLightingView{scene.MainDirectionalLight(),scene.PointLights(),scene.SpotLights()},
                     selection,m_Renderer.ObjectLocalBounds());
             };
+            const auto selectedLightPosition = [&]() -> std::optional<glm::vec3>
+            {
+                const auto id = selection.SelectedLightId();
+                if (!id) return std::nullopt;
+                if (scene.HasDirectionalLight() && scene.MainDirectionalLight().id == *id)
+                    return scene.MainDirectionalLight().position;
+                for (const auto& light : scene.PointLights()) if (light.id == *id) return light.position;
+                for (const auto& light : scene.SpotLights()) if (light.id == *id) return light.position;
+                return std::nullopt;
+            };
+            const auto trackedLightSpeed = [&]
+            {
+                return lightDistanceNavigation.EffectiveSpeed(selection.SelectedLightId(),
+                    cameraController.MovementSpeed(), camera.Position(), selectedLightPosition());
+            };
             selectionOrbit.ObserveSelection(selection);
 
 			const bool previouslyNavigating = viewportNavigationActive;
@@ -722,6 +739,7 @@ namespace ForgeSim::Sandbox
             // so it always belongs to the new scene, including empty scenes/imports.
             if (sceneNavigationResetRequested)
             {
+                lightDistanceNavigation.Reset();
                 selectionFocusToggle.Reset();
                 selectionOrbit.Stop();
                 captureSavedOrbitRequested = false;
@@ -774,9 +792,8 @@ namespace ForgeSim::Sandbox
 					}
 
 					camera = std::move(framing.camera);
-					cameraController = std::move(framing.controller);
-                    if (scene.CameraMovementSpeed())
-                        cameraController.SetMovementSpeed(*scene.CameraMovementSpeed());
+                    // Scene switching resets/restores its controller above.
+                    // Framing itself must preserve the current navigation speed.
 
 					viewportNavigationActive = false;
 
@@ -890,15 +907,25 @@ namespace ForgeSim::Sandbox
 				!transformEditor.IsActive() &&
 				!leftMouseDown)
 			{
+                if (input.GetScrollDelta() != 0)
+                {
+                    if (const auto fixed = trackedLightSpeed())
+                    {
+                        cameraController.SetMovementSpeed(*fixed);
+                        static_cast<void>(scene.TrySetCameraMovementSpeed(*fixed));
+                    }
+                    lightDistanceNavigation.Reset();
+                }
                 if (cameraController.AdjustMovementSpeed(input.GetScrollDelta()))
                     static_cast<void>(scene.TrySetCameraMovementSpeed(cameraController.MovementSpeed()));
 
 				camera = selectionFocusToggle.EndForNavigation(camera);
 
-				cameraController.Update(
-					camera,
-					input,
-					deltaSeconds);
+                // Use a copy for temporary precision: saved/manual base speed
+                // is never rewritten by movement toward or away from the light.
+                auto navigationController = cameraController;
+                if (const auto speed = trackedLightSpeed()) navigationController.SetMovementSpeed(*speed);
+                navigationController.Update(camera, input, deltaSeconds);
                 camera = selectionFocusToggle.ObserveNavigation(camera);
 			}
 
@@ -1274,6 +1301,38 @@ namespace ForgeSim::Sandbox
                 .cameraRestoreRequest = cameraRestoreRequest,
                 .canFocusSelection = !selection.Empty(),
                 .focusSelection = focusSelection,
+                .canAdjustSpeedToSelection = !selection.Empty(),
+                .adjustSpeedToSelection = [&]
+                {
+                    try
+                    {
+                        const auto bounds = getSelectionBounds();
+                        if (!bounds) { sceneFileMessage = "Select an object, model node, or light to adjust speed."; return; }
+                        const auto lightPosition = selectedLightPosition();
+                        const float speed = lightPosition ? SuggestedLightMovementSpeed(camera.Position(), *lightPosition)
+                            : SuggestedCameraMovementSpeed(*bounds);
+                        if (const auto error = scene.TrySetCameraMovementSpeed(speed))
+                            sceneFileMessage = std::string{error->message};
+                        else
+                        {
+                            cameraController.SetMovementSpeed(speed);
+                            lightDistanceNavigation.Reset();
+                            if (lightPosition) lightDistanceNavigation.Start(*selection.SelectedLightId(), speed);
+                            sceneFileMessage = lightPosition
+                                ? "Light distance tracking enabled. Manual speed edits or selection changes stop it."
+                                : "Fly speed adjusted to selection. Save the scene to keep it.";
+                        }
+                    }
+                    catch (const std::exception& error) { sceneFileMessage = error.what(); }
+                },
+                .lightDistanceTracking = trackedLightSpeed().has_value(),
+                .effectiveLightFlySpeed = trackedLightSpeed().value_or(cameraController.MovementSpeed()),
+                .stopLightDistanceTracking = [&]
+                {
+                    if (const auto fixed = trackedLightSpeed())
+                        if (!scene.TrySetCameraMovementSpeed(*fixed)) cameraController.SetMovementSpeed(*fixed);
+                    lightDistanceNavigation.Reset();
+                },
                 .orbitActive = selectionOrbit.Active(),
                 .focusActive = selectionFocusToggle.HasReturnView(camera),
                 .toggleOrbit = toggleOrbit,
@@ -1288,9 +1347,7 @@ namespace ForgeSim::Sandbox
                         CreateSceneCameraFraming(CalculateSceneBounds(
                             scene.Objects(), m_Renderer.ObjectLocalBounds()), aspectRatio);
                     cameraRestoreRequest = CaptureSceneCamera(framing.camera);
-                    cameraController = std::move(framing.controller);
-                    if (scene.CameraMovementSpeed())
-                        cameraController.SetMovementSpeed(*scene.CameraMovementSpeed());
+                    // Frame scene changes pose/clipping, never the fly speed.
                 },
 
                 .applyEnvironment = applyEnvironment,
