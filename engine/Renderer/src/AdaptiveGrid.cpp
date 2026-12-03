@@ -59,6 +59,8 @@ namespace ForgeSim::Renderer
         };
         AdaptiveGridLayout result;
         result.spacing = spacing;
+        result.navigationScale = (std::abs(static_cast<double>(cameraPosition.y)) / altitude) *
+            verticalSpan * 24 / viewportLogicalHeight;
         result.transition = static_cast<float>(std::clamp(level - exponent, 0.0, 1.0));
         result.fadeDistance = std::clamp(verticalSpan * std::max(1.0, aspectRatio) * 1.75, 1e-6, 1e30);
         result.fadeCenterX = center.x;

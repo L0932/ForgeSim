@@ -385,7 +385,7 @@ namespace ForgeSim::Sandbox
                 context.setGridPrecisionEnabled(gridPrecision);
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Optional precision for inspecting the grid without a selection.\n"
-                    "Slows continuously near Y=0, preserving saved base speed.\n"
+                    "Normal speed at larger scales; smooth slowdown below centimeters.\n"
                     "Speed edits or the fly-speed wheel disable it; session-only, off by default.");
             if (context.focusDistanceTracking || context.gridPrecisionEnabled)
             {

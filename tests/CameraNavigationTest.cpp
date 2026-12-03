@@ -221,8 +221,30 @@ int main()
         Sandbox::GridPrecisionNavigation gridPrecision;
         Require(!gridPrecision.EffectiveSpeed(11,.001f,true),"Grid precision must be explicitly enabled");
         gridPrecision.SetEnabled(true);
-        Require(*gridPrecision.EffectiveSpeed(11,.001f,true) < .0001f,
-            "Grid precision must support practical speeds below the old minimum");
+        Require(std::abs(*gridPrecision.EffectiveSpeed(11,.001,true)-.15f)<1e-6f,
+            "Millimeter navigation should retain a practical pace");
+        Require(std::abs(*gridPrecision.EffectiveSpeed(11,.01,true)-1.3f)<1e-6f &&
+            std::abs(*gridPrecision.EffectiveSpeed(11,1e-5,true)-.005f)<1e-7f &&
+            std::abs(*gridPrecision.EffectiveSpeed(11,1e-6,true)-.0005f)<1e-8f,
+            "Continuous precision curve must pass through its useful scale guide points");
+        Require(*gridPrecision.EffectiveSpeed(11,.02,true)==11 &&
+            *gridPrecision.EffectiveSpeed(11,1,true)==11,
+            "Ordinary grid views must retain the normal camera speed");
+        float previousSpeed=0;
+        for (int step=0;step<=1200;++step)
+        {
+            const double scale=std::pow(10.0,-9.0+static_cast<double>(step)*8/1200);
+            const float speed=*gridPrecision.EffectiveSpeed(11,scale,true);
+            Require(speed>=previousSpeed && speed<=11,
+                "Speed curve must be monotone, bounded and continuous across grid tiers");
+            if (previousSpeed>0) Require(speed/previousSpeed<1.1f,
+                "A small scale change must not abruptly switch speed");
+            previousSpeed=speed;
+        }
+        Require(*gridPrecision.EffectiveSpeed(.001f,.01,true)==.001f,
+            "Grid precision must never increase a slower manual speed");
+        Require(*gridPrecision.EffectiveSpeed(11,1e-7,true)<.00001f,
+            "Below minimum grid resolution, navigation must still ease down");
         Require(*gridPrecision.EffectiveSpeed(11,.00001f,true) < *gridPrecision.EffectiveSpeed(11,.001f,true),
             "Grid precision must slow continuously on approach");
         Require(!gridPrecision.EffectiveSpeed(11,.001f,false),"Hidden grids must not alter navigation");

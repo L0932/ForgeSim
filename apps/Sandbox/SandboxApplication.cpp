@@ -708,9 +708,14 @@ namespace ForgeSim::Sandbox
             const auto effectiveNavigationSpeed = [&]() -> std::optional<float>
             {
                 const auto focused = trackedFocusSpeed();
+                if (!gridPrecisionNavigation.Enabled() || !viewport.IsDrawable() ||
+                    !scene.RenderingSettings().viewport.showReferenceGrid) return focused;
+                const double verticalScale = 1 / std::tan(static_cast<double>(camera.VerticalFieldOfViewRadians()) * .5);
+                const auto layout = Renderer::CalculateAdaptiveGridLayout(camera.Position(),camera.ForwardDirection(),
+                    verticalScale,static_cast<double>(viewport.size.x)/viewport.size.y,viewport.size.y);
+                if (!layout) return focused;
                 const auto grid = gridPrecisionNavigation.EffectiveSpeed(
-                    focused.value_or(cameraController.MovementSpeed()),camera.Position().y,
-                    scene.RenderingSettings().viewport.showReferenceGrid);
+                    focused.value_or(cameraController.MovementSpeed()),layout->navigationScale,true);
                 return grid ? grid : focused;
             };
             selectionOrbit.ObserveSelection(selection);

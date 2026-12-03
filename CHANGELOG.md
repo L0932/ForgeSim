@@ -20,7 +20,9 @@ contains the detailed implementation record.
   Show a viewport scale badge with readable minor/major spacing and the fixed
   meter-based world-unit convention. Use font-safe micrometer labels and add
   opt-in grid precision navigation, lower saved fly speeds, and accumulated
-  fractional camera translation for tiny-scale inspection.
+  fractional camera translation for tiny-scale inspection. Tune grid precision
+  with a continuous scale-based curve that retains normal speed at larger scales
+  and remains practical from centimeters down to micrometers.
 
 - Activate temporary distance-aware fly speed when focusing objects, model nodes,
   multiple objects or lights with F. Show the current effective speed in the Camera

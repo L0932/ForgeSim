@@ -173,6 +173,19 @@ namespace
         std::cout<<"Startup grid: fade radius="<<startup->fadeDistance<<" m; vertices="<<budget<<" (cap 16388)\n";
     }
 
+    void TestContinuousNavigationScale()
+    {
+        const auto fine=Layout({0,1e-9f,0});
+        const auto plane=Layout({0,0,0});
+        Require(fine && plane && fine->spacing==1e-6 && fine->navigationScale>0 &&
+            fine->navigationScale<1e-6 && plane->navigationScale==0,
+            "Navigation scale must continue below the minimum visible grid tier");
+        const auto first=Layout({0,.01f,0});
+        const auto second=Layout({0,.010001f,0},first);
+        Require(second->navigationScale>first->navigationScale && first->SameGeometry(*second),
+            "Continuous navigation-scale updates must not force grid geometry uploads");
+    }
+
     void TestInvalidViews()
     {
         const auto nan=std::numeric_limits<float>::quiet_NaN();
@@ -195,7 +208,7 @@ namespace
 }
 int main()
 {
-    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestGridDepthRange();TestInvalidViews(); }
+    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestGridDepthRange();TestContinuousNavigationScale();TestInvalidViews(); }
     catch(const std::exception& error) { std::cerr<<error.what()<<'\n';return 1; }
     std::cout<<"Adaptive grid spacing, snapping, axes, precision and invalid-view tests passed\n";
 }

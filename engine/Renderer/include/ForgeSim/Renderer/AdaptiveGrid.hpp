@@ -16,6 +16,7 @@ namespace ForgeSim::Renderer
         double fadeDistance = 1;
         double fadeCenterX = 0;
         double fadeCenterZ = 0;
+        double navigationScale = 0; // Continuous view scale, independent of grid refinement limits.
         bool operator==(const AdaptiveGridLayout&) const = default;
         [[nodiscard]] bool SameGeometry(const AdaptiveGridLayout& other) const noexcept
         {
