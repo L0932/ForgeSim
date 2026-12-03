@@ -71,6 +71,11 @@ namespace ForgeSim::Sandbox
         std::optional<SceneCameraData>& cameraRestoreRequest;
         bool canFocusSelection = false;
         std::function<void()> focusSelection;
+        bool focusDistanceEnabled = true;
+        std::function<void(bool)> setFocusDistanceEnabled;
+        bool focusDistanceTracking = false;
+        float effectiveFlySpeed = 0;
+        std::function<void()> stopFocusDistanceTracking;
         bool orbitActive = false;
         bool focusActive = false;
         std::function<void()> toggleOrbit;

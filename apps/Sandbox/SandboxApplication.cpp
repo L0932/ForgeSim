@@ -14,6 +14,7 @@
 #include "ConsoleImageCache.hpp"
 #include "ConsoleLoadingDiagnostics.hpp"
 #include "LightDebugLayout.hpp"
+#include "FocusDistanceNavigation.hpp"
 #include "LightPicking.hpp"
 #include "SandboxApplication.hpp"
 #include "SandboxPaths.hpp"
@@ -191,8 +192,8 @@ namespace ForgeSim::Sandbox
 				reference.end());
 
 			initialScene.MainDirectionalLight().position =
-				CalculateLightDebugLayout(
-					m_Renderer.ObjectLocalBounds()).directionalAnchor;
+				CalculateInitialLightAnchor(
+					m_Renderer.ObjectLocalBounds());
 		}
 
 		SceneDocument document = initialScene.ToDocument();
@@ -457,6 +458,7 @@ namespace ForgeSim::Sandbox
 		bool exitRequested = false;
 		bool cameraFramingRequested = true;
         bool sceneNavigationResetRequested = true;
+        FocusDistanceNavigation focusDistanceNavigation;
         std::optional<SceneCameraData> cameraRestoreRequest;
         SelectionFocusToggle selectionFocusToggle;
         SelectionOrbitController selectionOrbit;
@@ -470,19 +472,6 @@ namespace ForgeSim::Sandbox
             m_Renderer.RefreshObjectBounds(scene.Objects());
         };
 		bool viewportNavigationActive = false;
-
-		// Empty workspaces use a fixed guide scale instead of tiny placeholder bounds.
-        const Renderer::AxisAlignedBoundingBox emptyLightDebugBounds{
-            glm::vec3{-2.5f}, glm::vec3{2.5f}};
-
-		// Light guides and their picking radius follow the transformed
-		// scene size, rather than the shared mesh's local dimensions.
-		Renderer::AxisAlignedBoundingBox lightDebugBounds =
-			scene.Objects().empty()
-			? emptyLightDebugBounds
-			: CalculateSceneBounds(
-				scene.Objects(),
-				m_Renderer.ObjectLocalBounds());
 
 		while (!exitRequested)
 		{
@@ -517,50 +506,6 @@ namespace ForgeSim::Sandbox
 				scene.Objects().empty()
 				? emptySceneBounds
 				: m_Renderer.ObjectLocalBounds();
-
-			lightPickTargets.clear();
-
-			if (scene.RenderingSettings().viewport.showSceneLights)
-			{
-				const LightDebugLayout layout =
-					CalculateLightDebugLayout(lightDebugBounds);
-
-                if (scene.HasDirectionalLight())
-                {
-				lightPickTargets.push_back(
-					LightPickTarget{
-						.id = scene.MainDirectionalLight().id,
-						.bounds = {
-							.center = scene.MainDirectionalLight().position,
-							.radius = layout.pickRadius
-						}
-					});
-                }
-
-				for (const PointLight& light : scene.PointLights())
-				{
-					lightPickTargets.push_back(
-						LightPickTarget{
-							.id = light.id,
-							.bounds = {
-								.center = light.position,
-								.radius = layout.pickRadius
-							}
-						});
-				}
-
-				for (const SpotLight& light : scene.SpotLights())
-				{
-					lightPickTargets.push_back(
-						LightPickTarget{
-							.id = light.id,
-							.bounds = {
-								.center = light.position,
-								.radius = layout.pickRadius
-							}
-						});
-				}
-			}
 
 			const ForgeSim::Platform::InputState& input =
 				m_Window.GetInputState();
@@ -738,6 +683,25 @@ namespace ForgeSim::Sandbox
                     SceneLightingView{scene.MainDirectionalLight(),scene.PointLights(),scene.SpotLights()},
                     selection,m_Renderer.ObjectLocalBounds());
             };
+            const auto selectedLightPosition = [&]() -> std::optional<glm::vec3>
+            {
+                const auto id = selection.SelectedLightId();
+                if (!id) return std::nullopt;
+                if (scene.HasDirectionalLight() && scene.MainDirectionalLight().id == *id)
+                    return scene.MainDirectionalLight().position;
+                for (const auto& light : scene.PointLights()) if (light.id == *id) return light.position;
+                for (const auto& light : scene.SpotLights()) if (light.id == *id) return light.position;
+                return std::nullopt;
+            };
+            const auto trackedFocusSpeed = [&]
+            {
+                auto bounds = getSelectionBounds();
+                // Light focus bounds are framing aids; navigation follows the actual anchor.
+                if (const auto position = selectedLightPosition())
+                    bounds = Renderer::AxisAlignedBoundingBox{*position, *position};
+                return focusDistanceNavigation.EffectiveSpeed(selection,
+                    cameraController.MovementSpeed(), camera.Position(), bounds);
+            };
             selectionOrbit.ObserveSelection(selection);
 
 			const bool previouslyNavigating = viewportNavigationActive;
@@ -779,6 +743,7 @@ namespace ForgeSim::Sandbox
             // so it always belongs to the new scene, including empty scenes/imports.
             if (sceneNavigationResetRequested)
             {
+                focusDistanceNavigation.Reset();
                 selectionFocusToggle.Reset();
                 selectionOrbit.Stop();
                 captureSavedOrbitRequested = false;
@@ -831,9 +796,8 @@ namespace ForgeSim::Sandbox
 					}
 
 					camera = std::move(framing.camera);
-					cameraController = std::move(framing.controller);
-                    if (scene.CameraMovementSpeed())
-                        cameraController.SetMovementSpeed(*scene.CameraMovementSpeed());
+                    // Scene switching resets/restores its controller above.
+                    // Framing itself must preserve the current navigation speed.
 
 					viewportNavigationActive = false;
 
@@ -947,15 +911,25 @@ namespace ForgeSim::Sandbox
 				!transformEditor.IsActive() &&
 				!leftMouseDown)
 			{
+                if (input.GetScrollDelta() != 0)
+                {
+                    if (const auto fixed = trackedFocusSpeed())
+                    {
+                        cameraController.SetMovementSpeed(*fixed);
+                        static_cast<void>(scene.TrySetCameraMovementSpeed(*fixed));
+                    }
+                    focusDistanceNavigation.Reset();
+                }
                 if (cameraController.AdjustMovementSpeed(input.GetScrollDelta()))
                     static_cast<void>(scene.TrySetCameraMovementSpeed(cameraController.MovementSpeed()));
 
 				camera = selectionFocusToggle.EndForNavigation(camera);
 
-				cameraController.Update(
-					camera,
-					input,
-					deltaSeconds);
+                // Use a copy for temporary precision: saved/manual base speed
+                // is never rewritten by movement toward or away from the light.
+                auto navigationController = cameraController;
+                if (const auto speed = trackedFocusSpeed()) navigationController.SetMovementSpeed(*speed);
+                navigationController.Update(camera, input, deltaSeconds);
                 camera = selectionFocusToggle.ObserveNavigation(camera);
 			}
 
@@ -1081,8 +1055,6 @@ namespace ForgeSim::Sandbox
                 ClearMissingSceneSelection(selection, scene);
                 inspectorPanel.Reset();
                 lightPickTargets.clear();
-                lightDebugBounds = scene.Objects().empty() ? emptyLightDebugBounds :
-                    CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
             }
 
 			const bool pickingSuppressed =
@@ -1097,8 +1069,21 @@ namespace ForgeSim::Sandbox
             for (const auto& object : scene.Objects())
                 if (scene.IsObjectVisible(object.id)) visibleObjects.push_back(object);
 
-            std::erase_if(lightPickTargets, [&](const LightPickTarget& target)
-                { return !scene.IsLightVisible(target.id); });
+            // Evaluate after navigation and entity edits, using the same view,
+            // projection and logical height as rendering this frame.
+            lightPickTargets.clear();
+            if (scene.RenderingSettings().viewport.showSceneLights && viewport.IsDrawable())
+            {
+                const auto addLightTarget = [&](const auto& light)
+                {
+                    if (!scene.IsLightVisible(light.id)) return;
+                    const auto layout = CalculateLightMarkerLayout(light.position, view, projection, viewport.size.y, camera.Position());
+                    if (layout) lightPickTargets.push_back({light.id, {light.position, layout->pickRadius}});
+                };
+                if (scene.HasDirectionalLight()) addLightTarget(scene.MainDirectionalLight());
+                for (const auto& light : scene.PointLights()) addLightTarget(light);
+                for (const auto& light : scene.SpotLights()) addLightTarget(light);
+            }
 
 			selectionController.Update(
 				input,
@@ -1153,8 +1138,7 @@ namespace ForgeSim::Sandbox
 
 				.directionalShadows = scene.RenderingSettings().directionalShadows,
                 .fxaa = m_DebugUI.Fxaa(),
-
-				.lightDebugBounds = lightDebugBounds,
+                .lightMarkerViewportHeight = viewport.size.y,
 
 				.selectedLightId = selection.SelectedLightId(),
 
@@ -1209,13 +1193,32 @@ namespace ForgeSim::Sandbox
             {
                 // Focus and orbit own independent return views; never nest them.
                 if (selectionOrbit.Active()) return;
+                // Validate identity/deletion before treating F as an exit request.
+                static_cast<void>(trackedFocusSpeed());
+                if (focusDistanceNavigation.EndOnFocusPress())
+                {
+                    // Preserve the existing F return view if no movement occurred.
+                    // After flying, exit precision mode at the current viewpoint.
+                    if (selectionFocusToggle.HasReturnView(camera))
+                    {
+                        if (const auto bounds = getSelectionBounds())
+                            cameraRestoreRequest = CaptureSceneCamera(selectionFocusToggle.Toggle(
+                                selection, *bounds, CalculateSceneBounds(scene.Objects(),
+                                    m_Renderer.ObjectLocalBounds()), camera, aspectRatio));
+                    }
+                    else selectionFocusToggle.Reset();
+                    return;
+                }
                 const auto focusBounds = getSelectionBounds();
                 if (!focusBounds) return;
                 const auto sceneBounds = CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
                 selectionOrbit.Stop();
                 const auto focused = selectionFocusToggle.Toggle(selection, *focusBounds, sceneBounds, camera, aspectRatio);
                 cameraRestoreRequest = CaptureSceneCamera(focused);
-                // Focusing changes the viewpoint, never the fly-speed setting or scene data.
+                if (selectionFocusToggle.HasReturnView(focused))
+                    focusDistanceNavigation.Start(selection, cameraController.MovementSpeed());
+                else focusDistanceNavigation.Reset();
+                // F activates temporary precision navigation, without changing saved speed.
             };
             if ((viewport.focusSelectionRequested || hierarchyPanel.FocusSelectionRequested()) &&
                 !changePending && !transformEditor.IsActive() && !rightMouseDown &&
@@ -1241,6 +1244,7 @@ namespace ForgeSim::Sandbox
                         captureSavedOrbitRequested = true;
                         cameraRestoreRequest.reset();
                         selectionFocusToggle.Reset();
+                        focusDistanceNavigation.Reset();
                     }
                 }
                 else if (!enabled)
@@ -1279,6 +1283,7 @@ namespace ForgeSim::Sandbox
                     cameraRestoreRequest.reset();
                 }
                 selectionFocusToggle.Reset();
+                focusDistanceNavigation.Reset();
                 viewportNavigationActive=false;
                 m_Window.SetCursorMode(Platform::CursorMode::Normal);
             };
@@ -1321,6 +1326,16 @@ namespace ForgeSim::Sandbox
                 .cameraRestoreRequest = cameraRestoreRequest,
                 .canFocusSelection = !selection.Empty(),
                 .focusSelection = focusSelection,
+                .focusDistanceEnabled = focusDistanceNavigation.Enabled(),
+                .setFocusDistanceEnabled = [&](bool enabled) { focusDistanceNavigation.SetEnabled(enabled); },
+                .focusDistanceTracking = trackedFocusSpeed().has_value(),
+                .effectiveFlySpeed = trackedFocusSpeed().value_or(cameraController.MovementSpeed()),
+                .stopFocusDistanceTracking = [&]
+                {
+                    if (const auto fixed = trackedFocusSpeed())
+                        if (!scene.TrySetCameraMovementSpeed(*fixed)) cameraController.SetMovementSpeed(*fixed);
+                    focusDistanceNavigation.Reset();
+                },
                 .orbitActive = selectionOrbit.Active(),
                 .focusActive = selectionFocusToggle.HasReturnView(camera),
                 .toggleOrbit = toggleOrbit,
@@ -1329,15 +1344,14 @@ namespace ForgeSim::Sandbox
                 .setSavedObjectOrbit = setSavedObjectOrbit,
                 .frameScene = [&]
                 {
+                    focusDistanceNavigation.Reset();
                     selectionFocusToggle.Reset();
                     selectionOrbit.Stop();
                     auto framing = scene.Objects().empty() ? CreateEmptySceneCameraFraming(aspectRatio) :
                         CreateSceneCameraFraming(CalculateSceneBounds(
                             scene.Objects(), m_Renderer.ObjectLocalBounds()), aspectRatio);
                     cameraRestoreRequest = CaptureSceneCamera(framing.camera);
-                    cameraController = std::move(framing.controller);
-                    if (scene.CameraMovementSpeed())
-                        cameraController.SetMovementSpeed(*scene.CameraMovementSpeed());
+                    // Frame scene changes pose/clipping, never the fly speed.
                 },
 
                 .applyEnvironment = applyEnvironment,
@@ -1797,13 +1811,6 @@ namespace ForgeSim::Sandbox
                             m_DebugUI.ResetSceneControls();
                             cameraRestoreRequest.reset();
 
-							lightDebugBounds =
-								scene.Objects().empty()
-								? emptyLightDebugBounds
-								: CalculateSceneBounds(
-									scene.Objects(),
-									m_Renderer.ObjectLocalBounds());
-
 							selection.Clear();
 							transformEditor.ClearHistory();
 							inspectorPanel.Reset();
@@ -1878,8 +1885,6 @@ namespace ForgeSim::Sandbox
                         }, replacement.Scene().RenderingSettings().backgroundFaceSize);
                     inspectorPanel.Reset();
                     lightPickTargets.clear();
-                    lightDebugBounds = scene.Objects().empty() ? emptyLightDebugBounds :
-                        CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
                     sceneFilePanel.RefreshAssets();
                     m_DebugUI.RefreshEnvironmentInput();
                     sceneFileMessage = savedMessage;
@@ -2028,7 +2033,6 @@ namespace ForgeSim::Sandbox
                     sceneFilePanel.RefreshAssets();
                     inspectorPanel.Reset();
                     lightPickTargets.clear();
-                    lightDebugBounds = CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
                     // Preserve camera pose, clipping, controller speed, and existing history.
                     sceneFileMessage = "Model imported. Undo removes it. Save the scene to keep it.";
                 }
@@ -2091,10 +2095,6 @@ namespace ForgeSim::Sandbox
 					sceneNavigationResetRequested = true;
 					m_DebugUI.ResetSceneControls();
 					cameraRestoreRequest.reset();
-
-					lightDebugBounds = scene.Objects().empty()
-						? emptyLightDebugBounds
-						: CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
 
 					selection.Clear();
 					transformEditor.ClearHistory();

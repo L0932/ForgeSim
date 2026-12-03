@@ -9,6 +9,22 @@ contains the detailed implementation record.
 
 ### Added
 
+- Activate temporary distance-aware fly speed when focusing objects, model nodes,
+  multiple objects or lights with F. Show the current effective speed in the Camera
+  control, preserve the saved base speed, and stop adaptation on manual speed edits
+  or selection changes. Remove the separate Adjust speed to selection action.
+  Preserve fly speed during framing and remove unrelated scene bounds from light
+  focus neighborhoods (#167). Add a session checkbox for F speed adaptation and
+  restore the original fixed speed on the next F press, including after flying.
+
+- Size editor light markers and their picking targets from camera depth and
+  viewport height rather than scene bounds. Keep marker sizing stable across
+  asset scales and display scaling, without changing light ranges or shadows
+  (#167; marker-sizing increment). Enlarge close-inspection guides and keep
+  front-facing markers visible and pickable inside the scene near plane, with
+  depth-clamp state scoped to the editor-light pass. Build guides in local coordinates
+  with camera-relative translation to prevent close-up line collapse.
+
 - Document meter-based world units and audit the material gallery's authored scale.
   Show model/world dimensions in the Inspector and scene bounds in Debug, label
   camera speed and clipping in meters, and test known-size imports through node

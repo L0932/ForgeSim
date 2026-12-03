@@ -80,6 +80,32 @@ namespace ForgeSim::Sandbox
         return framing;
     }
 
+    float SuggestedCameraMovementSpeed(const Renderer::AxisAlignedBoundingBox& bounds)
+    {
+        double longest = 0;
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            if (!std::isfinite(bounds.minimum[axis]) || !std::isfinite(bounds.maximum[axis]) ||
+                bounds.minimum[axis] > bounds.maximum[axis])
+                throw std::invalid_argument("Speed adjustment requires finite, ordered selection bounds.");
+            longest = std::max(longest, static_cast<double>(bounds.maximum[axis]) - bounds.minimum[axis]);
+        }
+        return static_cast<float>(std::clamp(longest * 0.5, 0.0001, 10000.0));
+    }
+
+    float SuggestedLightMovementSpeed(const glm::vec3& cameraPosition, const glm::vec3& lightPosition)
+    {
+        double squaredDistance = 0;
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            if (!std::isfinite(cameraPosition[axis]) || !std::isfinite(lightPosition[axis]))
+                throw std::invalid_argument("Light speed adjustment requires finite camera and light positions.");
+            const double delta = static_cast<double>(cameraPosition[axis]) - lightPosition[axis];
+            squaredDistance += delta * delta;
+        }
+        return static_cast<float>(std::clamp(std::sqrt(squaredDistance) * 0.5, 0.0001, 10000.0));
+    }
+
     FreeCameraController CreateSceneCameraController(
         const Renderer::AxisAlignedBoundingBox& bounds,
         std::optional<float> savedMovementSpeed)

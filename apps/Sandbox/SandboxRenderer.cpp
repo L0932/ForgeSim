@@ -2081,12 +2081,13 @@ namespace ForgeSim::Sandbox
 						: glm::vec3{ 0.4f };
 				};
 
-			const LightDebugLayout layout =
-				CalculateLightDebugLayout(
-					settings.lightDebugBounds.value_or(m_ObjectLocalBounds));
+            const float markerViewportHeight = settings.lightMarkerViewportHeight > 0
+                ? settings.lightMarkerViewportHeight : static_cast<float>(settings.framebufferHeight);
+            std::vector<std::pair<std::vector<Renderer::DebugLineVertex>, glm::mat4>> guideBatches;
+            const auto directionalLayout = CalculateLightMarkerLayout(light.position, view, projection, markerViewportHeight, cameraPosition);
 
             m_LightVertices.clear();
-            if (settings.showDirectionalLightGuide)
+            if (settings.showDirectionalLightGuide && directionalLayout)
             {
                 const glm::vec3 arrowColor =
                     debugLightColor(
@@ -2097,17 +2098,19 @@ namespace ForgeSim::Sandbox
                 m_LightVertices =
                     Renderer::CreateDirectionalLightLines(
                         Renderer::DirectionArrowSpecification{
-                            .origin = light.position,
+                            .origin = glm::vec3{0},
                             .direction = -light.directionToLight,
-                            .length = layout.directionalLength,
+                            .length = directionalLayout->directionalLength,
                             .color = arrowColor,
                             .showArrowheads = false,
-                            .markerSize = layout.markerSize
+                            .markerSize = directionalLayout->markerSize
                         });
+                guideBatches.emplace_back(std::move(m_LightVertices), LightMarkerView(light.position, view, cameraPosition));
             }
 
 			for (const PointLight& pointLight : lighting.pointLights)
 			{
+                const auto pointLayout = CalculateLightMarkerLayout(pointLight.position, view, projection, markerViewportHeight, cameraPosition);
 				const glm::vec3 pointColor =
 					debugLightColor(
 						pointLight.id,
@@ -2117,21 +2120,19 @@ namespace ForgeSim::Sandbox
 				const auto pointVertices =
 					Renderer::CreateWireframeSphereLines(
 						Renderer::WireframeSphereSpecification{
-							.center = pointLight.position,
+							.center = glm::vec3{0},
 							.radius = pointLight.range,
 							.segmentCount = 32,
-							.markerSize = layout.markerSize,
+							.markerSize = pointLayout ? pointLayout->markerSize : 0.0f,
 							.color = pointColor
 						});
 
-				m_LightVertices.insert(
-					m_LightVertices.end(),
-					pointVertices.begin(),
-					pointVertices.end());
+                guideBatches.emplace_back(pointVertices, LightMarkerView(pointLight.position, view, cameraPosition));
 			}
 
 			for (const SpotLight& spotLight : lighting.spotLights)
 			{
+                const auto spotLayout = CalculateLightMarkerLayout(spotLight.position, view, projection, markerViewportHeight, cameraPosition);
 				const glm::vec3 spotColor =
 					debugLightColor(
 						spotLight.id,
@@ -2141,7 +2142,7 @@ namespace ForgeSim::Sandbox
 				const auto spotVertices =
 					Renderer::CreateWireframeSpotLightLines(
 						Renderer::WireframeSpotLightSpecification{
-							.position = spotLight.position,
+							.position = glm::vec3{0},
 							.emissionDirection = spotLight.emissionDirection,
 							.range = spotLight.range,
 							.innerConeAngleRadians =
@@ -2149,30 +2150,37 @@ namespace ForgeSim::Sandbox
 							.outerConeAngleRadians =
 								spotLight.outerConeAngleRadians,
 							.segmentCount = 32,
-							.markerSize = layout.markerSize,
+							.markerSize = spotLayout ? spotLayout->markerSize : 0.0f,
 							.color = spotColor
 						});
 
-				m_LightVertices.insert(
-					m_LightVertices.end(),
-					spotVertices.begin(),
-					spotVertices.end());
+                guideBatches.emplace_back(spotVertices, LightMarkerView(spotLight.position, view, cameraPosition));
 			}
 
-			const GLboolean depthTestWasEnabled =
-				glIsEnabled(GL_DEPTH_TEST);
-
-			glDisable(GL_DEPTH_TEST);
-
-			m_DebugLineRenderer.Render(
-				m_LightVertices,
-				view,
-				projection);
-
-			if (depthTestWasEnabled == GL_TRUE)
-			{
-				glEnable(GL_DEPTH_TEST);
-			}
+            const GLboolean depthTestWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+            const GLboolean depthClampWasEnabled = glIsEnabled(GL_DEPTH_CLAMP);
+            const auto restoreGuideState = [&]
+            {
+                if (depthTestWasEnabled == GL_TRUE) glEnable(GL_DEPTH_TEST);
+                else glDisable(GL_DEPTH_TEST);
+                if (depthClampWasEnabled == GL_TRUE) glEnable(GL_DEPTH_CLAMP);
+                else glDisable(GL_DEPTH_CLAMP);
+            };
+            try
+            {
+                // Editor guides remain visible up to the camera plane. This
+                // does not change the projection or clipping of scene geometry.
+                glDisable(GL_DEPTH_TEST);
+                glEnable(GL_DEPTH_CLAMP);
+                for (const auto& [vertices, markerView] : guideBatches)
+                    m_DebugLineRenderer.Render(vertices, markerView, projection);
+            }
+            catch (...)
+            {
+                restoreGuideState();
+                throw;
+            }
+            restoreGuideState();
 		}
 		
 		if (settings.showObjectBounds &&
