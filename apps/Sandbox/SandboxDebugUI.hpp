@@ -64,6 +64,7 @@ namespace ForgeSim::Sandbox
 
 		const Renderer::PerspectiveCamera& camera;
         FreeCameraController& cameraController;
+        double referenceGridSpacing = 0;
 
 		SandboxScene& scene;
 		bool cameraEditingDisabled = false;

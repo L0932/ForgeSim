@@ -1315,6 +1315,7 @@ namespace ForgeSim::Sandbox
 							: nullptr,
 					.camera = camera,
                     .cameraController = cameraController,
+                    .referenceGridSpacing = m_Renderer.ReferenceGridSpacing(),
 				.scene = scene,
 				.cameraEditingDisabled =
                     changePending || transformEditor.IsActive() || rightMouseDown || !viewport.IsDrawable(),

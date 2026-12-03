@@ -62,14 +62,19 @@ namespace ForgeSim::Renderer::OpenGL
 		const glm::mat4& view,
 		const glm::mat4& projection)
 	{
-		if (vertices.empty())
-		{
-			return;
-		}
+        SetVertices(vertices);
+        RenderUploaded(view, projection);
+    }
 
-		m_VertexBuffer.SetData(
-			vertices.data(),
-			vertices.size_bytes());
+    void DebugLineRenderer::SetVertices(std::span<const DebugLineVertex> vertices)
+    {
+        if (!vertices.empty()) m_VertexBuffer.SetData(vertices.data(), vertices.size_bytes());
+        m_VertexCount = vertices.size();
+    }
+
+    void DebugLineRenderer::RenderUploaded(const glm::mat4& view, const glm::mat4& projection)
+    {
+        if (m_VertexCount == 0) return;
 
 		m_ShaderProgram.Bind();
 
@@ -87,7 +92,7 @@ namespace ForgeSim::Renderer::OpenGL
 			GL_LINES,
 			0,
 			static_cast<GLsizei>(
-				vertices.size()));
+				m_VertexCount));
 	}
 
 	void DebugLineRenderer::ReloadShaders(

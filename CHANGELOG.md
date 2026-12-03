@@ -9,6 +9,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+
 - Activate temporary distance-aware fly speed when focusing objects, model nodes,
   multiple objects or lights with F. Show the current effective speed in the Camera
   control, preserve the saved base speed, and stop adaptation on manual speed edits
@@ -73,6 +78,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+
 - Add an Asset Browser under View with project folder navigation, breadcrumbs,
   refresh, model-file labels and viewport drag-and-drop importing. Place models
   at the cursor's ground-plane intersection, preserve the camera view, and
@@ -105,6 +115,11 @@ contains the detailed implementation record.
 - Remove shadowed bounds variables in orbit controls, resolving MSVC warning C4456.
 
 ### Added
+
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
 
 - Store eligible decoded images losslessly with LZ4 in the versioned v3 cache,
   retaining raw fallback, stored-byte budgets, CRC checks, and source recovery.
@@ -163,6 +178,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+
 - A scene-persistent Camera checkbox for orbiting one selected showcase object,
   restoring its target, viewpoint and Orbit mode hint when opened.
 - Separate GUI controls for selection highlighting and transform gizmo visibility,
@@ -180,6 +200,11 @@ contains the detailed implementation record.
 ## [0.1.0-preview.10] - 2026-11-16
 
 ### Added
+
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
 
 - Bundled Chess Board sample with chess pieces, a wooden tea table, Thatch
   Chapel HDRI, saved viewpoint, node adjustments, preview image, and packaged
@@ -223,6 +248,11 @@ contains the detailed implementation record.
 ## [0.1.0-preview.9] - 2026-11-12
 
 ### Added
+
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
 
 - Ctrl/Shift multi-selection for model instances in Scene and Hierarchy, with
   group highlighting, focus, transforms, pivots, visibility, deletion and
@@ -292,6 +322,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+
 - Windows installer generated through CPack NSIS.
 - Start Menu shortcuts and application uninstallation.
 - Detection of existing installations when installing a replacement version.
@@ -304,6 +339,11 @@ contains the detailed implementation record.
 ## [0.1.0-preview.1] - 2026-10-24
 
 ### Added
+
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
 
 - Relocatable Sandbox installation with bundled resources and compiler runtime dependencies.
 - User-data directories for editor settings and default scene saves.

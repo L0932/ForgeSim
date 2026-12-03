@@ -306,6 +306,10 @@ namespace ForgeSim::Sandbox
             ImGui::Checkbox(
                 "Show reference grid",
                 &viewportDisplay.showReferenceGrid);
+            if (viewportDisplay.showReferenceGrid && context.referenceGridSpacing > 0)
+                ImGui::Text("Grid spacing: %.6g m | Major: %.6g m", context.referenceGridSpacing,
+                    context.referenceGridSpacing * 10);
+            ImGui::TextDisabled("World grid: Y = 0 m");
 
             ImGui::Checkbox(
                 "Show object bounds",

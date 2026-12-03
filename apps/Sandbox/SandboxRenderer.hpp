@@ -30,6 +30,7 @@
 #include <ForgeSim/Assets/GltfLoader.hpp>
 #include <ForgeSim/Assets/SceneAsset.hpp>
 #include <ForgeSim/Renderer/DebugGeometry.hpp>
+#include <ForgeSim/Renderer/AdaptiveGrid.hpp>
 #include <ForgeSim/Renderer/Bounds.hpp>
 #include <ForgeSim/Renderer/OpenGL/Buffer.hpp>
 #include <ForgeSim/Renderer/OpenGL/ColorRenderTarget.hpp>
@@ -150,6 +151,8 @@ namespace ForgeSim::Sandbox
 			const SandboxRenderSettings& settings);
 
 		void ReloadChangedShaders();
+        [[nodiscard]] double ReferenceGridSpacing() const noexcept
+        { return m_GridLayout ? m_GridLayout->spacing : 0; }
 
         // Changes import policy for future model loads; existing GPU resources
         // remain active until a replacement scene/model is loaded successfully.
@@ -413,6 +416,7 @@ namespace ForgeSim::Sandbox
 
 		std::vector<ForgeSim::Renderer::DebugLineVertex>
 			m_GridVertices;
+        std::optional<Renderer::AdaptiveGridLayout> m_GridLayout;
 
 		std::vector<Renderer::DebugLineVertex>
 			m_BoundsVertices;
@@ -420,6 +424,7 @@ namespace ForgeSim::Sandbox
 		std::vector<Renderer::DebugLineVertex> m_LightVertices;
 
 		ShaderFileMonitor m_GridShaderMonitor;
+        Renderer::OpenGL::DebugLineRenderer m_GridLineRenderer;
 		ForgeSim::Renderer::OpenGL::DebugLineRenderer
 			m_DebugLineRenderer;
 

@@ -978,12 +978,12 @@ namespace ForgeSim::Sandbox
 			m_EnvironmentMapProcessor
 			.CreateBrdfLookupTexture(
 				256))
-		, m_GridVertices(
-			ForgeSim::Renderer::CreateReferenceGridLines(
-				ForgeSim::Renderer::ReferenceGridSpecification{}))
 		, m_GridShaderMonitor(
 			ShaderPath("Grid.vert"),
 			ShaderPath("Grid.frag"))
+        , m_GridLineRenderer(
+            LoadTextFile(m_GridShaderMonitor.VertexShaderPath()),
+            LoadTextFile(m_GridShaderMonitor.FragmentShaderPath()))
 		, m_DebugLineRenderer(
 			LoadTextFile(
 				m_GridShaderMonitor.VertexShaderPath()),
@@ -1713,13 +1713,41 @@ namespace ForgeSim::Sandbox
                 settings.flipEnvironmentVertically);
 		}
 
-		if (settings.showGrid)
-		{
-			m_DebugLineRenderer.Render(
-				m_GridVertices,
-				view,
-				projection);
-		}
+        if (settings.showGrid)
+        {
+            const glm::vec3 forward{-view[0][2],-view[1][2],-view[2][2]};
+            const double logicalHeight = settings.lightMarkerViewportHeight > 0
+                ? settings.lightMarkerViewportHeight : static_cast<double>(settings.framebufferHeight);
+            const auto layout = Renderer::CalculateAdaptiveGridLayout(cameraPosition, forward,
+                std::abs(static_cast<double>(projection[1][1])),
+                std::abs(static_cast<double>(projection[1][1]) / projection[0][0]),
+                logicalHeight, m_GridLayout);
+            if (layout)
+            {
+                if (!m_GridLayout || *m_GridLayout != *layout)
+                {
+                    auto vertices = Renderer::CreateAdaptiveGridLines(*layout);
+                    m_GridLineRenderer.SetVertices(vertices);
+                    m_GridVertices = std::move(vertices);
+                    m_GridLayout = layout;
+                }
+                // Guides drawn before meshes must not write depth and occlude Y=0 surfaces.
+                GLboolean depthWrite = GL_TRUE;
+                glGetBooleanv(GL_DEPTH_WRITEMASK, &depthWrite);
+                glDepthMask(GL_FALSE);
+                try
+                {
+                    m_GridLineRenderer.RenderUploaded(
+                        Renderer::CreateAdaptiveGridView(*layout, view, cameraPosition), projection);
+                }
+                catch (...)
+                {
+                    glDepthMask(depthWrite);
+                    throw;
+                }
+                glDepthMask(depthWrite);
+            }
+        }
 
 		m_ObjectShaderProgram.Bind();
 
@@ -2470,6 +2498,7 @@ namespace ForgeSim::Sandbox
 				m_DebugLineRenderer.ReloadShaders(
 					vertexShaderSource,
 					fragmentShaderSource);
+                m_GridLineRenderer.ReloadShaders(vertexShaderSource, fragmentShaderSource);
 
 				ForgeSim::Core::LogInfo(
 					"Reloaded grid shader program.");

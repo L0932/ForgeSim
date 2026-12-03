@@ -9,6 +9,7 @@ add_library(
 target_sources(
 	ForgeSimRenderer
 	PRIVATE
+        src/AdaptiveGrid.cpp
 		src/DebugGeometry.cpp
         src/DirectionalShadowProjection.cpp
         src/FxaaSettings.cpp
@@ -18,6 +19,7 @@ target_sources(
 		FILE_SET HEADERS
 		BASE_DIRS include
 		FILES
+            include/ForgeSim/Renderer/AdaptiveGrid.hpp
 			include/ForgeSim/Renderer/Bounds.hpp
 			include/ForgeSim/Renderer/DebugGeometry.hpp
             include/ForgeSim/Renderer/DirectionalShadowProjection.hpp

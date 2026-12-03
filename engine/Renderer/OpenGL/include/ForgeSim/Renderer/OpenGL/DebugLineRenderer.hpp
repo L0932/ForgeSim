@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <span>
 #include <string_view>
 
@@ -36,6 +37,10 @@ namespace ForgeSim::Renderer::OpenGL
 			const glm::mat4& view,
 			const glm::mat4& projection);
 
+        // Retained geometry for grids and other infrequently changing guides.
+        void SetVertices(std::span<const DebugLineVertex> vertices);
+        void RenderUploaded(const glm::mat4& view, const glm::mat4& projection);
+
 		void ReloadShaders(
 			std::string_view vertexShaderSource,
 			std::string_view fragmentShaderSource);
@@ -45,5 +50,6 @@ namespace ForgeSim::Renderer::OpenGL
 
 		Buffer m_VertexBuffer;
 		VertexArray m_VertexArray;
+        std::size_t m_VertexCount = 0;
 	};
 }
