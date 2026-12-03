@@ -145,6 +145,7 @@ namespace ForgeSim::Sandbox
             m_ThumbnailRoot = root;
             m_Thumbnails.Reset();
             m_Selected.clear();
+            m_Search.fill(0);
         }
         m_Browser.SetRoot(root);
         if (m_RefreshRequested)
@@ -179,6 +180,11 @@ namespace ForgeSim::Sandbox
             if (ImGui::Button("Refresh")) { m_Browser.Refresh(); m_Thumbnails.Reset(); }
             ImGui::SameLine();
             if (ImGui::Button(m_ThumbnailView ? "List" : "Thumbnails")) m_ThumbnailView = !m_ThumbnailView;
+            ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x - 70.0f));
+            ImGui::InputTextWithHint("##AssetSearch", "Search names in this folder and subfolders...",
+                m_Search.data(), m_Search.size());
+            ImGui::SameLine();
+            if (ImGui::Button("Clear")) m_Search.fill(0);
             if (!m_Browser.Error().empty()) ImGui::TextWrapped("%s", m_Browser.Error().c_str());
             if (!m_Browser.Root().empty())
             {
@@ -212,9 +218,12 @@ namespace ForgeSim::Sandbox
                     ImGui::TableNextColumn();
                     if (ImGui::BeginChild("##Files", ImVec2(0, 0)))
                     {
-                        const auto& listing = m_Browser.Listing(m_Browser.Current());
+                        const bool searching = m_Search[0] != '\0';
+                        const auto& listing = m_Browser.Search(m_Search.data());
+                        if (searching) ImGui::Text("%zu matches", listing.entries.size());
                         if (!listing.error.empty()) ImGui::TextWrapped("%s", listing.error.c_str());
-                        if (listing.entries.empty() && listing.error.empty()) ImGui::TextUnformatted("This folder is empty.");
+                        if (listing.entries.empty() && listing.error.empty())
+                            ImGui::TextUnformatted(searching ? "No matching assets in this folder or its subfolders." : "This folder is empty.");
                         const float available = ImGui::GetContentRegionAvail().x;
                         const int columns = m_ThumbnailView ? std::max(1, static_cast<int>(available / 108.0f)) : 1;
                         const int count = static_cast<int>(listing.entries.size());

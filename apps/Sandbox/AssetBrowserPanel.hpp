@@ -1,5 +1,6 @@
 #pragma once
 #include "AssetBrowser.hpp"
+#include <array>
 #include "AssetBrowserThumbnails.hpp"
 
 namespace ForgeSim::Sandbox
@@ -26,6 +27,7 @@ namespace ForgeSim::Sandbox
         AssetBrowser m_Browser;
         AssetBrowserThumbnails m_Thumbnails;
         std::filesystem::path m_ThumbnailRoot, m_Selected;
+        std::array<char, 256> m_Search{};
         bool m_ThumbnailView = true;
         bool m_Open = true;
         bool m_RefreshRequested = false;
