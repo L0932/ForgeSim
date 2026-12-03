@@ -15,6 +15,7 @@
 #include "ConsoleLoadingDiagnostics.hpp"
 #include "LightDebugLayout.hpp"
 #include "FocusDistanceNavigation.hpp"
+#include "GridScaleOverlay.hpp"
 #include "LightPicking.hpp"
 #include "SandboxApplication.hpp"
 #include "SandboxPaths.hpp"
@@ -1178,6 +1179,11 @@ namespace ForgeSim::Sandbox
 					.spotLights = visibleSpotLights
 				},
 				renderSettings);
+
+            if (viewport.IsDrawable() && scene.RenderingSettings().viewport.showReferenceGrid)
+                DrawGridScaleOverlay({viewport.position.x,viewport.position.y},
+                    {viewport.size.x,viewport.size.y},
+                    m_Renderer.ReferenceGridSpacing(), selectionOrbit.Active());
 
             if (selectionOrbit.Active() && viewport.IsDrawable())
                 ImGui::GetWindowDrawList()->AddText(ImVec2(viewport.position.x+12,viewport.position.y+viewport.size.y-24),

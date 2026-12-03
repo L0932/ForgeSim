@@ -17,6 +17,8 @@ contains the detailed implementation record.
   dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
   Extend visible coverage with a gentler fade and retain the vertex cap. Give the
   grid an independent depth range for close inspection without changing scene clips.
+  Show a viewport scale badge with readable minor/major spacing and the fixed
+  meter-based world-unit convention.
 
 - Activate temporary distance-aware fly speed when focusing objects, model nodes,
   multiple objects or lights with F. Show the current effective speed in the Camera

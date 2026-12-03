@@ -71,6 +71,7 @@ target_sources(
         ProjectFolder.hpp
         EnvironmentBackgroundQuality.hpp
         FocusDistanceNavigation.hpp
+        GridScaleOverlay.hpp
         SceneSaveDestination.hpp
         SceneSaveTransferPanel.hpp
         SceneAssetTransfer.hpp

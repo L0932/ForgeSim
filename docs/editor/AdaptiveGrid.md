@@ -70,3 +70,15 @@ Windows frame-time comparison remains part of visual validation.
 
 Check close ground inspection above/below Y=0, startup horizon extent, and scenes
 with deliberately short saved clips. Mesh clipping must stay unchanged.
+
+## Viewport scale badge
+
+A small, noninteractive badge in the lower-right Scene viewport shows minor-cell
+and major-line spacing using micrometers, millimeters, centimeters, meters or
+kilometers. It also states that one world unit is one meter. The icon is a symbolic
+grid, not a screen-space ruler: perspective means projected cell size varies
+across the view. The values describe the active grid tiers, not model rescaling.
+
+The badge follows the displayed grid, hides with grid visibility, moves above the
+orbit hint, and uses a compact label in narrow viewports. It does not capture
+input or appear in renderer-only screenshot output.
