@@ -3,6 +3,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <set>
 #include <stdexcept>
 
 using namespace ForgeSim::Renderer;
@@ -14,7 +15,7 @@ namespace
     auto Layout(glm::vec3 camera, std::optional<AdaptiveGridLayout> previous = std::nullopt)
     { return CalculateAdaptiveGridLayout(camera,{0,-1,0},2.414213562,2,600,previous); }
 
-    void TestScaleAndHysteresis()
+    void TestScaleSelection()
     {
         for (const float altitude : {.001f,.01f,.1f,1.0f,10.0f,100.0f,1000.0f})
         {
@@ -22,7 +23,7 @@ namespace
             Require(grid.has_value(),"Ordinary finite camera must produce a grid");
             Require(std::abs(std::log10(grid->spacing)-std::round(std::log10(grid->spacing)))<1e-10,
                 "Minor spacing must use powers of ten");
-            Require(Close(grid->spacing,static_cast<double>(altitude)*.1),
+            Require(Close(grid->spacing,static_cast<double>(altitude)*.01),
                 "Grid must scale across tiny parts, ordinary props and architecture");
             const auto negative = Layout({0,-altitude,0});
             Require(negative->spacing == grid->spacing,"Below-ground camera needs equivalent spacing");
@@ -30,10 +31,6 @@ namespace
         const auto previous = Layout({0,1,0});
         Require(Layout({0,1.1f,0},previous)->spacing == previous->spacing,
             "Small camera changes must retain the spacing tier");
-        // Nearest-tier transition is around 0.95m for these projection settings.
-        const auto stable = Layout({0,.94f,0});
-        Require(Layout({0,.96f,0},stable)->spacing == stable->spacing,
-            "Near-boundary movement must not flicker tiers");
         Require(Layout({0,100,0},previous)->spacing > previous->spacing,
             "Moving substantially away must increase spacing");
         Require(Layout({0,.001f,0},previous)->spacing < previous->spacing,
@@ -45,7 +42,7 @@ namespace
         const auto first = Layout({0,1,0});
         const float spacing = static_cast<float>(first->spacing);
         const auto near = Layout({spacing,1,spacing},first);
-        Require(*near == *first,"Movement within the snapped region must reuse the same geometry");
+        Require(near->SameGeometry(*first),"Movement within the snapped region must reuse the same geometry");
         const auto shifted = Layout({spacing*20,1,-spacing*20},first);
         Require(shifted->centerLineX == 20 && shifted->centerLineZ == -20,
             "Grid must follow positive and negative world positions on major intervals");
@@ -110,6 +107,41 @@ namespace
         Require(samePhysicalView==ordinary,"Framebuffer DPI must not participate in logical-view calculations");
     }
 
+    void TestContinuousLevels()
+    {
+        const double boundary = .1 * 600 * 2.414213562 / 48;
+        const auto before = Layout({0,static_cast<float>(boundary*.9999),0});
+        const auto after = Layout({0,static_cast<float>(boundary*1.0001),0});
+        Require(Close(after->spacing,before->spacing*10),"Boundary test must cross a full decade");
+        const auto w0=CalculateAdaptiveGridWeights(before->transition);
+        const auto w1=CalculateAdaptiveGridWeights(after->transition);
+        Require(w0.minor<.0001f && std::abs(w0.major-w1.minor)<.0001f &&
+            std::abs(w0.coarse-w1.major)<.0001f,
+            "Shared physical lines must keep opacity across decade changes");
+        const auto stationary=Layout({0,1,0});
+        const auto smallMove=Layout({0,1.0001f,0},stationary);
+        Require(stationary->SameGeometry(*smallMove) && stationary->transition!=smallMove->transition,
+            "Continuous opacity updates must not force geometry uploads");
+        for (const auto position : {glm::vec3{0,1,0},glm::vec3{2,1,-3}})
+        {
+            const auto layout=*Layout(position);
+            std::set<std::pair<int,long long>> keys;
+            std::size_t count=0;
+            for (const auto layer : {GridLineLayer::Minor,GridLineLayer::Major,GridLineLayer::Coarse,GridLineLayer::Axes})
+            {
+                const auto lines=CreateAdaptiveGridLines(layout,layer); count+=lines.size();
+                for (std::size_t i=0;i<lines.size();i+=2)
+                {
+                    const bool horizontal=lines[i].position.z==lines[i+1].position.z;
+                    const double offset=horizontal?lines[i].position.z:lines[i].position.x;
+                    const auto key=std::pair{horizontal?0:1, std::llround(offset/layout.spacing)};
+                    Require(keys.insert(key).second,"Overlapping grid levels must not double-blend shared lines");
+                }
+            }
+            Require(count==CreateAdaptiveGridLines(layout).size(),"Layer partition must retain every grid line exactly once");
+        }
+    }
+
     void TestInvalidViews()
     {
         const auto nan=std::numeric_limits<float>::quiet_NaN();
@@ -132,7 +164,7 @@ namespace
 }
 int main()
 {
-    try { TestScaleAndHysteresis();TestSnappingAndAxes();TestProjectionAndPrecision();TestInvalidViews(); }
+    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestInvalidViews(); }
     catch(const std::exception& error) { std::cerr<<error.what()<<'\n';return 1; }
     std::cout<<"Adaptive grid spacing, snapping, axes, precision and invalid-view tests passed\n";
 }

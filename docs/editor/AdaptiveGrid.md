@@ -9,9 +9,13 @@ lines occur every ten intervals. Red marks the real world X axis; blue marks Z.
 The spacing readout is in **ForgeSim Debug > Viewport**, alongside grid visibility.
 
 The finite patch follows the ground-plane view in snapped major-cell steps.
-Hysteresis limits tier/cell-boundary flicker. Nearly horizontal views use bounded
-look-ahead. Coverage adapts to viewport aspect with a bounded line count. This
-increment does not implement an infinite horizon or cross-fading tier changes.
+Placement hysteresis limits cell-boundary jitter. Adjacent decades blend
+continuously using a smooth logarithmic transition. Shared lines are partitioned
+into fine, middle and coarse layers, preserving their opacity at tier boundaries;
+world axes are drawn separately. Nearly horizontal views use bounded look-ahead. Coverage adapts to viewport aspect with a bounded line count. This
+increment does not implement an infinite horizon. Fine and distant lines fade
+when their projected separation approaches a pixel. A continuous radial fade
+hides the finite patch edge.
 
 Vertices use local coordinates around the snapped anchor. Double-precision
 camera-relative translation avoids adding tiny offsets to distant world positions.
@@ -21,9 +25,11 @@ viewport dimensions keep display scaling independent of framebuffer pixel count.
 Layout, geometry and view-translation helpers belong to Renderer and require no
 OpenGL context. Sandbox owns the cached layout. A dedicated instance of the
 existing OpenGL DebugLineRenderer retains the grid VBO, rebuilding/uploading only
-when layout changes. Ordinary frames only update matrices and draw. Shader hot
+when geometry changes. Opacity/fade updates only change uniforms; they do not
+re-upload vertices. Ordinary frames update matrices and draw. Shader hot
 reload updates both grid and immediate debug-line renderers. Grid drawing restores
-the depth-write mask and does not occlude models resting on Y=0.
+the depth-write mask, blend enable, blend equations and blend factors, and does
+not occlude models resting on Y=0. Other debug geometry remains opaque.
 
 ## Verification
 
@@ -38,7 +44,9 @@ On Windows, in Debug and Release:
    Spacing should adapt without changing dimensions or camera speed.
 3. Navigate across positive/negative X and Z. The patch follows in snapped steps,
    while colored axes remain at the true world origin.
-4. Move slightly back and forth near tier boundaries to check for flicker.
+4. Zoom slowly across tier boundaries in both directions. Fine lines should fade
+   and shared coarse lines should retain brightness, with no whole-grid switch.
+   Look toward the horizon and check that the dense white band fades away.
 5. Toggle visibility, resize/maximize, minimize/restore and capture a screenshot.
 6. Check models on Y=0, selection, light markers and shadows, including higher DPI.
 

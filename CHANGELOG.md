@@ -13,6 +13,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Activate temporary distance-aware fly speed when focusing objects, model nodes,
   multiple objects or lights with F. Show the current effective speed in the Camera
@@ -82,6 +84,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Add an Asset Browser under View with project folder navigation, breadcrumbs,
   refresh, model-file labels and viewport drag-and-drop importing. Place models
@@ -120,6 +124,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Store eligible decoded images losslessly with LZ4 in the versioned v3 cache,
   retaining raw fallback, stored-byte budgets, CRC checks, and source recovery.
@@ -182,6 +188,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - A scene-persistent Camera checkbox for orbiting one selected showcase object,
   restoring its target, viewpoint and Orbit mode hint when opened.
@@ -205,6 +213,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Bundled Chess Board sample with chess pieces, a wooden tea table, Thatch
   Chapel HDRI, saved viewpoint, node adjustments, preview image, and packaged
@@ -253,6 +263,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Ctrl/Shift multi-selection for model instances in Scene and Hierarchy, with
   group highlighting, focus, transforms, pivots, visibility, deletion and
@@ -326,6 +338,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Windows installer generated through CPack NSIS.
 - Start Menu shortcuts and application uninstallation.
@@ -344,6 +358,8 @@ contains the detailed implementation record.
   distinct major lines and world axes, snapped camera-following placement, and
   a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
   layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
 
 - Relocatable Sandbox installation with bundled resources and compiler runtime dependencies.
 - User-data directories for editor settings and default scene saves.

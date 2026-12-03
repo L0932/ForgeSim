@@ -414,8 +414,6 @@ namespace ForgeSim::Sandbox
 		Renderer::OpenGL::Texture2D
 			m_BrdfLookupTexture;
 
-		std::vector<ForgeSim::Renderer::DebugLineVertex>
-			m_GridVertices;
         std::optional<Renderer::AdaptiveGridLayout> m_GridLayout;
 
 		std::vector<Renderer::DebugLineVertex>
@@ -425,6 +423,9 @@ namespace ForgeSim::Sandbox
 
 		ShaderFileMonitor m_GridShaderMonitor;
         Renderer::OpenGL::DebugLineRenderer m_GridLineRenderer;
+        Renderer::OpenGL::DebugLineRenderer m_GridMajorLineRenderer;
+        Renderer::OpenGL::DebugLineRenderer m_GridCoarseLineRenderer;
+        Renderer::OpenGL::DebugLineRenderer m_GridAxesRenderer;
 		ForgeSim::Renderer::OpenGL::DebugLineRenderer
 			m_DebugLineRenderer;
 

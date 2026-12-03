@@ -984,6 +984,15 @@ namespace ForgeSim::Sandbox
         , m_GridLineRenderer(
             LoadTextFile(m_GridShaderMonitor.VertexShaderPath()),
             LoadTextFile(m_GridShaderMonitor.FragmentShaderPath()))
+        , m_GridMajorLineRenderer(
+            LoadTextFile(m_GridShaderMonitor.VertexShaderPath()),
+            LoadTextFile(m_GridShaderMonitor.FragmentShaderPath()))
+        , m_GridCoarseLineRenderer(
+            LoadTextFile(m_GridShaderMonitor.VertexShaderPath()),
+            LoadTextFile(m_GridShaderMonitor.FragmentShaderPath()))
+        , m_GridAxesRenderer(
+            LoadTextFile(m_GridShaderMonitor.VertexShaderPath()),
+            LoadTextFile(m_GridShaderMonitor.FragmentShaderPath()))
 		, m_DebugLineRenderer(
 			LoadTextFile(
 				m_GridShaderMonitor.VertexShaderPath()),
@@ -1724,28 +1733,59 @@ namespace ForgeSim::Sandbox
                 logicalHeight, m_GridLayout);
             if (layout)
             {
-                if (!m_GridLayout || *m_GridLayout != *layout)
+                const std::array<Renderer::OpenGL::DebugLineRenderer*,4> layers{
+                    &m_GridLineRenderer, &m_GridMajorLineRenderer, &m_GridCoarseLineRenderer, &m_GridAxesRenderer};
+                if (!m_GridLayout || !m_GridLayout->SameGeometry(*layout))
                 {
-                    auto vertices = Renderer::CreateAdaptiveGridLines(*layout);
-                    m_GridLineRenderer.SetVertices(vertices);
-                    m_GridVertices = std::move(vertices);
-                    m_GridLayout = layout;
+                    for (std::size_t index = 0; index < layers.size(); ++index)
+                        layers[index]->SetVertices(Renderer::CreateAdaptiveGridLines(*layout,
+                            static_cast<Renderer::GridLineLayer>(index)));
                 }
+                m_GridLayout = layout;
+                const auto weights = Renderer::CalculateAdaptiveGridWeights(layout->transition);
+                const std::array<float,4> opacity{weights.minor,weights.major,weights.coarse,1};
+                const std::array<double,4> spacing{layout->spacing,layout->spacing*10,layout->spacing*100,0};
+                const glm::vec4 fade{
+                    static_cast<float>(layout->fadeCenterX -
+                        static_cast<double>(layout->centerLineX) * layout->spacing),
+                    static_cast<float>(layout->fadeCenterZ -
+                        static_cast<double>(layout->centerLineZ) * layout->spacing),
+                    static_cast<float>(layout->fadeDistance),0};
+
                 // Guides drawn before meshes must not write depth and occlude Y=0 surfaces.
                 GLboolean depthWrite = GL_TRUE;
                 glGetBooleanv(GL_DEPTH_WRITEMASK, &depthWrite);
+                const GLboolean blending = glIsEnabled(GL_BLEND);
+                GLint srcRgb=0,dstRgb=0,srcAlpha=0,dstAlpha=0,eqRgb=0,eqAlpha=0;
+                glGetIntegerv(GL_BLEND_SRC_RGB,&srcRgb); glGetIntegerv(GL_BLEND_DST_RGB,&dstRgb);
+                glGetIntegerv(GL_BLEND_SRC_ALPHA,&srcAlpha); glGetIntegerv(GL_BLEND_DST_ALPHA,&dstAlpha);
+                glGetIntegerv(GL_BLEND_EQUATION_RGB,&eqRgb); glGetIntegerv(GL_BLEND_EQUATION_ALPHA,&eqAlpha);
+                const auto restoreGridState = [&]
+                {
+                    glDepthMask(depthWrite);
+                    glBlendFuncSeparate(static_cast<GLenum>(srcRgb),static_cast<GLenum>(dstRgb),
+                        static_cast<GLenum>(srcAlpha),static_cast<GLenum>(dstAlpha));
+                    glBlendEquationSeparate(static_cast<GLenum>(eqRgb),static_cast<GLenum>(eqAlpha));
+                    if (blending) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+                };
                 glDepthMask(GL_FALSE);
+                glEnable(GL_BLEND);
+                glBlendEquation(GL_FUNC_ADD);
+                glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
                 try
                 {
-                    m_GridLineRenderer.RenderUploaded(
-                        Renderer::CreateAdaptiveGridView(*layout, view, cameraPosition), projection);
+                    const auto gridView = Renderer::CreateAdaptiveGridView(*layout, view, cameraPosition);
+                    for (std::size_t index=0;index<layers.size();++index)
+                        layers[index]->RenderUploaded(gridView, projection,
+                            {.opacity=opacity[index],.gridSpacing=static_cast<float>(spacing[index]),
+                                .viewportHeight=static_cast<float>(logicalHeight),.gridFade=fade});
                 }
                 catch (...)
                 {
-                    glDepthMask(depthWrite);
+                    restoreGridState();
                     throw;
                 }
-                glDepthMask(depthWrite);
+                restoreGridState();
             }
         }
 
@@ -2499,6 +2539,9 @@ namespace ForgeSim::Sandbox
 					vertexShaderSource,
 					fragmentShaderSource);
                 m_GridLineRenderer.ReloadShaders(vertexShaderSource, fragmentShaderSource);
+                m_GridMajorLineRenderer.ReloadShaders(vertexShaderSource, fragmentShaderSource);
+                m_GridCoarseLineRenderer.ReloadShaders(vertexShaderSource, fragmentShaderSource);
+                m_GridAxesRenderer.ReloadShaders(vertexShaderSource, fragmentShaderSource);
 
 				ForgeSim::Core::LogInfo(
 					"Reloaded grid shader program.");

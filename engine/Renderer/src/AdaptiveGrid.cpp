@@ -37,12 +37,10 @@ namespace ForgeSim::Renderer
         const double distance = altitude / std::max(std::abs(direction.y), .15);
         const double verticalSpan = 2 * distance / verticalProjectionScale;
         const double desired = std::clamp(verticalSpan * 24 / viewportLogicalHeight, 1e-6, 1e6);
-        double spacing = std::pow(10.0, std::floor(std::log10(desired) + .5));
-        spacing = std::clamp(spacing, 1e-6, 1e6);
-        // Hysteresis prevents tier flicker around the nearest-decade boundary.
-        if (previous && Valid(*previous) && desired / previous->spacing >= .25 &&
-            desired / previous->spacing <= 4)
-            spacing = previous->spacing;
+        // Adjacent decades overlap continuously; do not delay a tier switch with hysteresis.
+        const double level = std::log10(desired);
+        const double exponent = std::floor(level);
+        const double spacing = std::clamp(std::pow(10.0, exponent), 1e-6, 1e6);
 
         glm::dvec3 center{cameraPosition.x, 0, cameraPosition.z};
         if (direction.y * cameraPosition.y < 0)
@@ -61,6 +59,10 @@ namespace ForgeSim::Renderer
         };
         AdaptiveGridLayout result;
         result.spacing = spacing;
+        result.transition = static_cast<float>(std::clamp(level - exponent, 0.0, 1.0));
+        result.fadeDistance = std::clamp(verticalSpan * std::max(1.0, aspectRatio) * .65, 1e-6, 1e30);
+        result.fadeCenterX = center.x;
+        result.fadeCenterZ = center.z;
         result.centerLineX = snap(centerX, previous ? previous->centerLineX : 0);
         result.centerLineZ = snap(centerZ, previous ? previous->centerLineZ : 0);
         const double halfCount = std::ceil(verticalSpan * std::max(1.0, aspectRatio) / spacing) + 20;
@@ -74,7 +76,15 @@ namespace ForgeSim::Renderer
         return result;
     }
 
-    std::vector<DebugLineVertex> CreateAdaptiveGridLines(const AdaptiveGridLayout& layout)
+    AdaptiveGridWeights CalculateAdaptiveGridWeights(float transition)
+    {
+        if (!std::isfinite(transition)) throw std::invalid_argument("Invalid grid transition.");
+        const float t = std::clamp(transition, 0.0f, 1.0f);
+        const float blend = t * t * (3 - 2 * t);
+        return {.24f * (1 - blend), .44f * (1 - blend) + .24f * blend, .44f};
+    }
+
+    std::vector<DebugLineVertex> CreateAdaptiveGridLines(const AdaptiveGridLayout& layout, GridLineLayer layer)
     {
         if (!Valid(layout)) throw std::invalid_argument("Invalid adaptive reference grid layout.");
         constexpr glm::vec3 minor{.22f,.24f,.27f}, major{.42f,.45f,.50f};
@@ -87,12 +97,30 @@ namespace ForgeSim::Renderer
             const float offset = static_cast<float>(line * layout.spacing);
             const auto xIndex = layout.centerLineX + line;
             const auto zIndex = layout.centerLineZ + line;
-            const auto xColor = zIndex == 0 ? xAxis : (zIndex % 10 == 0 ? major : minor);
-            const auto zColor = xIndex == 0 ? zAxis : (xIndex % 10 == 0 ? major : minor);
-            vertices.push_back({{-extent,0,offset},xColor});
-            vertices.push_back({{extent,0,offset},xColor});
-            vertices.push_back({{offset,0,-extent},zColor});
-            vertices.push_back({{offset,0,extent},zColor});
+            const auto include = [layer](std::int64_t index)
+            {
+                if (layer == GridLineLayer::All) return true;
+                if (index == 0) return layer == GridLineLayer::Axes;
+                if (layer == GridLineLayer::Axes) return false;
+                if (layer == GridLineLayer::Minor) return index % 10 != 0;
+                if (layer == GridLineLayer::Major) return index % 10 == 0 && index % 100 != 0;
+                return index % 100 == 0;
+            };
+            const glm::vec3 neutral{.55f,.58f,.62f};
+            const auto xColor = zIndex == 0 ? xAxis : (layer != GridLineLayer::All ? neutral :
+                (zIndex % 10 == 0 ? major : minor));
+            const auto zColor = xIndex == 0 ? zAxis : (layer != GridLineLayer::All ? neutral :
+                (xIndex % 10 == 0 ? major : minor));
+            if (include(zIndex))
+            {
+                vertices.push_back({{-extent,0,offset},xColor});
+                vertices.push_back({{extent,0,offset},xColor});
+            }
+            if (include(xIndex))
+            {
+                vertices.push_back({{offset,0,-extent},zColor});
+                vertices.push_back({{offset,0,extent},zColor});
+            }
         }
         return vertices;
     }

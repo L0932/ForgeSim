@@ -13,6 +13,14 @@
 
 namespace ForgeSim::Renderer::OpenGL
 {
+    struct DebugLineStyle
+    {
+        float opacity = 1;
+        float gridSpacing = 0; // Zero preserves ordinary debug-line rendering.
+        float viewportHeight = 1;
+        glm::vec4 gridFade{0}; // Local fade-center X/Z, radius, reserved.
+    };
+
 	class DebugLineRenderer final
 	{
 	public:
@@ -39,7 +47,8 @@ namespace ForgeSim::Renderer::OpenGL
 
         // Retained geometry for grids and other infrequently changing guides.
         void SetVertices(std::span<const DebugLineVertex> vertices);
-        void RenderUploaded(const glm::mat4& view, const glm::mat4& projection);
+        void RenderUploaded(const glm::mat4& view, const glm::mat4& projection,
+            const DebugLineStyle& style = {});
 
 		void ReloadShaders(
 			std::string_view vertexShaderSource,

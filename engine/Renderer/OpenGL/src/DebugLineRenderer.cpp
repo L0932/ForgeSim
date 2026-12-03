@@ -19,7 +19,8 @@ namespace ForgeSim::Renderer::OpenGL
 
 			constexpr std::array required {
 				view,
-				projection
+				projection,
+                std::string_view{"uGridParameters"}, std::string_view{"uGridFade"}
 			};
 		}
 	}
@@ -72,7 +73,8 @@ namespace ForgeSim::Renderer::OpenGL
         m_VertexCount = vertices.size();
     }
 
-    void DebugLineRenderer::RenderUploaded(const glm::mat4& view, const glm::mat4& projection)
+    void DebugLineRenderer::RenderUploaded(const glm::mat4& view, const glm::mat4& projection,
+        const DebugLineStyle& style)
     {
         if (m_VertexCount == 0) return;
 
@@ -86,6 +88,8 @@ namespace ForgeSim::Renderer::OpenGL
 			DebugLineShaderUniform::projection,
 			projection);
 
+        m_ShaderProgram.SetVector4("uGridParameters", {style.opacity, style.gridSpacing, style.viewportHeight, 0});
+        m_ShaderProgram.SetVector4("uGridFade", style.gridFade);
 		m_VertexArray.Bind();
 
 		glDrawArrays(
