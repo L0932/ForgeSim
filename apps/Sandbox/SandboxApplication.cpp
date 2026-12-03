@@ -191,8 +191,8 @@ namespace ForgeSim::Sandbox
 				reference.end());
 
 			initialScene.MainDirectionalLight().position =
-				CalculateLightDebugLayout(
-					m_Renderer.ObjectLocalBounds()).directionalAnchor;
+				CalculateInitialLightAnchor(
+					m_Renderer.ObjectLocalBounds());
 		}
 
 		SceneDocument document = initialScene.ToDocument();
@@ -471,19 +471,6 @@ namespace ForgeSim::Sandbox
         };
 		bool viewportNavigationActive = false;
 
-		// Empty workspaces use a fixed guide scale instead of tiny placeholder bounds.
-        const Renderer::AxisAlignedBoundingBox emptyLightDebugBounds{
-            glm::vec3{-2.5f}, glm::vec3{2.5f}};
-
-		// Light guides and their picking radius follow the transformed
-		// scene size, rather than the shared mesh's local dimensions.
-		Renderer::AxisAlignedBoundingBox lightDebugBounds =
-			scene.Objects().empty()
-			? emptyLightDebugBounds
-			: CalculateSceneBounds(
-				scene.Objects(),
-				m_Renderer.ObjectLocalBounds());
-
 		while (!exitRequested)
 		{
 			m_Window.PollEvents();
@@ -517,50 +504,6 @@ namespace ForgeSim::Sandbox
 				scene.Objects().empty()
 				? emptySceneBounds
 				: m_Renderer.ObjectLocalBounds();
-
-			lightPickTargets.clear();
-
-			if (scene.RenderingSettings().viewport.showSceneLights)
-			{
-				const LightDebugLayout layout =
-					CalculateLightDebugLayout(lightDebugBounds);
-
-                if (scene.HasDirectionalLight())
-                {
-				lightPickTargets.push_back(
-					LightPickTarget{
-						.id = scene.MainDirectionalLight().id,
-						.bounds = {
-							.center = scene.MainDirectionalLight().position,
-							.radius = layout.pickRadius
-						}
-					});
-                }
-
-				for (const PointLight& light : scene.PointLights())
-				{
-					lightPickTargets.push_back(
-						LightPickTarget{
-							.id = light.id,
-							.bounds = {
-								.center = light.position,
-								.radius = layout.pickRadius
-							}
-						});
-				}
-
-				for (const SpotLight& light : scene.SpotLights())
-				{
-					lightPickTargets.push_back(
-						LightPickTarget{
-							.id = light.id,
-							.bounds = {
-								.center = light.position,
-								.radius = layout.pickRadius
-							}
-						});
-				}
-			}
 
 			const ForgeSim::Platform::InputState& input =
 				m_Window.GetInputState();
@@ -1081,8 +1024,6 @@ namespace ForgeSim::Sandbox
                 ClearMissingSceneSelection(selection, scene);
                 inspectorPanel.Reset();
                 lightPickTargets.clear();
-                lightDebugBounds = scene.Objects().empty() ? emptyLightDebugBounds :
-                    CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
             }
 
 			const bool pickingSuppressed =
@@ -1097,8 +1038,21 @@ namespace ForgeSim::Sandbox
             for (const auto& object : scene.Objects())
                 if (scene.IsObjectVisible(object.id)) visibleObjects.push_back(object);
 
-            std::erase_if(lightPickTargets, [&](const LightPickTarget& target)
-                { return !scene.IsLightVisible(target.id); });
+            // Evaluate after navigation and entity edits, using the same view,
+            // projection and logical height as rendering this frame.
+            lightPickTargets.clear();
+            if (scene.RenderingSettings().viewport.showSceneLights && viewport.IsDrawable())
+            {
+                const auto addLightTarget = [&](const auto& light)
+                {
+                    if (!scene.IsLightVisible(light.id)) return;
+                    const auto layout = CalculateLightMarkerLayout(light.position, view, projection, viewport.size.y);
+                    if (layout) lightPickTargets.push_back({light.id, {light.position, layout->pickRadius}});
+                };
+                if (scene.HasDirectionalLight()) addLightTarget(scene.MainDirectionalLight());
+                for (const auto& light : scene.PointLights()) addLightTarget(light);
+                for (const auto& light : scene.SpotLights()) addLightTarget(light);
+            }
 
 			selectionController.Update(
 				input,
@@ -1153,8 +1107,7 @@ namespace ForgeSim::Sandbox
 
 				.directionalShadows = scene.RenderingSettings().directionalShadows,
                 .fxaa = m_DebugUI.Fxaa(),
-
-				.lightDebugBounds = lightDebugBounds,
+                .lightMarkerViewportHeight = viewport.size.y,
 
 				.selectedLightId = selection.SelectedLightId(),
 
@@ -1797,13 +1750,6 @@ namespace ForgeSim::Sandbox
                             m_DebugUI.ResetSceneControls();
                             cameraRestoreRequest.reset();
 
-							lightDebugBounds =
-								scene.Objects().empty()
-								? emptyLightDebugBounds
-								: CalculateSceneBounds(
-									scene.Objects(),
-									m_Renderer.ObjectLocalBounds());
-
 							selection.Clear();
 							transformEditor.ClearHistory();
 							inspectorPanel.Reset();
@@ -1878,8 +1824,6 @@ namespace ForgeSim::Sandbox
                         }, replacement.Scene().RenderingSettings().backgroundFaceSize);
                     inspectorPanel.Reset();
                     lightPickTargets.clear();
-                    lightDebugBounds = scene.Objects().empty() ? emptyLightDebugBounds :
-                        CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
                     sceneFilePanel.RefreshAssets();
                     m_DebugUI.RefreshEnvironmentInput();
                     sceneFileMessage = savedMessage;
@@ -2028,7 +1972,6 @@ namespace ForgeSim::Sandbox
                     sceneFilePanel.RefreshAssets();
                     inspectorPanel.Reset();
                     lightPickTargets.clear();
-                    lightDebugBounds = CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
                     // Preserve camera pose, clipping, controller speed, and existing history.
                     sceneFileMessage = "Model imported. Undo removes it. Save the scene to keep it.";
                 }
@@ -2091,10 +2034,6 @@ namespace ForgeSim::Sandbox
 					sceneNavigationResetRequested = true;
 					m_DebugUI.ResetSceneControls();
 					cameraRestoreRequest.reset();
-
-					lightDebugBounds = scene.Objects().empty()
-						? emptyLightDebugBounds
-						: CalculateSceneBounds(scene.Objects(), m_Renderer.ObjectLocalBounds());
 
 					selection.Clear();
 					transformEditor.ClearHistory();

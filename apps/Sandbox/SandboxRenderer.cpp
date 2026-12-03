@@ -2081,12 +2081,12 @@ namespace ForgeSim::Sandbox
 						: glm::vec3{ 0.4f };
 				};
 
-			const LightDebugLayout layout =
-				CalculateLightDebugLayout(
-					settings.lightDebugBounds.value_or(m_ObjectLocalBounds));
+            const float markerViewportHeight = settings.lightMarkerViewportHeight > 0
+                ? settings.lightMarkerViewportHeight : static_cast<float>(settings.framebufferHeight);
+            const auto directionalLayout = CalculateLightMarkerLayout(light.position, view, projection, markerViewportHeight);
 
             m_LightVertices.clear();
-            if (settings.showDirectionalLightGuide)
+            if (settings.showDirectionalLightGuide && directionalLayout)
             {
                 const glm::vec3 arrowColor =
                     debugLightColor(
@@ -2099,15 +2099,16 @@ namespace ForgeSim::Sandbox
                         Renderer::DirectionArrowSpecification{
                             .origin = light.position,
                             .direction = -light.directionToLight,
-                            .length = layout.directionalLength,
+                            .length = directionalLayout->directionalLength,
                             .color = arrowColor,
                             .showArrowheads = false,
-                            .markerSize = layout.markerSize
+                            .markerSize = directionalLayout->markerSize
                         });
             }
 
 			for (const PointLight& pointLight : lighting.pointLights)
 			{
+                const auto pointLayout = CalculateLightMarkerLayout(pointLight.position, view, projection, markerViewportHeight);
 				const glm::vec3 pointColor =
 					debugLightColor(
 						pointLight.id,
@@ -2120,7 +2121,7 @@ namespace ForgeSim::Sandbox
 							.center = pointLight.position,
 							.radius = pointLight.range,
 							.segmentCount = 32,
-							.markerSize = layout.markerSize,
+							.markerSize = pointLayout ? pointLayout->markerSize : 0.0f,
 							.color = pointColor
 						});
 
@@ -2132,6 +2133,7 @@ namespace ForgeSim::Sandbox
 
 			for (const SpotLight& spotLight : lighting.spotLights)
 			{
+                const auto spotLayout = CalculateLightMarkerLayout(spotLight.position, view, projection, markerViewportHeight);
 				const glm::vec3 spotColor =
 					debugLightColor(
 						spotLight.id,
@@ -2149,7 +2151,7 @@ namespace ForgeSim::Sandbox
 							.outerConeAngleRadians =
 								spotLight.outerConeAngleRadians,
 							.segmentCount = 32,
-							.markerSize = layout.markerSize,
+							.markerSize = spotLayout ? spotLayout->markerSize : 0.0f,
 							.color = spotColor
 						});
 
@@ -2159,20 +2161,29 @@ namespace ForgeSim::Sandbox
 					spotVertices.end());
 			}
 
-			const GLboolean depthTestWasEnabled =
-				glIsEnabled(GL_DEPTH_TEST);
-
-			glDisable(GL_DEPTH_TEST);
-
-			m_DebugLineRenderer.Render(
-				m_LightVertices,
-				view,
-				projection);
-
-			if (depthTestWasEnabled == GL_TRUE)
-			{
-				glEnable(GL_DEPTH_TEST);
-			}
+            const GLboolean depthTestWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+            const GLboolean depthClampWasEnabled = glIsEnabled(GL_DEPTH_CLAMP);
+            const auto restoreGuideState = [&]
+            {
+                if (depthTestWasEnabled == GL_TRUE) glEnable(GL_DEPTH_TEST);
+                else glDisable(GL_DEPTH_TEST);
+                if (depthClampWasEnabled == GL_TRUE) glEnable(GL_DEPTH_CLAMP);
+                else glDisable(GL_DEPTH_CLAMP);
+            };
+            try
+            {
+                // Editor guides remain visible up to the camera plane. This
+                // does not change the projection or clipping of scene geometry.
+                glDisable(GL_DEPTH_TEST);
+                glEnable(GL_DEPTH_CLAMP);
+                m_DebugLineRenderer.Render(m_LightVertices, view, projection);
+            }
+            catch (...)
+            {
+                restoreGuideState();
+                throw;
+            }
+            restoreGuideState();
 		}
 		
 		if (settings.showObjectBounds &&

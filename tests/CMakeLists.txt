@@ -1872,3 +1872,11 @@ target_compile_definitions(ForgeSimWorldScaleTests PRIVATE GLM_ENABLE_EXPERIMENT
 forgesim_set_project_warnings(ForgeSimWorldScaleTests)
 set_target_properties(ForgeSimWorldScaleTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.WorldScale COMMAND ForgeSimWorldScaleTests)
+
+add_executable(ForgeSimLightMarkerLayoutTests LightMarkerLayoutTest.cpp)
+target_include_directories(ForgeSimLightMarkerLayoutTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")
+target_link_libraries(ForgeSimLightMarkerLayoutTests PRIVATE ForgeSim::Renderer)
+target_compile_features(ForgeSimLightMarkerLayoutTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimLightMarkerLayoutTests)
+set_target_properties(ForgeSimLightMarkerLayoutTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Sandbox.LightMarkerLayout COMMAND ForgeSimLightMarkerLayoutTests)

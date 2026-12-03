@@ -81,7 +81,9 @@ namespace ForgeSim::Sandbox
 		DirectionalShadowSettings directionalShadows{};
 		Renderer::FxaaSettings fxaa{};
 
-		std::optional<Renderer::AxisAlignedBoundingBox> lightDebugBounds;
+        // Logical editor height keeps marker sizing stable with display scaling.
+        // Offscreen callers can leave zero to size markers in output pixels.
+        float lightMarkerViewportHeight = 0;
 		std::optional<SceneLightId> selectedLightId;
 
 		SelectionHighlightSettings selectionHighlight;

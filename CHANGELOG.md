@@ -9,6 +9,13 @@ contains the detailed implementation record.
 
 ### Added
 
+- Size editor light markers and their picking targets from camera depth and
+  viewport height rather than scene bounds. Keep marker sizing stable across
+  asset scales and display scaling, without changing light ranges or shadows
+  (#167; marker-sizing increment). Enlarge close-inspection guides and keep
+  front-facing markers visible and pickable inside the scene near plane, with
+  depth-clamp state scoped to the editor-light pass.
+
 - Document meter-based world units and audit the material gallery's authored scale.
   Show model/world dimensions in the Inspector and scene bounds in Debug, label
   camera speed and clipping in meters, and test known-size imports through node
