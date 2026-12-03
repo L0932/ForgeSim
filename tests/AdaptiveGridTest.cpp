@@ -186,6 +186,28 @@ namespace
             "Continuous navigation-scale updates must not force grid geometry uploads");
     }
 
+    void TestSubCellViewStability()
+    {
+        const glm::dvec3 start{4.58496,2e-6,-10.7217};
+        const glm::vec3 direction{0,-1,0};
+        const auto first=*CalculateAdaptiveGridLayout(start,direction,2.4,2,600);
+        const auto rotation=glm::lookAt(glm::vec3{0,1,0},glm::vec3{0},glm::vec3{0,0,-1});
+        const auto initialView=CreateAdaptiveGridView(first,rotation,start);
+        std::optional<AdaptiveGridLayout> previous=first;
+        for (int step=1;step<=100;++step)
+        {
+            const glm::dvec3 camera=start+glm::dvec3{step*1e-10,-step*1e-10,0};
+            const auto current=*CalculateAdaptiveGridLayout(camera,direction,2.4,2,600,previous);
+            Require(first.SameGeometry(current),"Slow sub-cell descent should not regenerate a stable grid region");
+            const auto v=CreateAdaptiveGridView(current,rotation,camera);
+            const auto expected=glm::dmat3{rotation}*(start-camera);
+            const auto actual=glm::dvec3{v[3]-initialView[3]};
+            Require(glm::length(actual-expected)<1e-12,
+                "Grid view must follow continuous sub-cell camera movement at a distant world anchor");
+            previous=current;
+        }
+    }
+
     void TestInvalidViews()
     {
         const auto nan=std::numeric_limits<float>::quiet_NaN();
@@ -208,7 +230,7 @@ namespace
 }
 int main()
 {
-    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestGridDepthRange();TestContinuousNavigationScale();TestInvalidViews(); }
+    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestGridDepthRange();TestContinuousNavigationScale();TestSubCellViewStability();TestInvalidViews(); }
     catch(const std::exception& error) { std::cerr<<error.what()<<'\n';return 1; }
     std::cout<<"Adaptive grid spacing, snapping, axes, precision and invalid-view tests passed\n";
 }

@@ -1724,10 +1724,11 @@ namespace ForgeSim::Sandbox
 
         if (settings.showGrid)
         {
+            const auto gridCamera=settings.gridCameraPosition.value_or(glm::dvec3{cameraPosition});
             const glm::vec3 forward{-view[0][2],-view[1][2],-view[2][2]};
             const double logicalHeight = settings.lightMarkerViewportHeight > 0
                 ? settings.lightMarkerViewportHeight : static_cast<double>(settings.framebufferHeight);
-            const auto layout = Renderer::CalculateAdaptiveGridLayout(cameraPosition, forward,
+            const auto layout = Renderer::CalculateAdaptiveGridLayout(gridCamera, forward,
                 std::abs(static_cast<double>(projection[1][1])),
                 std::abs(static_cast<double>(projection[1][1]) / projection[0][0]),
                 logicalHeight, m_GridLayout);
@@ -1774,8 +1775,8 @@ namespace ForgeSim::Sandbox
                 glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
                 try
                 {
-                    const auto gridView = Renderer::CreateAdaptiveGridView(*layout, view, cameraPosition);
-                    const auto gridProjection = Renderer::CreateAdaptiveGridProjection(*layout, projection, cameraPosition);
+                    const auto gridView = Renderer::CreateAdaptiveGridView(*layout, view, gridCamera);
+                    const auto gridProjection = Renderer::CreateAdaptiveGridProjection(*layout, projection, gridCamera);
                     for (std::size_t index=0;index<layers.size();++index)
                         layers[index]->RenderUploaded(gridView, gridProjection,
                             {.opacity=opacity[index],.gridSpacing=static_cast<float>(spacing[index]),

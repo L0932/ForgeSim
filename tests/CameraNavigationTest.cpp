@@ -269,6 +269,18 @@ int main()
             "Sub-float translation must accumulate instead of getting discarded every frame");
         Require(glm::dot(accumulated.ForwardDirection(),glm::vec3{0,0,-1})>.999f,
             "Accumulated translation must preserve camera orientation");
+        Renderer::PerspectiveCamera preciseCamera{{4.58496f,2e-6f,-10.7217f},
+            {4.58496f,2e-6f,-11.7217f},{0,1,0},.8f,.1f,100};
+        const auto preciseStart=preciseCamera.PrecisePosition();
+        const auto roundedStart=preciseCamera.Position();
+        preciseCamera.Translate({1e-8f,0,0});
+        Require(preciseCamera.Position()==roundedStart &&
+            std::abs((preciseCamera.PrecisePosition().x-preciseStart.x)-1e-8)<1e-12,
+            "Precise camera position must retain movement smaller than a float world-position step");
+        const auto forwardBefore=preciseCamera.ForwardDirection();
+        for(int step=0;step<1000;++step) preciseCamera.Rotate(0,0);
+        Require(preciseCamera.ForwardDirection()==forwardBefore,
+            "Zero mouse motion must not repeatedly quantize the view orientation");
         Platform::InputState input;
         input.SetKeyState(Platform::Key::W, true);
         auto normal = large.camera;

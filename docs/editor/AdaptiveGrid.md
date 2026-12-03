@@ -73,15 +73,16 @@ with deliberately short saved clips. Mesh clipping must stay unchanged.
 
 ## Viewport scale badge
 
-A small, noninteractive badge in the lower-right Scene viewport shows minor-cell
+A small scale badge in the lower-right Scene viewport shows minor-cell
 and major-line spacing using micrometers, millimeters, centimeters, meters or
 kilometers. It also states that one world unit is one meter. The icon is a symbolic
 grid, not a screen-space ruler: perspective means projected cell size varies
 across the view. The values describe the active grid tiers, not model rescaling.
 
 The badge follows the displayed grid, hides with grid visibility, moves above the
-orbit hint, and uses a compact label in narrow viewports. It does not capture
-input or appear in renderer-only screenshot output.
+orbit hint, and uses a compact label in narrow viewports. The information readout does not capture input or appear in renderer-only
+screenshot output. **Grid speed** remains available in **Debug > Camera**;
+the viewport badge is a readout only.
 
 ## Precision navigation and small units
 
@@ -96,8 +97,7 @@ Fractional camera translations accumulate across frames rather than being lost
 when smaller than a float position increment. This does not make scene geometry
 arbitrarily precise: float positions still impose resolution limits far from zero.
 
-For empty-grid inspection, enable **Debug > Camera > Grid precision (slow near
-Y=0)**. This session-only option is off by default so existing fixed-speed behavior
+For empty-grid inspection, enable **Debug > Camera > Grid speed**. This session-only option is off by default so existing fixed-speed behavior
 is preserved. It caps effective speed continuously with height above the grid,
 without rewriting saved base speed, and works without a focused selection. Hiding
 the grid bypasses it. Editing speed, resetting it, using fixed speed, or scrolling
@@ -117,3 +117,16 @@ Below 1 um, speed decreases further down to the supported minimum. A manual base
 speed or a slower focused-object speed remains an upper limit. Neither saved
 speed nor grid refinement limits are changed by the curve. The option stays
 session-only and off by default.
+
+## Sub-cell stability
+
+Live grid rendering and speed-scale calculation use the camera's accumulated
+position before rounding to float world coordinates. This prevents a slow movement
+at micrometer spacing from advancing the grid in whole float-position steps.
+Ordinary scene geometry retains its current float representation. Zero mouse
+rotation no longer reconstructs the camera orientation unnecessarily.
+
+A deterministic distant-anchor test verifies that slow sub-cell descent reuses
+the same grid geometry and changes the local view continuously. Rebuilds still
+occur for genuine spacing/coverage/snapped-region changes. World-fixed cells also
+naturally grow on screen as the camera approaches Y=0; they are not screen-fixed.

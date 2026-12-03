@@ -31,7 +31,7 @@ namespace ForgeSim::Renderer
 
     // Y=0 visualization only. Invalid/unsupported views yield no grid.
     [[nodiscard]] std::optional<AdaptiveGridLayout> CalculateAdaptiveGridLayout(
-        const glm::vec3& cameraPosition, const glm::vec3& forwardDirection,
+        const glm::dvec3& cameraPosition, const glm::vec3& forwardDirection,
         double verticalProjectionScale, double aspectRatio,
         double viewportLogicalHeight,
         const std::optional<AdaptiveGridLayout>& previous = std::nullopt);
@@ -41,7 +41,7 @@ namespace ForgeSim::Renderer
         GridLineLayer layer = GridLineLayer::All);
     // Grid-only depth range; does not change the scene camera or mesh projection.
     [[nodiscard]] glm::mat4 CreateAdaptiveGridProjection(const AdaptiveGridLayout& layout,
-        const glm::mat4& sceneProjection, const glm::vec3& cameraPosition);
+        const glm::mat4& sceneProjection, const glm::dvec3& cameraPosition);
     [[nodiscard]] glm::mat4 CreateAdaptiveGridView(const AdaptiveGridLayout& layout,
-        const glm::mat4& view, const glm::vec3& cameraPosition);
+        const glm::mat4& view, const glm::dvec3& cameraPosition);
 }

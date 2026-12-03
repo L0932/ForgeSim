@@ -711,7 +711,7 @@ namespace ForgeSim::Sandbox
                 if (!gridPrecisionNavigation.Enabled() || !viewport.IsDrawable() ||
                     !scene.RenderingSettings().viewport.showReferenceGrid) return focused;
                 const double verticalScale = 1 / std::tan(static_cast<double>(camera.VerticalFieldOfViewRadians()) * .5);
-                const auto layout = Renderer::CalculateAdaptiveGridLayout(camera.Position(),camera.ForwardDirection(),
+                const auto layout = Renderer::CalculateAdaptiveGridLayout(camera.PrecisePosition(),camera.ForwardDirection(),
                     verticalScale,static_cast<double>(viewport.size.x)/viewport.size.y,viewport.size.y);
                 if (!layout) return focused;
                 const auto grid = gridPrecisionNavigation.EffectiveSpeed(
@@ -1156,6 +1156,7 @@ namespace ForgeSim::Sandbox
 				.directionalShadows = scene.RenderingSettings().directionalShadows,
                 .fxaa = m_DebugUI.Fxaa(),
                 .lightMarkerViewportHeight = viewport.size.y,
+                .gridCameraPosition = camera.PrecisePosition(),
 
 				.selectedLightId = selection.SelectedLightId(),
 

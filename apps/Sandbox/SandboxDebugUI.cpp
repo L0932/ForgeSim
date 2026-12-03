@@ -381,7 +381,7 @@ namespace ForgeSim::Sandbox
                     "Press F again to restore the original fixed speed.\n"
                     "This preference applies to this editor session.");
             bool gridPrecision = context.gridPrecisionEnabled;
-            if (ImGui::Checkbox("Grid precision (slow near Y=0)", &gridPrecision) && context.setGridPrecisionEnabled)
+            if (ImGui::Checkbox("Grid speed", &gridPrecision) && context.setGridPrecisionEnabled)
                 context.setGridPrecisionEnabled(gridPrecision);
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Optional precision for inspecting the grid without a selection.\n"

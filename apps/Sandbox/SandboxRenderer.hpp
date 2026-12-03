@@ -85,6 +85,7 @@ namespace ForgeSim::Sandbox
         // Logical editor height keeps marker sizing stable with display scaling.
         // Offscreen callers can leave zero to size markers in output pixels.
         float lightMarkerViewportHeight = 0;
+        std::optional<glm::dvec3> gridCameraPosition;
 		std::optional<SceneLightId> selectedLightId;
 
 		SelectionHighlightSettings selectionHighlight;

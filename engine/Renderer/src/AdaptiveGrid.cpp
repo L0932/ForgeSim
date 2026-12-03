@@ -7,7 +7,7 @@ namespace ForgeSim::Renderer
 {
     namespace
     {
-        bool Finite(glm::vec3 v)
+        bool Finite(glm::dvec3 v)
         { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
         bool Valid(const AdaptiveGridLayout& layout)
         {
@@ -19,7 +19,7 @@ namespace ForgeSim::Renderer
     }
 
     std::optional<AdaptiveGridLayout> CalculateAdaptiveGridLayout(
-        const glm::vec3& cameraPosition, const glm::vec3& forwardDirection,
+        const glm::dvec3& cameraPosition, const glm::vec3& forwardDirection,
         double verticalProjectionScale, double aspectRatio, double viewportLogicalHeight,
         const std::optional<AdaptiveGridLayout>& previous)
     {
@@ -132,7 +132,7 @@ namespace ForgeSim::Renderer
     }
 
     glm::mat4 CreateAdaptiveGridProjection(const AdaptiveGridLayout& layout,
-        const glm::mat4& sceneProjection, const glm::vec3& cameraPosition)
+        const glm::mat4& sceneProjection, const glm::dvec3& cameraPosition)
     {
         if (!Valid(layout) || !Finite(cameraPosition) || !std::isfinite(layout.fadeDistance) ||
             layout.fadeDistance <= 0)
@@ -159,7 +159,7 @@ namespace ForgeSim::Renderer
     }
 
     glm::mat4 CreateAdaptiveGridView(const AdaptiveGridLayout& layout,
-        const glm::mat4& view, const glm::vec3& cameraPosition)
+        const glm::mat4& view, const glm::dvec3& cameraPosition)
     {
         if (!Valid(layout) || !Finite(cameraPosition))
             throw std::invalid_argument("Invalid adaptive reference grid view.");

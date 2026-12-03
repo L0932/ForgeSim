@@ -125,6 +125,7 @@ namespace ForgeSim::Renderer
 		float yawDeltaRadians,
 		float pitchDeltaRadians) noexcept
 	{
+        if (yawDeltaRadians == 0 && pitchDeltaRadians == 0) return;
 		const glm::vec3 up =
 			glm::normalize(m_Up);
 
