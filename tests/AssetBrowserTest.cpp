@@ -66,6 +66,53 @@ namespace
             browser.Search("helmet").entries[0].name == "helmet-external.glb",
             "Project switch retained stale search results");
     }
+    void TestTypeFilters()
+    {
+        TemporaryDirectory temp;
+        fs::create_directories(temp.path / "nested");
+        for (const auto* name : {"shared.GLB", "shared.gltf", "shared.PNG", "shared.HDR",
+            "shared.scene.JSON", "shared.json", "shared.txt", "shared.KTX2"})
+            std::ofstream(temp.path / name) << "fixture";
+        std::ofstream(temp.path / "nested" / "shared-child.GLB") << "fixture";
+        AssetBrowser browser;
+        browser.SetRoot(temp.path);
+        const auto fileCount = [](const AssetBrowserListing& listing)
+        {
+            return std::count_if(listing.entries.begin(), listing.entries.end(),
+                [](const auto& entry) { return !entry.directory; });
+        };
+        Require(fileCount(browser.Search("", AssetBrowserFilter::Models)) == 2,
+            "Type-only filtering must remain in the current folder");
+        Require(browser.Search("", AssetBrowserFilter::Models).entries.front().directory,
+            "Type filters must keep folders available for navigation");
+        Require(fileCount(browser.Search("shared", AssetBrowserFilter::Models)) == 3,
+            "Model filter plus recursive name search failed");
+        Require(fileCount(browser.Search("shared", AssetBrowserFilter::Glb)) == 2 &&
+            fileCount(browser.Search("shared", AssetBrowserFilter::Gltf)) == 1,
+            "GLB/glTF filter switch returned stale results");
+        Require(fileCount(browser.Search("shared", AssetBrowserFilter::Textures)) == 3,
+            "Texture filter must include raster, HDR and KTX formats");
+        Require(fileCount(browser.Search("shared", AssetBrowserFilter::Hdr)) == 1,
+            "HDR-only filtering failed");
+        Require(fileCount(browser.Search("shared", AssetBrowserFilter::Scenes)) == 1,
+            "Scene filter must distinguish .scene.json from generic .json");
+        Require(fileCount(browser.Search("no-match", AssetBrowserFilter::Textures)) == 0,
+            "Type filter ignored search text");
+        Require(fileCount(browser.Search("", AssetBrowserFilter::All)) == 8,
+            "All files did not restore the ordinary listing");
+        Require(browser.Navigate(temp.path / "nested"), "Filtered folder navigation failed");
+        Require(fileCount(browser.Search("", AssetBrowserFilter::Glb)) == 1 &&
+            fileCount(browser.Search("", AssetBrowserFilter::Textures)) == 0,
+            "Folder navigation retained stale filtered results");
+        std::ofstream(temp.path / "nested" / "new.png") << "fixture";
+        browser.Refresh();
+        Require(fileCount(browser.Search("", AssetBrowserFilter::Textures)) == 1,
+            "Refresh did not update the filtered listing");
+        browser.SetRoot(temp.path);
+        // SetRoot with the same root preserves the valid current folder.
+        Require(fileCount(browser.Search("", AssetBrowserFilter::Hdr)) == 0,
+            "Same-root update unexpectedly changed filter scope");
+    }
 }
 int main()
 {
@@ -132,6 +179,7 @@ int main()
         Require(!browser.Navigate(outside / "missing"), "Missing folder accepted");
         Require(!browser.Listing(outside / "missing").error.empty(), "Missing listing error hidden");
         TestSearch();
+        TestTypeFilters();
         std::cout << "Asset Browser filesystem and search checks passed\n";
         return 0;
     }

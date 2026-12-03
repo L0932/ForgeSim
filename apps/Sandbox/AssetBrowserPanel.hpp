@@ -28,6 +28,7 @@ namespace ForgeSim::Sandbox
         AssetBrowserThumbnails m_Thumbnails;
         std::filesystem::path m_ThumbnailRoot, m_Selected;
         std::array<char, 256> m_Search{};
+        AssetBrowserFilter m_Filter = AssetBrowserFilter::All;
         std::string m_FileManagerError;
         bool m_ThumbnailView = true;
         bool m_Open = true;

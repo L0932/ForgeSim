@@ -26,6 +26,37 @@ namespace ForgeSim::Sandbox
         bool image = false;
     };
 
+    enum class AssetBrowserFilter { All, Models, Glb, Gltf, Textures, Hdr, Scenes };
+
+    inline bool MatchesAssetBrowserFilter(const AssetBrowserEntry& entry, AssetBrowserFilter filter)
+    {
+        if (entry.directory || filter == AssetBrowserFilter::All) return true;
+        auto extension = AssetBrowserText(entry.path.extension());
+        for (char& c : extension)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
+        switch (filter)
+        {
+        case AssetBrowserFilter::Models: return extension == ".glb" || extension == ".gltf";
+        case AssetBrowserFilter::Glb: return extension == ".glb";
+        case AssetBrowserFilter::Gltf: return extension == ".gltf";
+        case AssetBrowserFilter::Textures:
+            return extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
+                extension == ".bmp" || extension == ".tga" || extension == ".gif" ||
+                extension == ".hdr" || extension == ".exr" || extension == ".dds" ||
+                extension == ".ktx" || extension == ".ktx2" || extension == ".webp" ||
+                extension == ".tif" || extension == ".tiff";
+        case AssetBrowserFilter::Hdr: return extension == ".hdr";
+        case AssetBrowserFilter::Scenes:
+        {
+            auto name = AssetBrowserText(entry.path.filename());
+            for (char& c : name)
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));
+            return name.ends_with(".scene.json");
+        }
+        default: return false;
+        }
+    }
+
     struct AssetBrowserListing
     {
         std::vector<AssetBrowserEntry> entries;
@@ -126,12 +157,14 @@ namespace ForgeSim::Sandbox
 
         // Search cached folder snapshots, not the filesystem on every UI frame.
         // ASCII case folding preserves UTF-8 bytes for exact non-ASCII matching.
-        const AssetBrowserListing& Search(std::string_view query)
+        const AssetBrowserListing& Search(std::string_view query, AssetBrowserFilter filter = AssetBrowserFilter::All)
         {
-            if (query.empty()) return Listing(m_Current);
-            if (m_SearchDirectory == m_Current && m_SearchQuery == query) return m_SearchListing;
+            if (query.empty() && filter == AssetBrowserFilter::All) return Listing(m_Current);
+            if (m_SearchDirectory == m_Current && m_SearchQuery == query && m_SearchFilter == filter)
+                return m_SearchListing;
             m_SearchDirectory = m_Current;
             m_SearchQuery = query;
+            m_SearchFilter = filter;
             m_SearchListing = {};
             const auto fold = [](std::string value)
             {
@@ -148,13 +181,13 @@ namespace ForgeSim::Sandbox
                 for (const auto& entry : listing.entries)
                 {
                     if (!entry.available) continue;
-                    if (fold(entry.name).find(needle) != std::string::npos)
+                    if (fold(entry.name).find(needle) != std::string::npos && MatchesAssetBrowserFilter(entry, filter))
                     {
                         auto result = entry;
                         result.name = AssetBrowserText(entry.path.lexically_relative(m_Current));
                         m_SearchListing.entries.push_back(std::move(result));
                     }
-                    if (entry.directory)
+                    if (entry.directory && !query.empty())
                     {
                         // Match the folder tree's policy: never recurse through aliases.
                         std::error_code error;
@@ -204,6 +237,7 @@ namespace ForgeSim::Sandbox
         std::map<std::filesystem::path, AssetBrowserListing> m_Listings;
         std::filesystem::path m_SearchDirectory;
         std::string m_SearchQuery;
+        AssetBrowserFilter m_SearchFilter = AssetBrowserFilter::All;
         AssetBrowserListing m_SearchListing;
     };
 }

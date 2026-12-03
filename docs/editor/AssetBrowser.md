@@ -97,3 +97,16 @@ On Windows, right-click a file or folder in the main asset panel and choose
 This works in list, thumbnail and search views. It reveals the asset without
 opening the file in its associated application. Missing assets or shell failures
 are reported in the Asset Browser; Refresh updates stale folder snapshots.
+
+## File-type filter
+
+The dropdown beside search offers All files, Models (.glb/.gltf), GLB, glTF,
+Textures, HDR (.hdr), and Scenes (.scene.json). Extensions match without case
+sensitivity. With no search text it filters the current folder; entering text
+combines the filter with recursive name search. Folders remain visible when their
+names match the search, allowing navigation through the filtered view.
+
+Textures includes raster images and HDR/EXR/DDS/KTX files; listing a format does
+not imply thumbnail decoding or importing support. Clear removes search text but
+keeps the type filter. Choose All files to reset the filter. Both controls reset
+when the project root changes, and Refresh updates cached results.

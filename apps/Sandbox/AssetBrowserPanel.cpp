@@ -164,6 +164,7 @@ namespace ForgeSim::Sandbox
             m_Thumbnails.Reset();
             m_Selected.clear();
             m_Search.fill(0);
+            m_Filter = AssetBrowserFilter::All;
             m_FileManagerError.clear();
         }
         m_Browser.SetRoot(root);
@@ -258,14 +259,26 @@ namespace ForgeSim::Sandbox
                     ImGui::SameLine();
                     if (ImGui::Button("x##ClearAssetSearch", ImVec2(frameHeight, frameHeight))) m_Search.fill(0);
                     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear search");
+                    const float filterWidth = fontSize * 12.0f;
+                    const float nextFilterX = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + spacing;
+                    const float filterRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+                    if (filterRight - nextFilterX >= filterWidth) ImGui::SameLine();
+                    ImGui::SetNextItemWidth(std::min(filterWidth, ImGui::GetContentRegionAvail().x));
+                    int filter = static_cast<int>(m_Filter);
+                    if (ImGui::Combo("##AssetTypeFilter", &filter,
+                        "All files\0Models (.glb/.gltf)\0GLB (.glb)\0glTF (.gltf)\0Textures\0HDR (.hdr)\0Scenes (.scene.json)\0"))
+                        m_Filter = static_cast<AssetBrowserFilter>(filter);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Filter by file type. Folders remain visible for navigation. Clear search keeps this filter; choose All files to reset it.");
                     if (ImGui::BeginChild("##Files", ImVec2(0, 0)))
                     {
                         const bool searching = m_Search[0] != '\0';
-                        const auto& listing = m_Browser.Search(m_Search.data());
-                        if (searching) ImGui::Text("%zu matches", listing.entries.size());
+                        const auto& listing = m_Browser.Search(m_Search.data(), m_Filter);
+                        if (searching || m_Filter != AssetBrowserFilter::All)
+                            ImGui::Text("%zu items (including folders)", listing.entries.size());
                         if (!listing.error.empty()) ImGui::TextWrapped("%s", listing.error.c_str());
                         if (listing.entries.empty() && listing.error.empty())
-                            ImGui::TextUnformatted(searching ? "No matching assets in this folder or its subfolders." : "This folder is empty.");
+                            ImGui::TextUnformatted(searching || m_Filter != AssetBrowserFilter::All ? "No assets match the current search and type filter." : "This folder is empty.");
                         const float available = ImGui::GetContentRegionAvail().x;
                         const int columns = m_ThumbnailView ? std::max(1, static_cast<int>(available / 108.0f)) : 1;
                         const int count = static_cast<int>(listing.entries.size());
