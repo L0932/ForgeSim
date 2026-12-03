@@ -357,32 +357,33 @@ namespace ForgeSim::Sandbox
             ImGui::BeginDisabled(context.cameraEditingDisabled);
             if (ImGui::Button("Reset fly speed to 10 m/s"))
             {
-                if (context.stopLightDistanceTracking) context.stopLightDistanceTracking();
+                if (context.stopFocusDistanceTracking) context.stopFocusDistanceTracking();
                 static_cast<void>(context.scene.TrySetCameraMovementSpeed(std::nullopt));
                 context.cameraController.SetMovementSpeed(10.0f);
             }
-            float speed = context.cameraController.MovementSpeed();
-            if (ImGui::SliderFloat("Base fly speed (m/s)", &speed, 0.0001f, 10000.0f,
-                "%.4f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
+            float speed = context.effectiveFlySpeed;
+            if (ImGui::SliderFloat("Current fly speed (m/s)", &speed, 0.0001f, 10000.0f,
+                "%.6g", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
             {
-                if (context.stopLightDistanceTracking) context.stopLightDistanceTracking();
+                if (context.stopFocusDistanceTracking) context.stopFocusDistanceTracking();
                 if (!context.scene.TrySetCameraMovementSpeed(speed))
                     context.cameraController.SetMovementSpeed(speed);
             }
-            ImGui::BeginDisabled(!context.canAdjustSpeedToSelection || !context.adjustSpeedToSelection);
-            if (ImGui::Button("Adjust speed to selection") && context.adjustSpeedToSelection)
-                context.adjustSpeedToSelection();
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("Objects: half the longest selected extent per second.\n"
-                    "Lights: half the current camera distance, with temporary distance tracking.\n"
-                    "Manual speed edits stop tracking. Save keeps the base speed, not tracking mode.");
-            if (context.lightDistanceTracking)
+            bool adaptFocusSpeed = context.focusDistanceEnabled;
+            if (ImGui::Checkbox("Adapt fly speed while focused (F)", &adaptFocusSpeed) && context.setFocusDistanceEnabled)
+                context.setFocusDistanceEnabled(adaptFocusSpeed);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Enable distance-aware speed when pressing F.\n"
+                    "Press F again to restore the original fixed speed.\n"
+                    "This preference applies to this editor session.");
+            if (context.focusDistanceTracking)
             {
-                ImGui::Text("Light distance tracking: %.6g m/s", context.effectiveLightFlySpeed);
-                if (ImGui::Button("Use fixed speed") && context.stopLightDistanceTracking)
-                    context.stopLightDistanceTracking();
+                ImGui::TextDisabled("Distance-aware navigation to focused selection");
+                ImGui::Text("Saved base speed: %.6g m/s", context.cameraController.MovementSpeed());
+                if (ImGui::Button("Use fixed speed") && context.stopFocusDistanceTracking)
+                    context.stopFocusDistanceTracking();
             }
+            ImGui::TextWrapped("F focuses the selection. When enabled, speed adapts to distance; F again restores the original fixed speed. Speed edits stop adaptation.");
             ImGui::TextWrapped("Fly speed is saved with the scene. Capture the viewpoint to save position and clipping; saved object orbit updates it automatically.");
             ImGui::TextDisabled("RMB + WASD to fly; wheel adjusts speed. Ctrl moves 10x slower.");
             ImGui::TextDisabled("Ctrl-click the speed slider to type a precise value.");

@@ -70,7 +70,7 @@ target_sources(
         ModelImportPanel.hpp
         ProjectFolder.hpp
         EnvironmentBackgroundQuality.hpp
-        LightDistanceNavigation.hpp
+        FocusDistanceNavigation.hpp
         SceneSaveDestination.hpp
         SceneSaveTransferPanel.hpp
         SceneAssetTransfer.hpp

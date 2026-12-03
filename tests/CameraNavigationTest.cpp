@@ -1,5 +1,5 @@
 #include "SceneCameraFraming.hpp"
-#include "LightDistanceNavigation.hpp"
+#include "FocusDistanceNavigation.hpp"
 #include <ForgeSim/Renderer/DebugGeometry.hpp>
 #include <cmath>
 #include <iostream>
@@ -131,44 +131,90 @@ int main()
             {std::numeric_limits<float>::quiet_NaN(),0,0},{0,0,0})); }
         catch (const std::invalid_argument&) { invalidLightPosition = true; }
         Require(invalidLightPosition, "Invalid light/camera positions must be rejected");
-        Sandbox::LightDistanceNavigation tracking;
-        Require(!tracking.EffectiveSpeed(1,1,{0,0,2},glm::vec3{0}),
-            "Distance tracking must be opt-in");
-        tracking.Start(1,1);
-        Require(tracking.EffectiveSpeed(1,1,{0,0,2},glm::vec3{0}) == 1.0f &&
-            tracking.EffectiveSpeed(1,1,{0,0,1},glm::vec3{0}) == .5f,
-            "Enabled tracking must slow down while approaching the selected light");
-        Require(!tracking.EffectiveSpeed(2,1,{0,0,2},glm::vec3{0}) &&
-            !tracking.EffectiveSpeed(1,1,{0,0,2},glm::vec3{0}),
-            "Changing selection must stop tracking without reactivating it later");
-        tracking.Start(1,1);
-        Require(!tracking.EffectiveSpeed(1,2,{0,0,2},glm::vec3{0}),
-            "Manual base-speed edits must stop tracking");
-        tracking.Start(1,1);
-        Require(!tracking.EffectiveSpeed(1,1,{0,0,2},std::nullopt),
-            "Deleted or unavailable lights must stop tracking");
-        tracking.Start(1,1); tracking.Reset();
-        Require(!tracking.EffectiveSpeed(1,1,{0,0,2},glm::vec3{0}),
-            "Explicit stop/scene reset must clear tracking");
-        Sandbox::FreeCameraController baseController;
-        baseController.SetMovementSpeed(1);
-        tracking.Start(1,1);
+        Sandbox::FocusDistanceNavigation tracking;
+        Sandbox::SceneSelection lightSelection; lightSelection.SelectLight(1);
+        const Renderer::AxisAlignedBoundingBox anchor{glm::vec3{0},glm::vec3{0}};
+        Require(!tracking.EffectiveSpeed(lightSelection,1,{0,0,2},anchor),
+            "Tracking must wait for explicit focus");
+        tracking.Start(lightSelection,1);
+        Require(tracking.EffectiveSpeed(lightSelection,1,{0,0,2},anchor) == 1.0f &&
+            tracking.EffectiveSpeed(lightSelection,1,{0,0,1},anchor) == .5f,
+            "F-focused lights must slow down on approach");
+        Sandbox::SceneSelection other; other.SelectLight(2);
+        Require(!tracking.EffectiveSpeed(other,1,{0,0,2},anchor) &&
+            !tracking.EffectiveSpeed(lightSelection,1,{0,0,2},anchor),
+            "Changing selection stops tracking permanently until F is pressed again");
+        tracking.Start(lightSelection,1);
+        Require(!tracking.EffectiveSpeed(lightSelection,2,{0,0,2},anchor),
+            "Manual speed changes stop tracking");
+        tracking.Start(lightSelection,1);
+        Require(!tracking.EffectiveSpeed(lightSelection,1,{0,0,2},std::nullopt),
+            "Deleting the focused target stops tracking");
+        tracking.Start(lightSelection,1); tracking.Reset();
+        Require(!tracking.EffectiveSpeed(lightSelection,1,{0,0,2},anchor),
+            "Scene reset or restoring the pre-focus view clears tracking");
+        Sandbox::SceneSelection objectSelection; objectSelection.SelectObject(42);
+        tracking.Start(objectSelection,10);
+        const Renderer::AxisAlignedBoundingBox box{{-1,-1,-1},{1,1,1}};
+        Require(tracking.EffectiveSpeed(objectSelection,10,{0,0,3},box) == 1.0f &&
+            tracking.EffectiveSpeed(objectSelection,10,{0,0,2},box) == .5f,
+            "Focused objects must use distance to the surface, not to their center");
+        Require(std::abs(*tracking.EffectiveSpeed(objectSelection,10,{0,0,0},box) - .02f) < 1e-7f,
+            "Inside bounds must retain a scale-relative navigation floor");
+        Sandbox::SceneSelection node; node.SelectNode(42,0,"asset.glb");
+        tracking.Start(node,10); node.SelectNode(42,1,"asset.glb");
+        Require(!tracking.EffectiveSpeed(node,10,{0,0,3},box), "Changing selected nodes stops tracking");
+        Sandbox::SceneSelection multi; multi.AddObject(1); multi.AddObject(2);
+        tracking.Start(multi,10); multi.SelectObject(1);
+        Require(!tracking.EffectiveSpeed(multi,10,{0,0,3},box), "Changing a multi-selection stops tracking");
+        tracking.Start(objectSelection,10);
+        const Renderer::AxisAlignedBoundingBox tiny{{-.001f,-.001f,-.001f},{.001f,.001f,.001f}};
+        Require(std::abs(*tracking.EffectiveSpeed(objectSelection,10,{0,0,.003f},tiny)-.001f)<1e-8f,
+            "Millimeter objects must retain fine approach speeds");
+        Sandbox::FreeCameraController baseController; baseController.SetMovementSpeed(1);
+        tracking.Start(lightSelection,1);
         Renderer::PerspectiveCamera approach{{0,0,2},{0,0,0},{0,1,0},glm::radians(45.0f),.1f,100};
-        Platform::InputState approachInput;
-        approachInput.SetKeyState(Platform::Key::W,true);
+        Platform::InputState approachInput; approachInput.SetKeyState(Platform::Key::W,true);
         float previousStep = 1;
         for (int step = 0; step < 40; ++step)
         {
             const auto before = approach.Position();
             auto transientController = baseController;
-            transientController.SetMovementSpeed(*tracking.EffectiveSpeed(1,1,before,glm::vec3{0}));
+            transientController.SetMovementSpeed(*tracking.EffectiveSpeed(lightSelection,1,before,anchor));
             transientController.Update(approach,approachInput,.1f);
             const float moved = glm::length(approach.Position()-before);
             Require(moved > 0 && moved < previousStep && approach.Position().z > 0,
-                "Approach must ease down rather than accelerate or overshoot the light");
-            Require(baseController.MovementSpeed() == 1, "Tracking must not rewrite base/manual speed");
+                "Approach must ease down rather than accelerate or overshoot the target");
+            Require(baseController.MovementSpeed() == 1, "Tracking must preserve saved/manual speed");
             previousStep = moved;
         }
+        // Regression: base 11 -> focus -> move in/out -> F -> base 11 immediately.
+        baseController.SetMovementSpeed(11);
+        tracking.Start(objectSelection,baseController.MovementSpeed());
+        for (float depth : {3.0f,1.1f,5.0f})
+            Require(tracking.EffectiveSpeed(objectSelection,11,{0,0,depth},box).has_value(),
+                "Flying must keep adaptation active until the next F press");
+        Require(tracking.EndOnFocusPress() &&
+            !tracking.EffectiveSpeed(objectSelection,11,{0,0,5},box) &&
+            baseController.MovementSpeed()==11,
+            "Second F must restore 11 immediately, not begin another adaptive focus");
+        Require(!tracking.EndOnFocusPress(), "A later F press may begin a fresh focus");
+        tracking.Start(objectSelection,11);
+        tracking.SetEnabled(false);
+        Require(!tracking.Enabled() && !tracking.EffectiveSpeed(objectSelection,11,{0,0,3},box) &&
+            baseController.MovementSpeed()==11,
+            "Unchecking adaptation must restore the original base speed");
+        tracking.Start(objectSelection,11);
+        Require(!tracking.EffectiveSpeed(objectSelection,11,{0,0,3},box),
+            "F must leave speed fixed while the preference is off");
+        tracking.Reset();
+        Require(!tracking.Enabled(), "Scene resets must retain the session preference");
+        tracking.SetEnabled(true);
+        Require(!tracking.EffectiveSpeed(objectSelection,11,{0,0,3},box),
+            "Rechecking must wait for a new F press");
+        tracking.Start(objectSelection,11);
+        Require(tracking.EffectiveSpeed(objectSelection,11,{0,0,3},box).has_value(),
+            "F must activate adaptation again after re-enabling the preference");
         Platform::InputState input;
         input.SetKeyState(Platform::Key::W, true);
         auto normal = large.camera;

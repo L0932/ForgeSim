@@ -42,34 +42,42 @@ lights use 10% of their own range, clamped to a radius of 0.0001 to 10 meters.
 Adding, scaling or moving unrelated objects cannot change these neighborhoods.
 The normal focus camera still adapts clipping to retain the scene in view.
 
-Under **ForgeSim Debug > Camera**, **Adjust speed to selection** behaves as follows:
+The Camera checkbox **Adapt fly speed while focused (F)** defaults to checked and
+applies for the editor session. Unchecking immediately restores the saved base
+speed; rechecking waits for the next F press. It is not yet a persisted user setting.
 
-- Objects and imported nodes: set the base fly speed once to half the longest
-  selected world-space bounds extent per second (about two seconds across it).
-- Lights: set the base speed from half the current camera-to-light distance and
-  enable temporary distance tracking for that selected light. Effective speed
-  slows as the camera approaches and increases when moving away.
+Press **F** on an object, imported node, multi-selection or light to focus it and
+activate temporary distance-aware fly speed. Moving toward the selection slows
+navigation; moving away speeds it up. Objects use distance to their combined
+world AABB surface, with a minimum proportional to their size so movement remains
+usable on or inside the box. Lights use distance to the actual anchor, independent
+of their framing neighborhoods, ranges and rendered marker sizes. All effective
+speeds are clamped to 0.0001–10000 m/s; Ctrl retains its 10x precision modifier.
 
-Both suggestions are clamped to 0.0001–10000 m/s. Ctrl adds the existing 10x slow
-movement modifier. Selecting the gallery at Scale 1 still suggests about 0.0072 m/s.
-A light 0.02 m away instead starts at 0.01 m/s, then slows further as it approaches;
-it does not use the light's fixed focus neighborhood or rendered marker size.
+**Current fly speed** shows the effective speed used for navigation. While adapting,
+the Camera panel also shows the saved base speed. Editing the slider, resetting
+speed, or scrolling fly speed stops adaptation; scrolling starts from the current
+effective value. **Use fixed speed** keeps that value as the new saved base speed.
+Changing the selection, deleting the target, framing the scene, starting orbit,
+switching scenes, or pressing F again to restore the previous view clears the mode.
+Free movement preserves adaptation to the same selection after the focus return
+view has ended. The next F press exits adaptation and restores the original fixed
+speed immediately, keeping the current viewpoint after movement. Without movement,
+F also restores the previous viewpoint. A further F starts a fresh focus. Press F
+again to reactivate it after a manual speed change.
 
-**Base fly speed** remains the scene-saved value. The separate **Light distance
-tracking** readout shows effective m/s while the mode is active. Movement uses a
-temporary controller copy, so it never rewrites base speed or dirties the scene
-on each frame. **Use fixed speed** stops tracking and keeps the current effective
-speed as the new base. Editing the speed slider, resetting speed, or scrolling
-fly speed also stops tracking; scrolling starts from the current effective value.
-Selection changes, deleted lights and scene switching clear the temporary mode.
-Click Adjust speed to selection again to activate it for another light.
+Save/reopen preserves base speed, not the transient focus target or effective
+speed. F and per-frame distance changes never rewrite saved speed or dirty the
+scene. A scene with no saved speed opens at the default 10 m/s. Framing preserves
+the existing controller instead of substituting the framing helper's default.
+Import unit correction remains the explicit instance Scale described in #72,
+without automatic normalization or unit guessing.
 
-Save/reopen preserves base speed, not tracking mode. Focus, Frame scene, imports
-and orbit preserve base speed; effective speed follows camera distance while the
-explicit light-tracking mode is active. A scene with no saved speed opens at the
-default 10 m/s. Framing preserves the existing controller instead of substituting
-the framing helper's default. Import unit correction remains the explicit instance
-Scale described in #72, without automatic normalization or unit guessing.
+Light guide vertices are generated around a local origin. Camera-relative anchor
+translation is calculated with double-precision subtraction before conversion to
+the rendering matrix. Tiny marker segments therefore do not collapse when added
+to a larger world coordinate. Point/spot range guides use the same local rendering
+path while retaining their world-space ranges and cone angles.
 
 ## Verification
 
@@ -101,24 +109,26 @@ In Windows Debug/Release:
 
 Also verify navigation:
 
-1. Select a tiny prop and click Adjust speed to selection. Verify a small m/s
-   value appears, fine movement is practical, and Ctrl slows it further.
-2. Set a recognizable manual speed. Focus (F), return with F, Frame scene, orbit,
-   import another model, and return from orbit; speed must stay unchanged.
-3. Save/reopen the scene and check its speed. Open a different scene without a
-   saved speed and check the default 10 m/s is restored.
-4. Select each light type and focus it before/after moving an unrelated object
-   far away. The focused neighborhood must stay the same. F must still toggle
-   back to the previous viewpoint.
+1. Select a tiny prop, press F, and approach with RMB+W. Current fly speed should
+   decrease; Ctrl slows it further. Repeat with the gallery, an imported node,
+   multiple selected objects, and directional/point/spot lights.
+2. Approach a light anchor extremely closely and rotate the view. Its guide must
+   remain connected while in front of the camera. Passing behind the camera may
+   hide the origin marker, as before.
+3. Set fixed speed to 11, press F, move closer and farther, then press F again:
+   speed must immediately return to 11 at the current viewpoint. A further F
+   starts a new focus. Without movement, the second F also restores the previous
+   viewpoint. Uncheck the Camera preference and verify F preserves fixed speed;
+   recheck it and verify adaptation starts only on the next F.
+4. Edit the speed slider, reset speed, scroll while flying, or use fixed speed;
+   adaptation must stop and the displayed value must match subsequent movement.
+   Change selection, delete the target, frame the scene, and switch scenes as well.
+5. Save/reopen: only base speed persists. Focus and movement must not keep making
+   the scene dirty. A different scene without saved speed should open at 10 m/s.
 
-CPU CameraNavigation checks cover speed suggestions and existing precision/manual
-speed rules. SelectionFocus checks fixed/range-based light neighborhoods against
-empty and huge unrelated scenes. Windows interaction and persistence checks remain
-manual validation.
-
-For distance tracking, select a directional/point/spot light, click Adjust speed
-to selection, and approach it with RMB+W. Effective speed should decrease as you
-approach. Try Use fixed speed, a wheel adjustment, manual slider changes, another
-selection and save/reopen; each must leave the temporary mode off as described.
-CameraNavigation tests cover this transient state, decreasing approach steps,
-bounded distance calculations and preservation of the base controller speed.
+CameraNavigation checks cover target identity, surface-distance behavior, tiny
+models, manual cancellation, decreasing approach steps and preserved base speed.
+LightMarkerLayout also checks local segments and projected cross radius within
+micrometers of a nonzero world anchor. SelectionFocus checks fixed/range-based
+light neighborhoods against empty and huge unrelated scenes. Windows interaction
+and persistence checks remain manual validation.

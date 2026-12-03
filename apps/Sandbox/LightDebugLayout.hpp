@@ -21,15 +21,28 @@ namespace ForgeSim::Sandbox
         float pickRadius;
     };
 
+    // Build geometry around its own origin, avoiding tiny offsets added to world coordinates.
+    [[nodiscard]] inline glm::mat4 LightMarkerView(const glm::vec3& anchor,
+        const glm::mat4& view, const glm::vec3& cameraPosition)
+    {
+        glm::dmat4 relative{view};
+        relative[3] = glm::dvec4{glm::dmat3{view} *
+            (glm::dvec3{anchor} - glm::dvec3{cameraPosition}), 1.0};
+        return glm::mat4{relative};
+    }
+
     // Nominal logical-pixel dimensions at the light origin's camera depth.
     // The cross and its picking sphere share the same world-space radius.
     // No model/scene bounds participate. A zero-height, behind-camera or far-clipped origin has no marker.
     [[nodiscard]] inline std::optional<LightMarkerLayout> CalculateLightMarkerLayout(
         const glm::vec3& position, const glm::mat4& view,
-        const glm::mat4& projection, float viewportLogicalHeight)
+        const glm::mat4& projection, float viewportLogicalHeight,
+        std::optional<glm::vec3> cameraPosition = std::nullopt)
     {
         if (!std::isfinite(viewportLogicalHeight) || viewportLogicalHeight <= 0) return std::nullopt;
-        const auto eye = glm::dmat4{view} * glm::dvec4{position, 1};
+        const auto eye = cameraPosition
+            ? glm::dvec4{LightMarkerView(position, view, *cameraPosition)[3]}
+            : glm::dmat4{view} * glm::dvec4{position, 1};
         const auto clip = glm::dmat4{projection} * eye;
         const double depth = -eye.z;
         const double verticalScale = std::abs(static_cast<double>(projection[1][1]));

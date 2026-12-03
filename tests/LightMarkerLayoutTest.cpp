@@ -67,6 +67,30 @@ namespace
             "Marker scaling used world distance instead of camera depth.");
     }
 
+    void TestCloseUpPrecision()
+    {
+        const glm::vec3 anchor{5.77804f,4.33025f,-.267389f};
+        const auto projection = glm::perspective(glm::radians(45.0f),2.0f,.1f,1000.0f);
+        for (const float distance : {.01f,.0001f,.00001f,.000001f})
+        {
+            const glm::vec3 camera = anchor + glm::vec3{0,0,distance};
+            // Rotation is identity; deliberately avoid world-space lookAt cancellation.
+            const auto view = glm::translate(glm::mat4{1},-camera);
+            const auto localView = LightMarkerView(anchor,view,camera);
+            const auto layout = CalculateLightMarkerLayout(anchor,view,projection,600,camera);
+            Require(layout.has_value(),"Near-anchor layout was lost to cancellation");
+            const auto vertices = Renderer::CreateDirectionalLightLines({
+                .origin=glm::vec3{0},.direction={0,-1,0},.length=layout->directionalLength,
+                .color={1,1,1},.showArrowheads=false,.markerSize=layout->markerSize});
+            const auto clip = projection * localView * glm::vec4{layout->markerSize,0,0,1};
+            Require(std::abs(clip.x/clip.w*600-12)<.001f,
+                "Close-up marker must keep its pixel radius at a nonzero world anchor");
+            for (std::size_t i=0;i<vertices.size();i+=2)
+                Require(glm::length(vertices[i].position-vertices[i+1].position)>0,
+                    "Local gizmo line collapsed while approaching its world anchor");
+        }
+    }
+
     void TestInvalidAndClippedOrigins()
     {
         const auto projection = glm::perspective(glm::radians(45.0f), 1.0f, .1f, 100.0f);
@@ -95,6 +119,6 @@ namespace
 }
 int main()
 {
-    try { TestProjectedSizeAndPicking(); TestRotatedView(); TestInvalidAndClippedOrigins(); }
+    try { TestProjectedSizeAndPicking(); TestRotatedView(); TestCloseUpPrecision(); TestInvalidAndClippedOrigins(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }
