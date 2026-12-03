@@ -9,6 +9,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Document meter-based world units and audit the material gallery's authored scale.
+  Show model/world dimensions in the Inspector and scene bounds in Debug, label
+  camera speed and clipping in meters, and test known-size imports through node
+  and instance transforms, pivot changes, and picking (#72).
+
 - Add Asset Browser name search across the current folder and subfolders, with
   case-insensitive ASCII matching, relative paths, Clear, and cached results.
   Filter models, GLB, glTF, textures, HDR images, and scene files by type.

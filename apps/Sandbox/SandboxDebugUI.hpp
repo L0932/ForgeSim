@@ -26,6 +26,7 @@
 #include <glm/vec3.hpp>
 #include <ForgeSim/Assets/GltfLoader.hpp>
 #include <ForgeSim/Renderer/FxaaSettings.hpp>
+#include <ForgeSim/Renderer/Bounds.hpp>
 #include <ForgeSim/Renderer/OpenGL/Texture2D.hpp>
 
 namespace ForgeSim::Platform
@@ -82,6 +83,7 @@ namespace ForgeSim::Sandbox
         std::uint32_t backgroundFaceSize = 2048;
         std::uint32_t activeBackgroundFaceSize = 2048;
         std::function<void(std::uint32_t)> setBackgroundFaceSize;
+        Renderer::AxisAlignedBoundingBox modelBounds{{-1,-1,-1}, {1,1,1}};
 	};
 
 	class SandboxDebugUI final

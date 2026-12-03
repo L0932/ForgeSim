@@ -1346,6 +1346,7 @@ namespace ForgeSim::Sandbox
                 .backgroundFaceSize = scene.RenderingSettings().backgroundFaceSize,
                 .activeBackgroundFaceSize = m_Renderer.EnvironmentBackgroundFaceSize(),
                 .setBackgroundFaceSize = [&](std::uint32_t size) { backgroundFaceSizeAfterFrame = size; },
+                .modelBounds = m_Renderer.ObjectLocalBounds(),
 				}
 			);
 

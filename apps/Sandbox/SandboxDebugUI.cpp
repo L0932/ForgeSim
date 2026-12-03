@@ -1,4 +1,5 @@
 #include "SandboxDebugUI.hpp"
+#include "SceneBounds.hpp"
 #include "EnvironmentBackgroundQuality.hpp"
 #include "EditorSectionHeader.hpp"
 #include "SceneViewportToolbar.hpp"
@@ -342,7 +343,7 @@ namespace ForgeSim::Sandbox
                 cameraPosition + cameraForward;
 
             ImGui::Text(
-                "Position: %.3f, %.3f, %.3f",
+                "Position (m): %.6g, %.6g, %.6g",
                 cameraPosition.x,
                 cameraPosition.y,
                 cameraPosition.z);
@@ -354,13 +355,13 @@ namespace ForgeSim::Sandbox
                 cameraForward.z);
 
             ImGui::BeginDisabled(context.cameraEditingDisabled);
-            if (ImGui::Button("Reset fly speed to 10"))
+            if (ImGui::Button("Reset fly speed to 10 m/s"))
             {
                 static_cast<void>(context.scene.TrySetCameraMovementSpeed(std::nullopt));
                 context.cameraController.SetMovementSpeed(10.0f);
             }
             float speed = context.cameraController.MovementSpeed();
-            if (ImGui::SliderFloat("Fly speed (units/s)", &speed, 0.0001f, 10000.0f,
+            if (ImGui::SliderFloat("Fly speed (m/s)", &speed, 0.0001f, 10000.0f,
                 "%.4f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
             {
                 if (!context.scene.TrySetCameraMovementSpeed(speed))
@@ -371,9 +372,9 @@ namespace ForgeSim::Sandbox
             ImGui::TextDisabled("Ctrl-click the speed slider to type a precise value.");
             float nearPlane = camera.NearClippingPlane();
             float farPlane = camera.FarClippingPlane();
-            const bool nearChanged = ImGui::InputFloat("Near clip", &nearPlane, 0.0f, 0.0f,
+            const bool nearChanged = ImGui::InputFloat("Near clip (m)", &nearPlane, 0.0f, 0.0f,
                 "%.6f", ImGuiInputTextFlags_EnterReturnsTrue);
-            const bool farChanged = ImGui::InputFloat("Far clip", &farPlane, 0.0f, 0.0f,
+            const bool farChanged = ImGui::InputFloat("Far clip (m)", &farPlane, 0.0f, 0.0f,
                 "%.3f", ImGuiInputTextFlags_EnterReturnsTrue);
             if ((nearChanged || farChanged) && std::isfinite(nearPlane) && std::isfinite(farPlane) &&
                 nearPlane > 0.0f && farPlane > nearPlane)
@@ -798,6 +799,23 @@ namespace ForgeSim::Sandbox
                 "%.2f");
 
             ImGui::EndDisabled();
+        }
+
+        if (EditorSectionHeader("Scene scale"))
+        {
+            ImGui::TextUnformatted("1 world unit = 1 meter");
+            if (context.scene.Objects().empty())
+                ImGui::TextWrapped("No model geometry. The reference grid is a workspace aid.");
+            else
+            {
+                const auto bounds = CalculateSceneBounds(context.scene.Objects(), context.modelBounds);
+                const auto dimensions = BoundsDimensionsMeters(bounds);
+                ImGui::TextWrapped("Scene AABB size (X/Y/Z, m): %.6g, %.6g, %.6g",
+                    dimensions.x, dimensions.y, dimensions.z);
+                ImGui::TextWrapped("Min (m): %.6g, %.6g, %.6g", bounds.minimum.x, bounds.minimum.y, bounds.minimum.z);
+                ImGui::TextWrapped("Max (m): %.6g, %.6g, %.6g", bounds.maximum.x, bounds.maximum.y, bounds.maximum.z);
+                ImGui::TextWrapped("Includes all objects, including hidden ones. Rotations and gaps between objects can enlarge these axis-aligned bounds.");
+            }
         }
 
         if (EditorSectionHeader("Runtime Diagnostics"))

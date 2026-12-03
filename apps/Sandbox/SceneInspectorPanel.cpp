@@ -1,4 +1,5 @@
 #include "SceneInspectorPanel.hpp"
+#include "SceneBounds.hpp"
 #include "EditorSectionHeader.hpp"
 #include "InspectorPropertyWidgets.hpp"
 #include "SandboxScene.hpp"
@@ -134,7 +135,7 @@ namespace ForgeSim::Sandbox
                 ? owner->nodeOverrides.at(selected.nodeIndex) : Transform{};
             ImGui::BeginDisabled(!context.transformEditor);
             auto rotation = glm::degrees(value.rotationRadians);
-            ImGui::TextUnformatted("Position offset");
+            ImGui::TextUnformatted("Position offset (node-local units)");
             ImGui::SetNextItemWidth(-1.0f);
             bool changed = ImGui::InputFloat3("##NodePositionOffset", &value.position.x, "%.6f", ImGuiInputTextFlags_EnterReturnsTrue);
             ImGui::TextUnformatted("Rotation offset (degrees)");
@@ -189,7 +190,7 @@ namespace ForgeSim::Sandbox
             }
             else
             {
-                ImGui::TextWrapped("Translation: %.4f, %.4f, %.4f", t.translation[0], t.translation[1], t.translation[2]);
+                ImGui::TextWrapped("Translation (node-local units): %.6g, %.6g, %.6g", t.translation[0], t.translation[1], t.translation[2]);
                 ImGui::TextWrapped("Rotation quaternion XYZW: %.4f, %.4f, %.4f, %.4f",
                     t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]);
                 ImGui::TextWrapped("Scale: %.4f, %.4f, %.4f", t.scale[0], t.scale[1], t.scale[2]);
@@ -201,8 +202,10 @@ namespace ForgeSim::Sandbox
             if (!bounds) ImGui::TextWrapped("No geometry in this node or its descendants; nothing to frame.");
             else
             {
-                ImGui::TextWrapped("Min: %.4f, %.4f, %.4f", bounds->minimum.x, bounds->minimum.y, bounds->minimum.z);
-                ImGui::TextWrapped("Max: %.4f, %.4f, %.4f", bounds->maximum.x, bounds->maximum.y, bounds->maximum.z);
+                const auto dimensions = BoundsDimensionsMeters(*bounds);
+                ImGui::TextWrapped("AABB size (X/Y/Z, m): %.6g, %.6g, %.6g", dimensions.x, dimensions.y, dimensions.z);
+                ImGui::TextWrapped("Min (m): %.6g, %.6g, %.6g", bounds->minimum.x, bounds->minimum.y, bounds->minimum.z);
+                ImGui::TextWrapped("Max (m): %.6g, %.6g, %.6g", bounds->maximum.x, bounds->maximum.y, bounds->maximum.z);
             }
         }
         auto materials = context.materials;
@@ -301,7 +304,7 @@ namespace ForgeSim::Sandbox
             };
             auto before = object->transform;
             auto after = before;
-            if (InspectorUI::DragFloat3("##Position", "Position", &after.position.x,
+            if (InspectorUI::DragFloat3("##Position", "Position (m)", &after.position.x,
                 CalculatePositionDragSpeed(objectBounds), 0.0f, 0.0f, "%.6f", ImGuiSliderFlags_NoRoundToFormat))
                 apply(before, after, GizmoOperation::Translate);
             before = object->transform;
@@ -318,6 +321,25 @@ namespace ForgeSim::Sandbox
                 apply(before, after, GizmoOperation::Scale);
         }
         if (!ImGui::IsAnyItemActive()) FinishObjectEdit(context.transformEditor);
+        if (EditorSectionHeader("Dimensions"))
+        {
+            ImGui::TextUnformatted("1 world unit = 1 meter");
+            if (!object->localBounds)
+                ImGui::TextWrapped("Model bounds are unavailable until resources are loaded.");
+            else
+            {
+                const auto modelSize = BoundsDimensionsMeters(*object->localBounds);
+                const auto world = CalculateSceneBounds(std::span<const SandboxObject>{object, 1}, *object->localBounds);
+                const auto worldSize = BoundsDimensionsMeters(world);
+                ImGui::TextWrapped("Model AABB size before instance transform (m): %.6g, %.6g, %.6g",
+                    modelSize.x, modelSize.y, modelSize.z);
+                ImGui::TextWrapped("World AABB size (X/Y/Z, m): %.6g, %.6g, %.6g",
+                    worldSize.x, worldSize.y, worldSize.z);
+                ImGui::TextWrapped("World min (m): %.6g, %.6g, %.6g", world.minimum.x, world.minimum.y, world.minimum.z);
+                ImGui::TextWrapped("World max (m): %.6g, %.6g, %.6g", world.maximum.x, world.maximum.y, world.maximum.z);
+                ImGui::TextWrapped("Model bounds include imported node transforms and current node/displacement edits. World bounds also include the instance transform. Axis-aligned size can grow when rotated. Scale is a unitless multiplier.");
+            }
+        }
         DrawMaterials(context.materials, context);
     }
 
