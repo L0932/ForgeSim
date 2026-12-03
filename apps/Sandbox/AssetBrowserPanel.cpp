@@ -199,11 +199,6 @@ namespace ForgeSim::Sandbox
             if (ImGui::Button("Refresh")) { m_Browser.Refresh(); m_Thumbnails.Reset(); }
             ImGui::SameLine();
             if (ImGui::Button(m_ThumbnailView ? "List" : "Thumbnails")) m_ThumbnailView = !m_ThumbnailView;
-            ImGui::SetNextItemWidth(std::max(120.0f, ImGui::GetContentRegionAvail().x - 70.0f));
-            ImGui::InputTextWithHint("##AssetSearch", "Search names in this folder and subfolders...",
-                m_Search.data(), m_Search.size());
-            ImGui::SameLine();
-            if (ImGui::Button("Clear")) m_Search.fill(0);
             if (!m_FileManagerError.empty()) ImGui::TextWrapped("%s", m_FileManagerError.c_str());
             if (!m_Browser.Error().empty()) ImGui::TextWrapped("%s", m_Browser.Error().c_str());
             if (!m_Browser.Root().empty())
@@ -236,6 +231,33 @@ namespace ForgeSim::Sandbox
                     if (ImGui::BeginChild("##Folders", ImVec2(0, 0))) DrawFolder(m_Browser.Root(), 0);
                     ImGui::EndChild();
                     ImGui::TableNextColumn();
+                    // Compact search belongs to the file panel, aligned with its first tile.
+                    const float fontSize = ImGui::GetFontSize();
+                    const float groupWidth = std::min(fontSize * 22.0f, ImGui::GetContentRegionAvail().x);
+                    const float frameHeight = ImGui::GetFrameHeight();
+                    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+                    const float inputWidth = std::max(1.0f, groupWidth - frameHeight - spacing);
+                    const auto padding = ImGui::GetStyle().FramePadding;
+                    ImGui::SetNextItemWidth(inputWidth);
+                    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(padding.x + fontSize, padding.y));
+                    ImGui::InputTextWithHint("##AssetSearch", "Search assets...", m_Search.data(), m_Search.size());
+                    ImGui::PopStyleVar();
+                    const auto low = ImGui::GetItemRectMin();
+                    const auto high = ImGui::GetItemRectMax();
+                    const float radius = fontSize * 0.24f;
+                    const ImVec2 center(low.x + padding.x + fontSize * 0.37f, (low.y + high.y) * 0.5f - radius * 0.2f);
+                    auto* searchDraw = ImGui::GetWindowDrawList();
+                    const auto color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+                    searchDraw->PushClipRect(low, high, true);
+                    searchDraw->AddCircle(center, radius, color, 16, std::max(1.0f, fontSize * 0.08f));
+                    searchDraw->AddLine(ImVec2(center.x + radius * 0.7f, center.y + radius * 0.7f),
+                        ImVec2(center.x + radius * 1.6f, center.y + radius * 1.6f), color,
+                        std::max(1.0f, fontSize * 0.08f));
+                    searchDraw->PopClipRect();
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Search names in this folder and its subfolders. Use Project to search everything.");
+                    ImGui::SameLine();
+                    if (ImGui::Button("x##ClearAssetSearch", ImVec2(frameHeight, frameHeight))) m_Search.fill(0);
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Clear search");
                     if (ImGui::BeginChild("##Files", ImVec2(0, 0)))
                     {
                         const bool searching = m_Search[0] != '\0';
