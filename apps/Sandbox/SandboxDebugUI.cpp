@@ -385,12 +385,13 @@ namespace ForgeSim::Sandbox
                 context.setGridPrecisionEnabled(gridPrecision);
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Optional precision for inspecting the grid without a selection.\n"
-                    "Normal speed at larger scales; smooth slowdown below centimeters.\n"
-                    "Speed edits or the fly-speed wheel disable it; session-only, off by default.");
+                    "Precision pace at small scales; normal speed at larger scales.\n"
+                    "Enabled by default with a visible grid; session-only.\n"
+                    "Toggle off, edit speed or use the wheel for fixed-speed navigation.");
             if (context.focusDistanceTracking || context.gridPrecisionEnabled)
             {
                 ImGui::TextDisabled(context.focusDistanceTracking
-                    ? "Distance-aware navigation to focused selection" : "Grid precision navigation");
+                    ? "Distance-aware navigation to focused selection" : "Grid speed (visible grid only)");
                 ImGui::Text("Saved base speed: %.6g m/s", context.cameraController.MovementSpeed());
                 if (ImGui::Button("Use fixed speed") && context.stopFocusDistanceTracking)
                     context.stopFocusDistanceTracking();

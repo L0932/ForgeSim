@@ -7,7 +7,7 @@
 
 namespace ForgeSim::Sandbox
 {
-    // Session-only opt-in; never rewrites the saved base speed.
+    // Session-only adaptation; never rewrites the saved base speed.
     class GridPrecisionNavigation final
     {
     public:
@@ -18,19 +18,19 @@ namespace ForgeSim::Sandbox
             if (!m_Enabled || !gridVisible || !std::isfinite(viewScale) || viewScale < 0 ||
                 !std::isfinite(baseSpeed) || baseSpeed < MinimumCameraMovementSpeed)
                 return std::nullopt;
-            if (viewScale >= .02) return baseSpeed;
+            if (viewScale >= .1) return baseSpeed;
             const auto bounded = [baseSpeed](double value)
             {
                 return static_cast<float>(std::clamp(value,
                     static_cast<double>(MinimumCameraMovementSpeed), static_cast<double>(baseSpeed)));
             };
             if (viewScale <= 1e-6)
-                return bounded(.0005 * std::pow(viewScale / 1e-6, 2));
+                return bounded(.0000005 * std::pow(viewScale / 1e-6, 2));
 
             // Guide points shape a monotone C1 curve in log-scale/log-speed space.
             // They are not discrete speed bands. The normal-speed endpoint is flat.
-            constexpr std::array<double,5> scale{1e-6,1e-5,.001,.01,.02};
-            const std::array<double,5> speed{.0005,.005,.15,1.3,baseSpeed};
+            constexpr std::array<double,5> scale{1e-6,1e-5,.001,.01,.1};
+            const std::array<double,5> speed{.0000005,.00001,.002,.03,baseSpeed};
             std::array<double,5> x{},y{},slope{};
             std::array<double,4> h{},delta{};
             for (std::size_t i=0;i<scale.size();++i)
@@ -63,6 +63,6 @@ namespace ForgeSim::Sandbox
             return baseSpeed;
         }
     private:
-        bool m_Enabled = false;
+        bool m_Enabled = true;
     };
 }

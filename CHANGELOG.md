@@ -19,12 +19,14 @@ contains the detailed implementation record.
   grid an independent depth range for close inspection without changing scene clips.
   Show a viewport scale badge with readable minor/major spacing and the fixed
   meter-based world-unit convention. Use font-safe micrometer labels and add
-  opt-in grid precision navigation, lower saved fly speeds, and accumulated
+  optional grid precision navigation, lower saved fly speeds, and accumulated
   fractional camera translation for tiny-scale inspection. Tune grid precision
   with a continuous scale-based curve that retains normal speed at larger scales
   and remains practical from centimeters down to micrometers. Use accumulated
   camera precision for stable sub-cell grid movement without unnecessary geometry
   rebuilds. Keep the viewport scale badge informational and Grid speed in Camera.
+  Default Grid speed on while the grid is visible, preserve an explicit off choice,
+  and favor a few cells per second for small-scale precision work.
 
 - Activate temporary distance-aware fly speed when focusing objects, model nodes,
   multiple objects or lights with F. Show the current effective speed in the Camera

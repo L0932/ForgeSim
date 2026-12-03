@@ -97,26 +97,35 @@ Fractional camera translations accumulate across frames rather than being lost
 when smaller than a float position increment. This does not make scene geometry
 arbitrarily precise: float positions still impose resolution limits far from zero.
 
-For empty-grid inspection, enable **Debug > Camera > Grid speed**. This session-only option is off by default so existing fixed-speed behavior
-is preserved. It caps effective speed continuously with height above the grid,
-without rewriting saved base speed, and works without a focused selection. Hiding
-the grid bypasses it. Editing speed, resetting it, using fixed speed, or scrolling
-fly speed disables it so explicit speed choices take precedence.
+**Debug > Camera > Grid speed** is enabled by default and applies only while the
+grid is visible. It slows navigation at small scales without rewriting saved
+base speed and works without a focused selection. Users can toggle it off;
+hiding/showing the grid preserves that choice for the editor session. Editing
+speed, resetting it, using fixed speed, or scrolling fly speed disables adaptation
+so explicit speed choices take precedence.
 
 ## Grid precision speed curve
 
 Grid precision uses the current view's continuous ground-plane scale, before
 power-of-ten quantization or the 1 um grid refinement floor. A smooth monotone
-logarithmic curve replaces the overly slow height multiplier. Approximate guide
-points are 1.3 m/s at 1 cm, 0.15 m/s at 1 mm, 0.005 m/s at 10 um and 0.0005 m/s
-at 1 um. It eases back into normal speed just above centimeter scale and reaches
-that speed at 2 cm. These are shaping points, not fixed speed bands; speed varies
-continuously while the badge describes the current discrete grid spacing.
+logarithmic curve prioritizes precise work rather than fast traversal. Approximate
+guide points are:
+
+| View scale | Speed | Approximate cells per second |
+| --- | --- | --- |
+| 1 cm | 0.03 m/s | 3 |
+| 1 mm | 0.002 m/s | 2 |
+| 10 um | 0.00001 m/s | 1 |
+| 1 um | 0.0000005 m/s | 0.5 |
+
+Normal speed returns at about 10 cm, with a smooth approach to the precision
+range. These are curve guide points, not fixed speed bands; speed varies while
+the badge describes discrete grid spacing. Ctrl adds the existing 10x slowdown.
 
 Below 1 um, speed decreases further down to the supported minimum. A manual base
-speed or a slower focused-object speed remains an upper limit. Neither saved
-speed nor grid refinement limits are changed by the curve. The option stays
-session-only and off by default.
+speed or slower focused-object speed remains an upper limit. Neither saved
+speed nor grid refinement limits are changed. The setting is session-only and
+defaults on; hiding the grid bypasses it without changing the checkbox.
 
 ## Sub-cell stability
 

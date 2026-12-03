@@ -219,15 +219,21 @@ int main()
         Require(tracking.EffectiveSpeed(objectSelection,11,{0,0,3},box).has_value(),
             "F must activate adaptation again after re-enabling the preference");
         Sandbox::GridPrecisionNavigation gridPrecision;
-        Require(!gridPrecision.EffectiveSpeed(11,.001f,true),"Grid precision must be explicitly enabled");
+        Require(gridPrecision.Enabled() && gridPrecision.EffectiveSpeed(11,.001,true).has_value(),
+            "Grid speed must be enabled by default for a visible grid");
+        Require(!gridPrecision.EffectiveSpeed(11,.001,false),
+            "Default grid speed must not affect a hidden grid");
+        gridPrecision.SetEnabled(false);
+        Require(!gridPrecision.EffectiveSpeed(11,.001,false) && !gridPrecision.EffectiveSpeed(11,.001,true),
+            "Hiding/showing the grid must not override the user's off choice");
         gridPrecision.SetEnabled(true);
-        Require(std::abs(*gridPrecision.EffectiveSpeed(11,.001,true)-.15f)<1e-6f,
-            "Millimeter navigation should retain a practical pace");
-        Require(std::abs(*gridPrecision.EffectiveSpeed(11,.01,true)-1.3f)<1e-6f &&
-            std::abs(*gridPrecision.EffectiveSpeed(11,1e-5,true)-.005f)<1e-7f &&
-            std::abs(*gridPrecision.EffectiveSpeed(11,1e-6,true)-.0005f)<1e-8f,
+        Require(std::abs(*gridPrecision.EffectiveSpeed(11,.001,true)-.002f)<1e-7f,
+            "Millimeter navigation should favor precise work");
+        Require(std::abs(*gridPrecision.EffectiveSpeed(11,.01,true)-.03f)<1e-7f &&
+            std::abs(*gridPrecision.EffectiveSpeed(11,1e-5,true)-.00001f)<1e-10f &&
+            std::abs(*gridPrecision.EffectiveSpeed(11,1e-6,true)-.0000005f)<1e-12f,
             "Continuous precision curve must pass through its useful scale guide points");
-        Require(*gridPrecision.EffectiveSpeed(11,.02,true)==11 &&
+        Require(*gridPrecision.EffectiveSpeed(11,.1,true)==11 &&
             *gridPrecision.EffectiveSpeed(11,1,true)==11,
             "Ordinary grid views must retain the normal camera speed");
         float previousSpeed=0;
