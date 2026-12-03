@@ -38,8 +38,8 @@ namespace ForgeSim::Sandbox
 
     void FreeCameraController::SetMovementSpeed(float speed)
     {
-        if (!std::isfinite(speed) || speed < 0.0001f || speed > 10000.0f)
-            throw std::invalid_argument("Camera speed must be between 0.0001 and 10000 units per second.");
+        if (!std::isfinite(speed) || speed < MinimumCameraMovementSpeed || speed > MaximumCameraMovementSpeed)
+            throw std::invalid_argument("Camera speed must be between 0.00000001 and 10000 units per second.");
         m_Specification.movementSpeed = speed;
     }
 
@@ -48,7 +48,8 @@ namespace ForgeSim::Sandbox
         if (!std::isfinite(wheelDelta) || wheelDelta == 0.0) return false;
         const double factor = std::pow(1.25, std::clamp(wheelDelta, -128.0, 128.0));
         const float speed = static_cast<float>(std::clamp(
-            static_cast<double>(m_Specification.movementSpeed) * factor, 0.0001, 10000.0));
+            static_cast<double>(m_Specification.movementSpeed) * factor, static_cast<double>(MinimumCameraMovementSpeed),
+            static_cast<double>(MaximumCameraMovementSpeed)));
         if (speed == m_Specification.movementSpeed) return false;
         m_Specification.movementSpeed = speed;
         return true;

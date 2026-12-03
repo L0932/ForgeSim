@@ -55,7 +55,8 @@ namespace ForgeSim::Sandbox
                 extent = std::max(extent, high - low);
             }
             return static_cast<float>(std::clamp(
-                .5 * std::max(std::sqrt(distanceSquared), extent * .02), .0001, 10000.0));
+                .5 * std::max(std::sqrt(distanceSquared), extent * .02),
+                static_cast<double>(MinimumCameraMovementSpeed), static_cast<double>(MaximumCameraMovementSpeed)));
         }
     private:
         struct Target

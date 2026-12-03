@@ -9,6 +9,25 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add a camera-adaptive reference grid on Y=0 with power-of-ten minor spacing,
+  distinct major lines and world axes, snapped camera-following placement, and
+  a spacing readout in Debug > Viewport. Cache geometry and GPU uploads until the
+  layout changes; preserve model dimensions, camera speed and scene coordinates (#60).
+  Blend adjacent grid levels smoothly, preserve shared-line brightness, and fade
+  dense horizon lines and finite patch edges. Keep fade updates in shader uniforms.
+  Extend visible coverage with a gentler fade and retain the vertex cap. Give the
+  grid an independent depth range for close inspection without changing scene clips.
+  Show a viewport scale badge with readable minor/major spacing and the fixed
+  meter-based world-unit convention. Use font-safe micrometer labels and add
+  optional grid precision navigation, lower saved fly speeds, and accumulated
+  fractional camera translation for tiny-scale inspection. Tune grid precision
+  with a continuous scale-based curve that retains normal speed at larger scales
+  and remains practical from centimeters down to micrometers. Use accumulated
+  camera precision for stable sub-cell grid movement without unnecessary geometry
+  rebuilds. Keep the viewport scale badge informational and Grid speed in Camera.
+  Default Grid speed on while the grid is visible, preserve an explicit off choice,
+  and favor a few cells per second for small-scale precision work.
+
 - Activate temporary distance-aware fly speed when focusing objects, model nodes,
   multiple objects or lights with F. Show the current effective speed in the Camera
   control, preserve the saved base speed, and stop adaptation on manual speed edits

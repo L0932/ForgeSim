@@ -15,6 +15,8 @@
 #include "ConsoleLoadingDiagnostics.hpp"
 #include "LightDebugLayout.hpp"
 #include "FocusDistanceNavigation.hpp"
+#include "GridScaleOverlay.hpp"
+#include "GridPrecisionNavigation.hpp"
 #include "LightPicking.hpp"
 #include "SandboxApplication.hpp"
 #include "SandboxPaths.hpp"
@@ -459,6 +461,7 @@ namespace ForgeSim::Sandbox
 		bool cameraFramingRequested = true;
         bool sceneNavigationResetRequested = true;
         FocusDistanceNavigation focusDistanceNavigation;
+        GridPrecisionNavigation gridPrecisionNavigation;
         std::optional<SceneCameraData> cameraRestoreRequest;
         SelectionFocusToggle selectionFocusToggle;
         SelectionOrbitController selectionOrbit;
@@ -702,6 +705,19 @@ namespace ForgeSim::Sandbox
                 return focusDistanceNavigation.EffectiveSpeed(selection,
                     cameraController.MovementSpeed(), camera.Position(), bounds);
             };
+            const auto effectiveNavigationSpeed = [&]() -> std::optional<float>
+            {
+                const auto focused = trackedFocusSpeed();
+                if (!gridPrecisionNavigation.Enabled() || !viewport.IsDrawable() ||
+                    !scene.RenderingSettings().viewport.showReferenceGrid) return focused;
+                const double verticalScale = 1 / std::tan(static_cast<double>(camera.VerticalFieldOfViewRadians()) * .5);
+                const auto layout = Renderer::CalculateAdaptiveGridLayout(camera.PrecisePosition(),camera.ForwardDirection(),
+                    verticalScale,static_cast<double>(viewport.size.x)/viewport.size.y,viewport.size.y);
+                if (!layout) return focused;
+                const auto grid = gridPrecisionNavigation.EffectiveSpeed(
+                    focused.value_or(cameraController.MovementSpeed()),layout->navigationScale,true);
+                return grid ? grid : focused;
+            };
             selectionOrbit.ObserveSelection(selection);
 
 			const bool previouslyNavigating = viewportNavigationActive;
@@ -913,12 +929,13 @@ namespace ForgeSim::Sandbox
 			{
                 if (input.GetScrollDelta() != 0)
                 {
-                    if (const auto fixed = trackedFocusSpeed())
+                    if (const auto fixed = effectiveNavigationSpeed())
                     {
                         cameraController.SetMovementSpeed(*fixed);
                         static_cast<void>(scene.TrySetCameraMovementSpeed(*fixed));
                     }
                     focusDistanceNavigation.Reset();
+                    gridPrecisionNavigation.SetEnabled(false);
                 }
                 if (cameraController.AdjustMovementSpeed(input.GetScrollDelta()))
                     static_cast<void>(scene.TrySetCameraMovementSpeed(cameraController.MovementSpeed()));
@@ -928,7 +945,7 @@ namespace ForgeSim::Sandbox
                 // Use a copy for temporary precision: saved/manual base speed
                 // is never rewritten by movement toward or away from the light.
                 auto navigationController = cameraController;
-                if (const auto speed = trackedFocusSpeed()) navigationController.SetMovementSpeed(*speed);
+                if (const auto speed = effectiveNavigationSpeed()) navigationController.SetMovementSpeed(*speed);
                 navigationController.Update(camera, input, deltaSeconds);
                 camera = selectionFocusToggle.ObserveNavigation(camera);
 			}
@@ -1139,6 +1156,7 @@ namespace ForgeSim::Sandbox
 				.directionalShadows = scene.RenderingSettings().directionalShadows,
                 .fxaa = m_DebugUI.Fxaa(),
                 .lightMarkerViewportHeight = viewport.size.y,
+                .gridCameraPosition = camera.PrecisePosition(),
 
 				.selectedLightId = selection.SelectedLightId(),
 
@@ -1178,6 +1196,11 @@ namespace ForgeSim::Sandbox
 					.spotLights = visibleSpotLights
 				},
 				renderSettings);
+
+            if (viewport.IsDrawable() && scene.RenderingSettings().viewport.showReferenceGrid)
+                DrawGridScaleOverlay({viewport.position.x,viewport.position.y},
+                    {viewport.size.x,viewport.size.y},
+                    m_Renderer.ReferenceGridSpacing(), selectionOrbit.Active());
 
             if (selectionOrbit.Active() && viewport.IsDrawable())
                 ImGui::GetWindowDrawList()->AddText(ImVec2(viewport.position.x+12,viewport.position.y+viewport.size.y-24),
@@ -1315,6 +1338,7 @@ namespace ForgeSim::Sandbox
 							: nullptr,
 					.camera = camera,
                     .cameraController = cameraController,
+                    .referenceGridSpacing = m_Renderer.ReferenceGridSpacing(),
 				.scene = scene,
 				.cameraEditingDisabled =
                     changePending || transformEditor.IsActive() || rightMouseDown || !viewport.IsDrawable(),
@@ -1329,12 +1353,15 @@ namespace ForgeSim::Sandbox
                 .focusDistanceEnabled = focusDistanceNavigation.Enabled(),
                 .setFocusDistanceEnabled = [&](bool enabled) { focusDistanceNavigation.SetEnabled(enabled); },
                 .focusDistanceTracking = trackedFocusSpeed().has_value(),
-                .effectiveFlySpeed = trackedFocusSpeed().value_or(cameraController.MovementSpeed()),
+                .effectiveFlySpeed = effectiveNavigationSpeed().value_or(cameraController.MovementSpeed()),
+                .gridPrecisionEnabled = gridPrecisionNavigation.Enabled(),
+                .setGridPrecisionEnabled = [&](bool enabled) { gridPrecisionNavigation.SetEnabled(enabled); },
                 .stopFocusDistanceTracking = [&]
                 {
-                    if (const auto fixed = trackedFocusSpeed())
+                    if (const auto fixed = effectiveNavigationSpeed())
                         if (!scene.TrySetCameraMovementSpeed(*fixed)) cameraController.SetMovementSpeed(*fixed);
                     focusDistanceNavigation.Reset();
+                    gridPrecisionNavigation.SetEnabled(false);
                 },
                 .orbitActive = selectionOrbit.Active(),
                 .focusActive = selectionFocusToggle.HasReturnView(camera),

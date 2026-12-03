@@ -19,7 +19,8 @@ namespace ForgeSim::Renderer::OpenGL
 
 			constexpr std::array required {
 				view,
-				projection
+				projection,
+                std::string_view{"uGridParameters"}, std::string_view{"uGridFade"}
 			};
 		}
 	}
@@ -62,14 +63,20 @@ namespace ForgeSim::Renderer::OpenGL
 		const glm::mat4& view,
 		const glm::mat4& projection)
 	{
-		if (vertices.empty())
-		{
-			return;
-		}
+        SetVertices(vertices);
+        RenderUploaded(view, projection);
+    }
 
-		m_VertexBuffer.SetData(
-			vertices.data(),
-			vertices.size_bytes());
+    void DebugLineRenderer::SetVertices(std::span<const DebugLineVertex> vertices)
+    {
+        if (!vertices.empty()) m_VertexBuffer.SetData(vertices.data(), vertices.size_bytes());
+        m_VertexCount = vertices.size();
+    }
+
+    void DebugLineRenderer::RenderUploaded(const glm::mat4& view, const glm::mat4& projection,
+        const DebugLineStyle& style)
+    {
+        if (m_VertexCount == 0) return;
 
 		m_ShaderProgram.Bind();
 
@@ -81,13 +88,15 @@ namespace ForgeSim::Renderer::OpenGL
 			DebugLineShaderUniform::projection,
 			projection);
 
+        m_ShaderProgram.SetVector4("uGridParameters", {style.opacity, style.gridSpacing, style.viewportHeight, 0});
+        m_ShaderProgram.SetVector4("uGridFade", style.gridFade);
 		m_VertexArray.Bind();
 
 		glDrawArrays(
 			GL_LINES,
 			0,
 			static_cast<GLsizei>(
-				vertices.size()));
+				m_VertexCount));
 	}
 
 	void DebugLineRenderer::ReloadShaders(

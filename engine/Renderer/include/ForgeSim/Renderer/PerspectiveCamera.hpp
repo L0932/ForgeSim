@@ -25,6 +25,8 @@ namespace ForgeSim::Renderer
 			float aspectRatio) const;
 
 		[[nodiscard]] const glm::vec3& Position() const noexcept;
+        [[nodiscard]] glm::dvec3 PrecisePosition() const noexcept
+        { return glm::dvec3{m_Position} + m_TranslationRemainder; }
 		[[nodiscard]] glm::vec3 ForwardDirection() const;
 		[[nodiscard]] glm::vec3 RightDirection() const;
 		[[nodiscard]] glm::vec3 UpDirection() const noexcept;
@@ -44,6 +46,7 @@ namespace ForgeSim::Renderer
 		glm::vec3 m_Position;
 		glm::vec3 m_Target;
 		glm::vec3 m_Up;
+        glm::dvec3 m_TranslationRemainder{0};
 
 		float m_VerticalFieldOfViewRadians;
 		float m_NearClippingPlane;

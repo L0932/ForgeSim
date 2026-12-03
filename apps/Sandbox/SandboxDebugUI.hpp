@@ -64,6 +64,7 @@ namespace ForgeSim::Sandbox
 
 		const Renderer::PerspectiveCamera& camera;
         FreeCameraController& cameraController;
+        double referenceGridSpacing = 0;
 
 		SandboxScene& scene;
 		bool cameraEditingDisabled = false;
@@ -75,6 +76,8 @@ namespace ForgeSim::Sandbox
         std::function<void(bool)> setFocusDistanceEnabled;
         bool focusDistanceTracking = false;
         float effectiveFlySpeed = 0;
+        bool gridPrecisionEnabled = true;
+        std::function<void(bool)> setGridPrecisionEnabled;
         std::function<void()> stopFocusDistanceTracking;
         bool orbitActive = false;
         bool focusActive = false;

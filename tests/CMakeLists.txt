@@ -1526,7 +1526,9 @@ add_test(NAME ForgeSim.Sandbox.ModelImport COMMAND ForgeSimModelImportTests)
 
 add_executable(ForgeSimCameraNavigationTests CameraNavigationTest.cpp
     ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneCameraFraming.cpp
-    ${PROJECT_SOURCE_DIR}/apps/Sandbox/FreeCameraController.cpp)
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/FreeCameraController.cpp
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneCameraState.cpp
+    ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneCameraValidation.cpp)
 target_include_directories(ForgeSimCameraNavigationTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")
 target_link_libraries(ForgeSimCameraNavigationTests PRIVATE ForgeSim::Platform ForgeSim::Renderer)
 target_compile_features(ForgeSimCameraNavigationTests PRIVATE cxx_std_20)
@@ -1880,3 +1882,10 @@ target_compile_features(ForgeSimLightMarkerLayoutTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimLightMarkerLayoutTests)
 set_target_properties(ForgeSimLightMarkerLayoutTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.LightMarkerLayout COMMAND ForgeSimLightMarkerLayoutTests)
+
+add_executable(ForgeSimAdaptiveGridTests AdaptiveGridTest.cpp)
+target_link_libraries(ForgeSimAdaptiveGridTests PRIVATE ForgeSim::Renderer)
+target_compile_features(ForgeSimAdaptiveGridTests PRIVATE cxx_std_20)
+forgesim_set_project_warnings(ForgeSimAdaptiveGridTests)
+set_target_properties(ForgeSimAdaptiveGridTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Renderer.AdaptiveGrid COMMAND ForgeSimAdaptiveGridTests)

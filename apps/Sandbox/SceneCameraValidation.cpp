@@ -1,4 +1,5 @@
 #include "SceneCameraValidation.hpp"
+#include "CameraNavigationLimits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -55,9 +56,9 @@ namespace ForgeSim::Sandbox
 
     std::optional<CameraValidationError> ValidateCameraMovementSpeed(float speed) noexcept
     {
-        if (!std::isfinite(speed) || speed < 0.0001f || speed > 10000.0f)
+        if (!std::isfinite(speed) || speed < MinimumCameraMovementSpeed || speed > MaximumCameraMovementSpeed)
             return CameraValidationError{"cameraMovementSpeed",
-                "Camera speed must be finite and between 0.0001 and 10000 units per second."};
+                "Camera speed must be finite and between 0.00000001 and 10000 units per second."};
         return std::nullopt;
     }
 

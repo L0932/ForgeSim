@@ -30,6 +30,7 @@
 #include <ForgeSim/Assets/GltfLoader.hpp>
 #include <ForgeSim/Assets/SceneAsset.hpp>
 #include <ForgeSim/Renderer/DebugGeometry.hpp>
+#include <ForgeSim/Renderer/AdaptiveGrid.hpp>
 #include <ForgeSim/Renderer/Bounds.hpp>
 #include <ForgeSim/Renderer/OpenGL/Buffer.hpp>
 #include <ForgeSim/Renderer/OpenGL/ColorRenderTarget.hpp>
@@ -84,6 +85,7 @@ namespace ForgeSim::Sandbox
         // Logical editor height keeps marker sizing stable with display scaling.
         // Offscreen callers can leave zero to size markers in output pixels.
         float lightMarkerViewportHeight = 0;
+        std::optional<glm::dvec3> gridCameraPosition;
 		std::optional<SceneLightId> selectedLightId;
 
 		SelectionHighlightSettings selectionHighlight;
@@ -150,6 +152,8 @@ namespace ForgeSim::Sandbox
 			const SandboxRenderSettings& settings);
 
 		void ReloadChangedShaders();
+        [[nodiscard]] double ReferenceGridSpacing() const noexcept
+        { return m_GridLayout ? m_GridLayout->spacing : 0; }
 
         // Changes import policy for future model loads; existing GPU resources
         // remain active until a replacement scene/model is loaded successfully.
@@ -411,8 +415,7 @@ namespace ForgeSim::Sandbox
 		Renderer::OpenGL::Texture2D
 			m_BrdfLookupTexture;
 
-		std::vector<ForgeSim::Renderer::DebugLineVertex>
-			m_GridVertices;
+        std::optional<Renderer::AdaptiveGridLayout> m_GridLayout;
 
 		std::vector<Renderer::DebugLineVertex>
 			m_BoundsVertices;
@@ -420,6 +423,10 @@ namespace ForgeSim::Sandbox
 		std::vector<Renderer::DebugLineVertex> m_LightVertices;
 
 		ShaderFileMonitor m_GridShaderMonitor;
+        Renderer::OpenGL::DebugLineRenderer m_GridLineRenderer;
+        Renderer::OpenGL::DebugLineRenderer m_GridMajorLineRenderer;
+        Renderer::OpenGL::DebugLineRenderer m_GridCoarseLineRenderer;
+        Renderer::OpenGL::DebugLineRenderer m_GridAxesRenderer;
 		ForgeSim::Renderer::OpenGL::DebugLineRenderer
 			m_DebugLineRenderer;
 

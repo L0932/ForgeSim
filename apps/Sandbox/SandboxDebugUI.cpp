@@ -306,6 +306,10 @@ namespace ForgeSim::Sandbox
             ImGui::Checkbox(
                 "Show reference grid",
                 &viewportDisplay.showReferenceGrid);
+            if (viewportDisplay.showReferenceGrid && context.referenceGridSpacing > 0)
+                ImGui::Text("Grid spacing: %.6g m | Major: %.6g m", context.referenceGridSpacing,
+                    context.referenceGridSpacing * 10);
+            ImGui::TextDisabled("World grid: Y = 0 m");
 
             ImGui::Checkbox(
                 "Show object bounds",
@@ -362,8 +366,8 @@ namespace ForgeSim::Sandbox
                 context.cameraController.SetMovementSpeed(10.0f);
             }
             float speed = context.effectiveFlySpeed;
-            if (ImGui::SliderFloat("Current fly speed (m/s)", &speed, 0.0001f, 10000.0f,
-                "%.6g", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
+            if (ImGui::SliderFloat("Current fly speed (m/s)", &speed, MinimumCameraMovementSpeed, MaximumCameraMovementSpeed,
+                "%.8f", ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp))
             {
                 if (context.stopFocusDistanceTracking) context.stopFocusDistanceTracking();
                 if (!context.scene.TrySetCameraMovementSpeed(speed))
@@ -376,9 +380,18 @@ namespace ForgeSim::Sandbox
                 ImGui::SetTooltip("Enable distance-aware speed when pressing F.\n"
                     "Press F again to restore the original fixed speed.\n"
                     "This preference applies to this editor session.");
-            if (context.focusDistanceTracking)
+            bool gridPrecision = context.gridPrecisionEnabled;
+            if (ImGui::Checkbox("Grid speed", &gridPrecision) && context.setGridPrecisionEnabled)
+                context.setGridPrecisionEnabled(gridPrecision);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Optional precision for inspecting the grid without a selection.\n"
+                    "Precision pace at small scales; normal speed at larger scales.\n"
+                    "Enabled by default with a visible grid; session-only.\n"
+                    "Toggle off, edit speed or use the wheel for fixed-speed navigation.");
+            if (context.focusDistanceTracking || context.gridPrecisionEnabled)
             {
-                ImGui::TextDisabled("Distance-aware navigation to focused selection");
+                ImGui::TextDisabled(context.focusDistanceTracking
+                    ? "Distance-aware navigation to focused selection" : "Grid speed (visible grid only)");
                 ImGui::Text("Saved base speed: %.6g m/s", context.cameraController.MovementSpeed());
                 if (ImGui::Button("Use fixed speed") && context.stopFocusDistanceTracking)
                     context.stopFocusDistanceTracking();

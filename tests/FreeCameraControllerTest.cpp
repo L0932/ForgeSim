@@ -212,7 +212,7 @@ int main()
         static_cast<void>(controller.AdjustMovementSpeed(100000.0));
         if (controller.MovementSpeed() != 10000.0f || controller.AdjustMovementSpeed(1.0)) return EXIT_FAILURE;
         static_cast<void>(controller.AdjustMovementSpeed(-100000.0));
-        if (controller.MovementSpeed() != 0.0001f || controller.AdjustMovementSpeed(-1.0)) return EXIT_FAILURE;
+        if (controller.MovementSpeed() != ForgeSim::Sandbox::MinimumCameraMovementSpeed || controller.AdjustMovementSpeed(-1.0)) return EXIT_FAILURE;
     }
 
 	return EXIT_SUCCESS;
