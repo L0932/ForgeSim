@@ -8,24 +8,29 @@ ForgeSim will emphasize:
 
 - Modern C++ and real-time engine architecture
 - Physically based rendering and visually credible environments
+- Practical scene and asset authoring
+- Standalone desktop and immersive application deployment
+- Bounded multiplayer and shared-session capabilities
 - Interactive tools, equipment, and machinery
 - Physics-supported mechanical interaction
 - Data-driven parts, assemblies, and functional systems
-- Desktop and VR interaction
+- Desktop and OpenXR interaction
 - Testable simulation behavior and development tooling
 - A reusable foundation shared by games and professional training applications
 
-The first mechanically interactive project will be a focused mechanic-simulator vertical slice demonstrating inspection, diagnosis, tool use, mechanical disassembly, part replacement, reassembly, and functional testing on a compact authored machine.
+The first mechanically interactive project will remain a focused mechanic-simulator vertical slice demonstrating inspection, diagnosis, tool use, mechanical disassembly, part replacement, reassembly, and functional testing on a compact authored machine.
 
-Polished rendering showcases will validate the asset and rendering pipeline before that mechanical experience is assembled. VR interaction will follow the desktop foundation.
+Before that mechanical experience is assembled, ForgeSim will establish a deployable runtime and validate it through smaller applications. A networked chess experience will validate application logic and authoritative shared state. Early OpenXR and multi-user support will validate immersive presentation, participant presence, voice communication, shared scene state, and operator/instructor roles.
 
-The immediate objective is a portfolio-quality engine and vertical slice. Scope will remain focused on capabilities that support that objective.
+These applications broaden ForgeSim's evidence and reuse its runtime foundation without changing its simulation-centered direction.
+
+The immediate objective is a portfolio-quality engine with reproducible authoring, packaging, desktop, networking, and immersive foundations. Scope will remain focused on capabilities that support that objective and the later mechanic-simulator vertical slice.
 
 ---
 
 ## Product Direction
 
-ForgeSim is intended to support two related application categories through a shared engine foundation.
+ForgeSim supports two related application categories through a shared engine foundation.
 
 ### Games and Interactive Experiences
 
@@ -33,6 +38,8 @@ ForgeSim is intended to support two related application categories through a sha
 - Physics-based mechanical construction
 - Machines, vehicles, and assemblies
 - Logic, power, fluid, and control systems
+- Small networked interactive experiences
+- Desktop and immersive shared spaces
 - Larger systemic and automation-oriented games over time
 
 ### Professional Simulation and Training
@@ -41,49 +48,71 @@ ForgeSim is intended to support two related application categories through a sha
 - Procedural instruction and assessment
 - Fault diagnosis and operational workflows
 - VR-based tool and machinery interaction
+- Multi-user instruction and collaborative simulation
+- Multi-user simulation and instructor-led sessions
 - Telemetry, replay, validation, and instructor-facing tools
 
-Mechanical state must remain independent of game-specific progression and training-specific procedure logic. The same machine model should be usable by either application type where practical.
+Mechanical state must remain independent of game-specific progression, networking transport, and training-specific procedure logic. The same machine model should be usable by desktop, VR, game, and training applications where practical.
+
+Networking, OpenXR, voice, and chess behavior must consume reusable runtime capabilities without becoming assumptions inside the core scene, rendering, or mechanical-domain systems.
 
 ---
 
 ## Development Strategy
 
-- Develop toward one coherent mechanic-simulator vertical slice.
+- Continue toward one coherent mechanic-simulator vertical slice.
+- Complete practical scene authoring before expanding the runtime surface.
+- Establish standalone project packaging before building larger application-specific experiences.
+- Validate general runtime behavior through bounded applications rather than hypothetical frameworks.
+- Use networked chess to validate deterministic application state and authoritative synchronization without building a chess AI.
+- Introduce basic OpenXR support alongside the deployable runtime, before advanced hand and tool interaction.
+- Validate multi-user simulation through small private sessions with shared scene state, voice communication, and clearly defined participant roles.
+- Preserve desktop participation as a development, accessibility, and fallback path for immersive applications.
 - Use polished visual showcases to validate the asset and rendering pipeline before building mechanically interactive scenes.
 - Keep showcase-specific art direction and asset preparation separate from reusable engine capabilities.
 - Introduce abstractions in response to concrete requirements.
 - Keep runtime and simulation systems independent of editor and UI dependencies.
 - Keep platform-specific behavior isolated.
-- Separate authored data, runtime state, and editor preferences.
-- Introduce VR once the initial desktop interaction foundation is usable,
-  then develop hands and basic tool interaction against a compact showcase.
-- Preserve a path toward multiplayer, player construction, and larger
-  systemic worlds without requiring them in the earliest milestones.- Add automated tests and diagnostic tools alongside the systems they validate.
+- Separate authored data, runtime state, network state, and editor preferences.
+- Add automated tests and diagnostic tools alongside the systems they validate.
 - Measure performance before introducing substantial optimization infrastructure.
 - Prefer a smaller number of polished, interoperable systems over many incomplete features.
 
-The roadmap describes capability goals and sequencing. GitHub issues and milestones track implementation details, acceptance criteria, and current priorities.
+The phases describe capability goals and sequencing. They are not rigid release trains: focused rendering, reliability, and infrastructure work may continue when required by a later phase.
 
-Completed checkboxes indicate the stated capability exists within its documented scope. They do not imply support for every related production use case.
+GitHub issues and milestones track implementation details, acceptance criteria, dependencies, and current priorities.
+
+Completed checkboxes indicate that the stated capability exists within its documented scope. They do not imply support for every related production use case.
 
 ---
 
-## Infrastructure and Release Engineering
+## Architectural Principles
+
+- `ForgeSim::Core` remains independent of GLFW, OpenGL, Dear ImGui, OpenXR, networking transports, and application-specific logic.
+- Editor code invokes reusable runtime or domain operations rather than owning simulation behavior.
+- Desktop and OpenXR front ends consume shared world and interaction state.
+- Application logic such as chess rules remains independent of rendering, input devices, and networking transport.
+- Network clients submit requests or intents; authoritative state changes occur through validated domain operations.
+- Mechanical systems remain a central ForgeSim capability even when isolated into dedicated targets for dependency control.
+- OpenXR and networking may use separate CMake targets without being treated as separate products or changes in project direction.
+- Public packages include only assets and dependencies permitted for redistribution.
+- Source assets, imported assets, runtime resources, and user-authored project files remain distinguishable.
+
+---
+
+## Infrastructure, Packaging, and Releases
 
 Infrastructure work accompanies the phases it supports.
 
-Build and test automation may be introduced independently of release
-automation. Manual packaging must work before automated publishing is added.
+Build and test automation may be introduced independently of release automation. Manual packaging must work before automated publishing is added.
 
-Initial automation should validate Windows builds and headless tests.
-Later workflows may package tagged releases and prepare release notes.
+Initial automation validates Windows builds and headless tests. Later workflows may package tagged releases, prepare release notes, and validate distributable applications.
 
-Public packages must run without the source checkout and include only
-assets and dependencies permitted for redistribution.
+Public editor and player packages must run without the source checkout and include only assets and dependencies permitted for redistribution.
 
-Phase 15 hardens the release process established earlier; it is not the
-first point at which ForgeSim becomes downloadable.
+ForgeSim remains in `0.x` development while project formats, runtime extension points, network protocols, and packaging behavior may change incompatibly. The first implementation of standalone packaging, networking, or OpenXR does not automatically constitute version 1.0.
+
+Version 1.0 should follow demonstrated stability of the authoring and packaging workflows, a documented compatibility policy, at least one complete distributable experience, and successful use of the mechanical-simulation foundation.
 
 ---
 
@@ -222,7 +251,7 @@ Persistent asset identity, a project asset database, animation import, and produ
 
 Establish a reusable material, texture, and scene-asset pipeline capable of rendering visually credible glTF 2.0 content.
 
-Extend that foundation with lighting, shadows, image-quality features, and reproducible showcase scenes suitable for impressive screenshots and recordings.
+Extend that foundation with lighting, shadows, image-quality features, and reproducible showcase scenes suitable for screenshots and recordings.
 
 ## Textured Assets and Materials
 
@@ -286,8 +315,8 @@ Extend that foundation with lighting, shadows, image-quality features, and repro
 
 - [ ] Establish one authoritative application version in CMake
 - [ ] Display the application version in diagnostics
-- [ ] Maintain a release-oriented CHANGELOG.md
-- [ ] Define CMake installation rules for the executable and runtime files
+- [ ] Maintain a release-oriented `CHANGELOG.md`
+- [ ] Define CMake installation rules for the editor and runtime files
 - [ ] Resolve packaged resources independently of source/build paths
 - [ ] Store writable user data outside the installation directory
 - [ ] Produce a portable Windows Release package through CPack
@@ -302,10 +331,8 @@ Extend that foundation with lighting, shadows, image-quality features, and repro
 - OpenGL resources and reusable rendering behavior remain within the renderer.
 - Missing optional material data uses documented fallback values.
 - Asset parsing and validation remain headlessly testable where practical.
-- The Sandbox composes reusable systems and demonstrates their behavior.
 - Rendering passes have explicit ordering, resource ownership, resize behavior, and graphics-state boundaries.
 - Scene documents distinguish authored settings from transient editor state.
-- New abstractions address immediate responsibilities or dependency boundaries.
 - Purchased assets and derived files are distributed only where licensing permits.
 
 ## Completion Criteria
@@ -314,19 +341,16 @@ Extend that foundation with lighting, shadows, image-quality features, and repro
 - Shadows and contact shading visibly ground objects in showcase environments.
 - Lighting and exposure produce deliberate, repeatable compositions.
 - Showcase camera and rendering settings can be restored after reopening.
-- Image-quality and scene effects integrate correctly with the docked viewport.
 - Existing navigation, selection, diagnostics, and shader hot reloading remain functional.
-- Asset-loading and validation behavior has deterministic automated coverage where practical.
-- Representative performance measurements identify hardware, build configuration, viewport resolution, and enabled effects.
 - Debug and Release builds and tests pass.
 - Screenshots or recordings demonstrate the completed visual result.
 - Documentation describes supported features, limitations, and asset preparation.
 
 ## Scope Boundary
 
-Phase 3 includes the bounded rendering features needed by its showcase scenes.
+Phase 3 includes the bounded rendering features needed by its showcase scenes. Rendering work may continue after this phase when later applications expose concrete requirements.
 
-It does not require skeletal animation, physics integration, VR, a production asset browser, deferred rendering, a render graph, ray tracing, dynamic global illumination, an internal lightmap baker, virtualized geometry, or production asset streaming.
+It does not require skeletal animation, physics integration, VR, deferred rendering, a render graph, ray tracing, dynamic global illumination, an internal lightmap baker, virtualized geometry, or production asset streaming.
 
 **Milestone:** ForgeSim can render and reproduce polished textured showcase scenes through a reusable PBR asset and rendering pipeline.
 
@@ -376,7 +400,9 @@ Build on the docked workspace and scene-document foundation established during P
 - [ ] Persist editor preferences independently of scene documents
 - [ ] Improve Inspector organization, labels, and property controls
 - [ ] Preserve reliable workspace reset and layout persistence
-- [ ] Provide a minimal asset-import workflow without requiring a production asset browser
+- [ ] Provide a practical asset browser and import workflow
+- [ ] Provide a distraction-free presentation mode
+- [ ] Support saved scene-camera viewpoints
 
 ## Reliability and Validation
 
@@ -384,56 +410,249 @@ Build on the docked workspace and scene-document foundation established during P
 - [ ] Preserve the current scene when opening or importing fails
 - [ ] Test commands and scene mutations without Dear ImGui
 - [ ] Verify save/open behavior after scene-authoring operations
+- [ ] Verify relocation using project-relative asset references
+- [ ] Validate the complete workflow through an installed build
 - [ ] Document the supported authoring workflow and remaining limitations
 
 ## Scope Boundary
 
 Phase 4 focuses on practical scene authoring.
 
-Physics authoring, mechanical simulation controls, scenario editing, VR tooling, and a production asset database remain later responsibilities.
+Physics authoring, mechanical simulation controls, scenario editing, VR editor operation, and a production asset database remain later responsibilities.
 
 Scene identity, hierarchy, and mutation behavior introduced here must remain testable outside the UI and provide a foundation for reusable runtime systems.
 
-**Milestone:** A user can create a scene, import multiple assets, arrange and inspect objects, edit lights and properties, undo meaningful changes, and save and reopen the result without modifying C++ code.
+**Milestone:** A user can create a project, import multiple assets, organize and inspect objects, edit lights and properties, undo meaningful changes, save and reopen the result, relocate the project, and reproduce the workflow from an installed build without modifying C++ code.
 
-**Status:** Planned.
+**Status:** In progress.
 
 ---
 
-# Phase 5 — World and Component Foundation
+# Phase 5 — Deployable Runtime and Application Foundation
 
-Extract and extend the existing scene model into reusable runtime systems capable of supporting simulation.
+Transform ForgeSim projects from editor-authored scenes into standalone interactive applications.
 
-Build on the identity, naming, transforms, hierarchy, and persistence established by earlier phases.
+This phase establishes general runtime capabilities required by chess, immersive sessions, mechanical simulations, and professional training applications.
 
-## World Representation
+## Reusable World and Component Model
 
-- [ ] Define the initial reusable world/entity/component model
+- [ ] Extract reusable world behavior from Sandbox-specific ownership where justified
+- [ ] Define the initial world/entity/component model
 - [ ] Establish stable runtime identity and persistent-reference rules
-- [ ] Move reusable scene behavior out of Sandbox-specific ownership where justified
-- [ ] Preserve naming and local/world transform behavior
+- [ ] Preserve naming, hierarchy, and local/world transform behavior
 - [ ] Define component attachment and lookup
-- [ ] Define world traversal and system-update boundaries
-- [ ] Define ownership and lifetime rules
+- [ ] Define ownership, lifetime, traversal, and system-update boundaries
 - [ ] Separate authored state from transient runtime state
-- [ ] Support creation and destruction outside editor code
-
-## Runtime Integration
-
-- [ ] Render world objects through renderer-facing data
+- [ ] Support runtime creation and destruction independently of editor code
 - [ ] Reconstruct a runtime world from authored scene data
-- [ ] Keep runtime world behavior independent of Dear ImGui
-- [ ] Define how editor commands invoke reusable world mutations
+- [ ] Render runtime world objects through renderer-facing data
 - [ ] Test identity, hierarchy, transforms, components, and lifecycle operations
-- [ ] Preserve the existing editor and showcase workflows
 
-**Milestone:** ForgeSim can represent, update, render, and test a structured world through reusable systems independent of editor code.
+## Standalone Player
+
+- [ ] Create an editor-independent `ForgeSimPlayer` target
+- [ ] Keep Dear ImGui editor systems out of the player dependency graph
+- [ ] Load a packaged project manifest
+- [ ] Load a configured startup scene
+- [ ] Reuse the established fixed-step and rendering lifecycle
+- [ ] Support clean startup, fatal-error reporting, and deterministic shutdown
+- [ ] Preserve the existing editor and Sandbox workflows
+- [ ] Run without access to the source or build checkout
+
+## Runtime Input and Application Logic
+
+- [ ] Define input actions independently of raw devices
+- [ ] Distinguish editor input from player input
+- [ ] Support runtime pointer, keyboard, and controller actions
+- [ ] Establish a bounded application-state interface
+- [ ] Define how project-specific logic consumes world state and requests mutations
+- [ ] Keep application logic testable without rendering or platform input
+- [ ] Provide minimal runtime UI sufficient for application status and connection workflows
+
+## Project Build and Packaging
+
+- [ ] Select and persist a startup scene
+- [ ] Add a **Build → Windows x64** workflow
+- [ ] Collect transitively referenced project assets
+- [ ] Validate missing, external, unsupported, and non-redistributable assets
+- [ ] Copy the prebuilt player and required runtime dependencies
+- [ ] Write packaged runtime configuration
+- [ ] Generate third-party attribution information
+- [ ] Produce a runnable folder and optional ZIP
+- [ ] Prevent packaged projects from depending on the original project location
+- [ ] Validate the output as a standard user on a clean machine
+
+## Initial OpenXR Runtime
+
+- [ ] Integrate an OpenXR loader through an isolated target or dependency boundary
+- [ ] Keep OpenXR types out of Core, world, and application-domain interfaces
+- [ ] Implement instance, system, session, and swapchain lifecycle
+- [ ] Track the headset pose
+- [ ] Render stereo views using OpenXR-supplied view and projection data
+- [ ] Track controller grip and aim poses
+- [ ] Map XR input into platform-neutral runtime actions
+- [ ] Handle session visibility, focus, tracking loss, and shutdown
+- [ ] Preserve the desktop application path
+- [ ] Package and launch a minimal OpenXR scene
+- [ ] Record supported hardware, runtime, and performance expectations
+
+## Scope Boundary
+
+This phase does not require arbitrary user C++ compilation, scripting, a plugin marketplace, a general gameplay framework, multiplayer, voice communication, articulated hands, or mechanical simulation.
+
+The first build workflow packages a reusable player with project data. It does not need to generate a unique engine executable or compile source code from the editor.
+
+**Milestone:** A ForgeSim project can be packaged as a standalone Windows application, and the same runtime foundation can launch both a desktop project and a minimal OpenXR scene without the editor or source checkout.
 
 **Status:** Planned.
 
 ---
 
-# Phase 6 — Physics Foundation
+# Phase 6 — Networking and Networked Chess Showcase
+
+Establish bounded authoritative networking and validate it through a complete human-versus-human chess experience.
+
+## Networking Foundation
+
+- [ ] Evaluate and select an appropriate networking approach or dependency
+- [ ] Isolate transport details from application and domain state
+- [ ] Define stable participant, session, and replicated-object identity
+- [ ] Define a versioned protocol and compatibility handshake
+- [ ] Support hosting and joining a private session
+- [ ] Support LAN and documented direct-connect operation initially
+- [ ] Distinguish reliable state messages from continuously updated transient state
+- [ ] Handle connection, rejection, timeout, and disconnect states
+- [ ] Validate untrusted client input before applying authoritative mutations
+- [ ] Add deterministic protocol and state-synchronization tests
+
+## Engine-Independent Chess Rules
+
+- [ ] Represent board state, pieces, sides, turns, and move history independently of rendering
+- [ ] Validate legal movement and captures
+- [ ] Detect check, checkmate, and stalemate
+- [ ] Support castling, en passant, and promotion
+- [ ] Define match completion and draw behavior within documented scope
+- [ ] Serialize board state and move requests
+- [ ] Test rules without ForgeSim rendering, input, or networking
+- [ ] Exclude AI search, evaluation, and opening-book behavior
+
+## Chess Scene Integration
+
+- [ ] Associate scene objects with board squares and chess pieces
+- [ ] Select pieces through runtime interaction
+- [ ] Highlight legal destinations
+- [ ] Submit move intents to the chess domain
+- [ ] Update piece placement from authoritative chess state
+- [ ] Handle captures and promotion visually
+- [ ] Display turn, connection, check, and match-result status
+- [ ] Complete a local hot-seat match before enabling networking
+
+## Authoritative Networked Match
+
+- [ ] Assign white and black player roles
+- [ ] Have clients submit move requests rather than final board state
+- [ ] Validate turn order and legality on the authoritative host or server
+- [ ] Broadcast accepted moves and authoritative state sequence numbers
+- [ ] Reject invalid, stale, duplicate, and out-of-turn requests
+- [ ] Restore or terminate the match predictably after disconnection
+- [ ] Verify synchronized state between two computers
+- [ ] Package the Chess Showcase through the general ForgeSim build workflow
+- [ ] Record a complete or representative networked match demonstration
+
+## Scope Boundary
+
+This phase does not require a chess AI, matchmaking, user accounts, rankings, chat, spectators, NAT traversal, relay infrastructure, cloud hosting, anti-cheat services, or large-scale multiplayer.
+
+**Milestone:** Two users can run a packaged ForgeSim Chess application, host and join a private session, and play a rules-valid synchronized match through authoritative state updates.
+
+**Status:** Planned.
+
+---
+
+# Phase 7 — Multi-User Simulation and Voice Communication
+
+Extend the deployable runtime, OpenXR, and networking foundations so multiple desktop and immersive participants can occupy the same simulation, communicate by voice, and interact with shared scene and equipment state.
+
+The initial implementation supports bounded private sessions. It provides reusable infrastructure for collaborative simulation and training without introducing complete procedure authoring or large-scale public multiplayer.
+
+## Participant Presence
+
+- [ ] Host and join a private simulation session
+- [ ] Support a documented address, invitation, or session-code workflow
+- [ ] Represent each participant with a stable session identity and display name
+- [ ] Represent participant roles independently of rendering and transport details
+- [ ] Synchronize desktop participant transforms where applicable
+- [ ] Synchronize headset and controller poses for immersive participants
+- [ ] Display an initial participant representation appropriate to desktop and immersive clients
+- [ ] Interpolate remote pose updates within documented latency limits
+- [ ] Handle joining, leaving, temporary connection loss, and stale participants
+- [ ] Support seated and standing configurations
+- [ ] Preserve desktop participation as a supported accessibility and fallback path
+
+## Voice Communication
+
+- [ ] Evaluate and integrate an established real-time voice solution
+- [ ] Keep voice-provider details behind a ForgeSim-owned boundary
+- [ ] Support microphone selection and input-level indication
+- [ ] Support mute and push-to-talk
+- [ ] Support spatial voice for normal conversation
+- [ ] Provide speaking indicators and per-participant volume controls
+- [ ] Handle audio-device loss and reconnection
+- [ ] Use appropriate echo cancellation and noise suppression
+- [ ] Avoid recording or retaining voice by default
+- [ ] Document third-party processing, privacy, and operational requirements
+
+## Session Roles and Controls
+
+- [ ] Define host, instructor, operator, observer, and participant roles
+- [ ] Admit participants and lock or unlock a private session
+- [ ] Assign and revoke session roles
+- [ ] Authorize equipment and scene operations according to role
+- [ ] Allow instructors to observe relevant participant and equipment state
+- [ ] Support instructor broadcast and configurable voice-channel policies
+- [ ] Mute, remove, or locally block participants
+- [ ] Prevent unauthorized participants from mutating shared state
+- [ ] Make microphone transmission and any recording state unambiguous
+- [ ] Keep session administration independent of future training-procedure logic
+
+## Shared Scene and Equipment State
+
+- [ ] Provide an authoritative initial snapshot for late-joining participants
+- [ ] Synchronize a bounded set of shared scene objects and equipment controls
+- [ ] Define ownership or authority for simultaneous interaction
+- [ ] Resolve competing requests predictably
+- [ ] Replicate accepted control and equipment-state changes
+- [ ] Recover or release interaction authority after disconnects
+- [ ] Keep application- and equipment-specific behavior outside networking infrastructure
+- [ ] Preserve domain validation instead of trusting client-provided final state
+
+## Validation, Safety, and Accessibility
+
+- [ ] Validate a session with multiple remote desktop and immersive participants
+- [ ] Have at least two participants observe and operate the same supported equipment state
+- [ ] Verify an instructor can observe the session and communicate with operators
+- [ ] Measure pose, audio, and rendering performance
+- [ ] Test host departure, participant disconnect, and device failure
+- [ ] Provide immediate personal mute and exit controls
+- [ ] Establish clear consent before any session recording
+- [ ] Define the initial policy for minors before supporting their participation
+- [ ] Document supported headsets, desktop fallback, room limits, and known limitations
+
+## Scope Boundary
+
+This phase does not require public matchmaking, persistent social accounts, full-body avatars, generalized inverse kinematics, large public sessions, mobile clients, browser clients, complete physics replication, or production-scale hosted services.
+
+Internet-wide room discovery, NAT traversal, relay services, hosted authoritative servers, and scalable voice infrastructure require separate deployment and operational decisions. A development prototype must not be described as seamless public internet multiplayer until those capabilities are verified.
+
+Complete training procedures, assessment, telemetry, and instructor-authored scenarios remain responsibilities of Phase 16. This phase establishes the shared-session capabilities those systems can later consume.
+
+**Milestone:** Multiple desktop and immersive participants can join the same private ForgeSim simulation, communicate through voice, observe one another, and operate supported shared scene or equipment state under defined host, instructor, and operator permissions.
+
+**Status:** Planned.
+
+---
+
+# Phase 8 — Physics Foundation
 
 ## Physics Integration
 
@@ -462,16 +681,16 @@ Build on the identity, naming, transforms, hierarchy, and persistence establishe
 
 ---
 
-# Phase 7 — Interaction and Control Foundation
+# Phase 9 — Interaction and Control Foundation
 
 ## Input and Interaction Model
 
-- [ ] Define input actions independently of raw devices
+- [ ] Extend platform-neutral input actions for simulation interaction
 - [ ] Define interaction sources, intents, targets, and affordances
 - [ ] Implement desktop object targeting
 - [ ] Implement grabbing and releasing
 - [ ] Implement constrained manipulation
-- [ ] Identify interaction sources independently so multiple hands can be supported later
+- [ ] Identify interaction sources independently so desktop pointers, controllers, and multiple hands can coexist
 - [ ] Separate interaction requests from validated world mutations
 
 ## Interactive Controls
@@ -483,135 +702,77 @@ Build on the identity, naming, transforms, hierarchy, and persistence establishe
 - [ ] Support desktop manipulation through device-independent operations
 - [ ] Test control behavior independently of input devices and rendering
 
-## Tools
+## Tools and Feedback
 
 - [ ] Define tool capabilities and compatible targets
 - [ ] Implement tool pickup and positioning
 - [ ] Implement at least two distinct tool actions
-- [ ] Provide interaction highlighting and feedback
-- [ ] Add interaction-state debugging
-- [ ] Inspect supported interaction and tool properties
-- [ ] Test interactions without Dear ImGui dependencies
-
-## Interaction Targeting and Highlighting
-
 - [ ] Identify the current interaction target independently of editor selection
 - [ ] Define available, targeted, engaged, and unavailable interaction states
 - [ ] Highlight the relevant control or movable part
-- [ ] Distinguish interaction highlighting from editor selection highlighting
-- [ ] Provide feedback for unavailable actions and explain the reason where useful
-- [ ] Resolve overlapping targets predictably
-- [ ] Clear feedback when targets are removed or become unavailable
-- [ ] Expose interaction state to rendering without introducing UI dependencies
-- [ ] Test targeting and state transitions independently of rendering
+- [ ] Explain unavailable actions where useful
+- [ ] Add interaction-state debugging
+- [ ] Test interactions without Dear ImGui dependencies
 
-**Milestone:** A user can inspect, grab, manipulate, and operate tools on compatible objects using a desktop interaction harness.
+**Milestone:** A user can inspect, grab, manipulate, and operate tools on compatible objects using a desktop interaction harness shared with later immersive interaction.
 
 **Status:** Planned.
 
 ---
 
-# Phase 8 — VR Hands and Interactive Controls Showcase
+# Phase 10 — VR Hands and Interactive Controls Showcase
 
-Introduce VR as soon as the initial desktop interaction model is usable.
-
-Use a compact industrial control panel to validate headset rendering,
-tracked input, world scale, and shared desktop/VR interaction behavior.
-
-## VR Runtime and Rendering
-
-- [ ] Integrate an OpenXR-based VR runtime
-- [ ] Isolate XR dependencies from world and interaction logic
-- [ ] Implement session lifecycle and headset tracking
-- [ ] Render each eye using its supplied view and projection
-- [ ] Integrate XR frame timing and frame submission
-- [ ] Handle session visibility, focus, and tracking changes
-- [ ] Preserve the desktop application path
-- [ ] Establish an explicit performance target for the test headset
+Build advanced immersive interaction on the OpenXR runtime and shared interaction model established earlier.
 
 ## Articulated Hands and Direct Interaction
 
 - [ ] Load a suitable licensed hand mesh and skeleton
-- [ ] Implement the joint transforms and mesh deformation needed to render articulated hands
-- [ ] Keep initial hand posing narrowly scoped without requiring a general animation editor
+- [ ] Implement the joint transforms and mesh deformation required for articulated hands
 - [ ] Track controller grip and aim poses
-- [ ] Display articulated virtual hands
-- [ ] Drive finger poses from available controller inputs
+- [ ] Drive bounded finger poses from available controller inputs
 - [ ] Define open, pointing, pressing, and gripping poses
 - [ ] Map hand interaction into the shared interaction model
 - [ ] Support proximity targeting and interactable highlighting
 - [ ] Press buttons through fingertip contact
 - [ ] Grab and move constrained switches and levers
 - [ ] Grip and rotate knobs and valve handwheels
-- [ ] Apply authored hand alignment and grasp poses to controls
-- [ ] Release controls reliably when input or tracking is lost
-- [ ] Provide visual and haptic interaction feedback
-- [ ] Prevent conflicting simultaneous manipulation
+- [ ] Apply authored hand alignment and grasp poses
+- [ ] Release controls safely when input or tracking is lost
+- [ ] Provide visual and haptic feedback
 - [ ] Retain controller-ray interaction as a fallback
 
 ## Basic Tool Interaction
 
 - [ ] Grab, carry, release, and place one handheld tool
-- [ ] Apply an authored hand grip pose to the tool
-- [ ] Identify and highlight compatible tool targets
-- [ ] Engage and disengage a tool at a compatible interaction point
+- [ ] Apply an authored hand grip pose
+- [ ] Identify and highlight compatible targets
+- [ ] Engage and disengage the tool at a compatible interaction point
 - [ ] Use a bounded alignment or snapping guide
-- [ ] Perform one tool action that changes the target's state
-- [ ] Provide visual feedback for alignment, engagement, and completion
-- [ ] Recover safely from release, tracking loss, or interrupted interaction
+- [ ] Perform one tool action that changes validated target state
 - [ ] Support the same tool operation through the desktop interaction path
-
-## Hand and Tool Feedback
-
-- [ ] Highlight controls targeted by a hand or controller ray
-- [ ] Distinguish hover feedback from active manipulation
-- [ ] Track interaction targets independently for each hand
-- [ ] Resolve conflicting attempts to manipulate the same target
-- [ ] Highlight compatible targets while holding a tool
-- [ ] Show tool alignment, engagement, and completion feedback
-- [ ] Keep feedback understandable without relying solely on color
-- [ ] Clear transient interaction state after tracking loss or session interruption
 
 ## Industrial Controls Showcase
 
 - [ ] Prepare independently movable control parts and authored pivots
-- [ ] Adapt the existing button, toggle, lever, and rotary-control behaviors to hand input
-- [ ] Connect controls to visible indicators or simple scene behavior
+- [ ] Adapt button, toggle, lever, and rotary-control behavior to hand input
+- [ ] Connect controls to visible indicators or scene behavior
 - [ ] Use the same control state and operations on desktop and in VR
-- [ ] Validate panel dimensions, reachability, and tracking-space alignment
-- [ ] Provide a repeatable demonstration setup
-
-## Validation and Diagnostics
-
-- [ ] Test control behavior independently of XR hardware
-- [ ] Inspect interaction targets, control values, and active manipulators
-- [ ] Measure frame timing on the target headset
-- [ ] Verify safe behavior when tracking or session focus is lost
-- [ ] Document supported hardware, runtime, bindings, and limitations
+- [ ] Validate dimensions, reachability, tracking-space alignment, and performance
+- [ ] Test control behavior independently of XR hardware where practical
 
 ## Scope Boundary
 
-This phase includes articulated hands, direct interaction with industrial
-controls, and one handheld tool used at a compatible target.
+Initial hands may use controller-driven finger poses and authored grasp alignment. Full physical finger simulation, generalized grasp solving, advanced two-handed tools, and complete mechanical disassembly remain later work.
 
-Initial hands may use controller-driven finger poses and authored grasp
-alignment. Tool engagement may use bounded snapping or alignment guides.
+Optical hand tracking must be explicitly included and validated if controller-free interaction is required.
 
-Full physical finger simulation, generalized grasp solving, advanced
-two-handed tools, and complete mechanical disassembly remain later work.
-
-Optical hand tracking must be explicitly included and validated if
-controller-free interaction is required.
-
-**Milestone:** A user can operate industrial controls with articulated
-hands in VR, pick up a handheld tool, engage it with a compatible target,
-and perform one meaningful tool action.
+**Milestone:** A user can operate industrial controls with articulated hands in VR, pick up a handheld tool, engage it with a compatible target, and perform one meaningful tool action.
 
 **Status:** Planned.
 
 ---
 
-# Phase 9 — Mechanical Parts and Assemblies
+# Phase 11 — Mechanical Parts and Assemblies
 
 ## Mechanical Data Model
 
@@ -640,7 +801,6 @@ and perform one meaningful tool action.
 - [ ] Validate assembly completeness and compatibility
 - [ ] Visualize attachment points, connections, and assembly state
 - [ ] Inspect and author supported assembly properties
-- [ ] Add mechanical authoring commands where appropriate
 - [ ] Keep runtime domain operations distinct from editor undo/redo commands
 - [ ] Test assembly operations independently of editor and UI code
 
@@ -650,9 +810,9 @@ and perform one meaningful tool action.
 
 ---
 
-# Phase 10 — Project Assets and Mechanical Persistence
+# Phase 12 — Project Assets and Mechanical Persistence
 
-Extend the existing versioned scene-document foundation to support reusable asset identity and mechanically meaningful authored data.
+Extend the versioned project and scene foundation to support reusable asset identity and mechanically meaningful authored data.
 
 ## Persistence Model
 
@@ -661,28 +821,27 @@ Extend the existing versioned scene-document foundation to support reusable asse
 - [ ] Serialize supported components and authored properties
 - [ ] Serialize part definitions, assemblies, and connections
 - [ ] Define authored mechanical state separately from saved runtime progress
-- [ ] Keep transient renderer and physics resources out of authored documents
+- [ ] Keep transient renderer, physics, network, and XR resources out of authored documents
 - [ ] Extend round-trip serialization and validation tests
 - [ ] Report unresolved references and incompatible data clearly
 
 ## Projects and Assets
 
-- [ ] Define project asset organization and reference-resolution rules
-- [ ] Establish asset identifiers and handles
+- [ ] Establish durable asset identifiers and handles where path references are insufficient
 - [ ] Integrate mesh and texture loading with asset identifiers and handles
 - [ ] Implement asset-managed material and part-definition loading
 - [ ] Reconstruct runtime rendering resources from persistent asset references
 - [ ] Distinguish source assets, imported data, and runtime resources
 - [ ] Save and load the mechanic test scene
-- [ ] Verify project relocation behavior within the supported reference model
+- [ ] Preserve supported project relocation behavior
 
-**Milestone:** A project containing a mechanical assembly can be saved, closed, reopened, and reconstructed reliably through persistent asset and mechanical references.
+**Milestone:** A project containing a mechanical assembly can be saved, closed, reopened, relocated, and reconstructed reliably through persistent asset and mechanical references.
 
 **Status:** Planned.
 
 ---
 
-# Phase 11 — Mechanic-Simulator Vertical Slice
+# Phase 13 — Mechanic-Simulator Vertical Slice
 
 Develop a compact authored machine or subsystem that demonstrates the shared engine foundation.
 
@@ -705,6 +864,7 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 - [ ] Include automated validation of the completed assembly
 - [ ] Include debugging views for mechanical and interaction state
 - [ ] Profile the complete vertical slice
+- [ ] Package the experience through the standalone build workflow
 - [ ] Reuse the visual presentation standards established by Phase 3
 
 **Milestone:** ForgeSim delivers a cohesive desktop mechanic-simulator experience rather than a collection of isolated engine demonstrations.
@@ -713,7 +873,7 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 
 ---
 
-# Phase 12 — Advanced VR Manipulation and Tools
+# Phase 14 — Advanced VR Manipulation and Mechanical Tools
 
 ## Advanced Hands and Grasping
 
@@ -731,32 +891,15 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 - [ ] Resolve competing manipulation requests predictably
 - [ ] Support two-handed tools where required by the vertical slice
 
-## Validation and Usability
-
-- [ ] Complete the selected repair workflow in VR
-- [ ] Validate reachability, comfort, precision, and interaction reliability
-- [ ] Measure performance during representative repair operations
-- [ ] Keep essential feedback understandable without controller haptics
-- [ ] Preserve desktop interaction as a development and accessibility harness
-- [ ] Preserve desktop interaction as a development and accessibility harness
-
 ## Tools and Mechanical Operations
 
 - [ ] Extend basic tool interaction to the tools required by the selected repair
-- [ ] Support repeated tool motions and regripping where required
 - [ ] Coordinate tool movement with fastening, removal, and installation rules
 - [ ] Remove, carry, position, and install mechanically meaningful parts
-- [ ] Preserve reliable tool engagement during supported constrained motion
 - [ ] Complete multi-step tool operations with clear progress and completion feedback
-
-## Contextual Interaction Feedback
-
-- [ ] Extend existing highlighting to multi-step repair operations
-- [ ] Identify the active tool target and supporting-hand target
-- [ ] Distinguish alignment, engagement, operation progress, and completion
-- [ ] Explain operations blocked by mechanical state
-- [ ] Keep highlights readable without obscuring small parts or tool contact points
-- [ ] Support optional instructional guidance separately from mechanical validity
+- [ ] Complete the selected repair workflow in VR
+- [ ] Validate reachability, comfort, precision, reliability, and performance
+- [ ] Preserve desktop interaction as a development and accessibility harness
 
 **Milestone:** The mechanic vertical slice can be completed in VR using articulated hands and physically credible tool interaction.
 
@@ -764,7 +907,7 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 
 ---
 
-# Phase 13 — Functional Networks and Player Construction
+# Phase 15 — Functional Networks and Player Construction
 
 ## Functional Networks
 
@@ -791,7 +934,7 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 
 ---
 
-# Phase 14 — Scenario, Training, and Validation Layer
+# Phase 16 — Scenario, Training, and Validation Layer
 
 ## Scenario Runtime
 
@@ -808,42 +951,46 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 - [ ] Evaluate required steps, ordering, and allowed deviations
 - [ ] Record performance events and outcomes
 - [ ] Provide instructor-facing state inspection where appropriate
+- [ ] Reuse multi-user roles where instructor and trainee participation is required
 
 ## Headless Validation
 
-- [ ] Run supported world and scenario logic without GLFW, OpenGL, or Dear ImGui
+- [ ] Run supported world and scenario logic without GLFW, OpenGL, OpenXR, networking, or Dear ImGui
 - [ ] Validate scenes, assemblies, and scenarios automatically
 - [ ] Produce machine-readable validation results
 - [ ] Add regression tests for representative workflows
 
-**Milestone:** The same mechanical foundation supports an authored professional-training workflow with fault injection, assessment, telemetry, and automated validation.
+**Milestone:** The same mechanical foundation supports an authored professional-training workflow with fault injection, assessment, telemetry, multi-user instruction where appropriate, and automated validation.
 
 **Status:** Planned.
 
 ---
 
-# Phase 15 — Portfolio Release
+# Phase 17 — Portfolio Release and 1.0 Readiness
 
 ## Product Polish
 
-- [ ] Stabilize the desktop mechanic vertical slice
-- [ ] Stabilize the VR version where supported
-- [ ] Improve usability and presentation
-- [ ] Complete performance and reliability passes
-- [ ] Package a reproducible demonstration build
+- [ ] Stabilize the editor and standalone desktop runtime
+- [ ] Stabilize supported OpenXR workflows
+- [ ] Stabilize the mechanic-simulator vertical slice
+- [ ] Complete performance, reliability, and clean-machine validation
+- [ ] Define project-format, package-format, and protocol compatibility policies
+- [ ] Package reproducible editor and demonstration builds
+- [ ] Decide whether the verified state satisfies the documented 1.0 criteria
 
 ## Supporting Material
 
-- [ ] Refresh showcase and mechanical-interaction screenshots
+- [ ] Refresh rendering, chess, immersive-session, and mechanical screenshots
 - [ ] Publish architecture and dependency diagrams
 - [ ] Write a technical overview
-- [ ] Record a demo video
-- [ ] Verify build and demonstration instructions
+- [ ] Record an engine overview video
+- [ ] Record the mechanic-simulator demonstration
+- [ ] Verify build, authoring, packaging, and demonstration instructions
 - [ ] Prepare a portfolio description
 - [ ] Document automated tests and validation results
 - [ ] Document third-party dependencies and demonstration-asset requirements
 
-**Milestone:** ForgeSim can be presented as a cohesive systems-oriented engine supporting a polished mechanic game experience and a credible path toward professional simulation.
+**Milestone:** ForgeSim can be presented as a cohesive systems-oriented engine supporting authored scenes, standalone applications, bounded networking, immersive interaction, a polished mechanic experience, and a credible path toward professional simulation deployment.
 
 **Status:** Planned.
 
@@ -851,7 +998,7 @@ Develop a compact authored machine or subsystem that demonstrates the shared eng
 
 # Long-Term Expansion
 
-These capabilities are part of ForgeSim's intended direction but are not commitments for the first portfolio release.
+These capabilities are part of ForgeSim's intended direction but are not commitments for the first portfolio or 1.0 release.
 
 ## Larger Mechanical and Systemic Games
 
@@ -864,15 +1011,19 @@ These capabilities are part of ForgeSim's intended direction but are not commitm
 - Simulation relevance, sleeping, and level-of-detail strategies
 - Sharing or importing player-built creations
 
-## Multiplayer
+## Advanced Multiplayer and Immersive Sessions
 
-- Authoritative session model
-- Stable network identity
-- Input, command, and state replication
+- Hosted authoritative infrastructure
+- NAT traversal and relay services
+- Secure identity and invitations
+- Reconnection and session migration
 - Physics ownership and synchronization
-- Cooperative construction and operation
-- Instructor and trainee roles
-- Session recording and review
+- Cooperative construction and machine operation
+- Larger participant counts
+- Instructor and trainee roles across distributed sessions
+- Session recording and review with explicit consent
+- Live captions and expanded accessibility
+- Browser or mobile participation where justified
 
 ## Rendering and Presentation
 
@@ -902,9 +1053,9 @@ These capabilities are part of ForgeSim's intended direction but are not commitm
 - Scripting or project-level behavior extension
 - Plugin or extension model
 - Data-oriented optimizations where profiling justifies them
-- Production asset browser and asset database
+- Production asset database
 - Incremental asset processing and caching
-- Visual logic and network editors
+- Visual logic and functional-network editors
 - Node-based VFX authoring
 - Expanded profiling interface
 - Custom editor extensions
@@ -913,12 +1064,15 @@ These capabilities are part of ForgeSim's intended direction but are not commitm
 
 # Explicit Non-Goals for the Initial Roadmap
 
-- Competing feature-for-feature with Unreal Engine, Unity, or another mature general-purpose engine
+- Competing feature-for-feature with Unreal Engine, Unity, Godot, or a mature large-scale multiplayer platform
 - Supporting every genre of game or simulation
+- Building a general-purpose user-generated-world platform
 - Building a complete vehicle-construction sandbox before validating a small assembly
 - Simulating every mechanical behavior exclusively through rigid-body physics
 - Providing every functional network type in the first release
-- Shipping production multiplayer before the single-user mechanical foundation is proven
+- Shipping large-scale public multiplayer, matchmaking, or social infrastructure as part of the initial networking work
+- Building a chess AI, ranking service, or competitive chess platform
+- Requiring advanced articulated-hand interaction before validating basic OpenXR operation
 - Designing a backend-independent renderer without a concrete second-backend requirement
 - Introducing major dependencies or abstractions solely for hypothetical future needs
 - Requiring production-scale asset streaming or rendering infrastructure to complete the visual showcases
@@ -933,13 +1087,14 @@ Development should prioritize systems that demonstrate expertise in:
 2. Real-time engine and simulation architecture
 3. Graphics and physics programming
 4. Mechanical and systems modeling
-5. VR and interaction programming
-6. Tools and editor development
-7. Testable, data-driven software design
-8. Performance-conscious development
+5. Desktop, VR, and interaction programming
+6. Networked state and multi-user simulation
+7. Tools and editor development
+8. Testable, data-driven software design
+9. Performance-conscious development
 
-Visual quality is an explicit engineering outcome during Phase 3. Showcase work should produce reusable rendering capabilities, documented asset workflows, and measurable results.
+Visual quality remains an explicit engineering outcome. Showcase work should produce reusable rendering capabilities, documented asset workflows, and measurable results.
 
-Later phases should build on that foundation while maintaining a clear path toward the mechanically interactive vertical slice.
+Standalone packaging and networked chess are bounded validation applications. Multi-user and voice capabilities support collaborative simulation and training. These efforts must strengthen reusable runtime systems without displacing the mechanically interactive vertical slice as ForgeSim's central long-term demonstration.
 
 A smaller number of polished, interoperable systems is preferable to a larger number of incomplete features.
