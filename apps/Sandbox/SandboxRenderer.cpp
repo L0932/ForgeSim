@@ -1775,8 +1775,9 @@ namespace ForgeSim::Sandbox
                 try
                 {
                     const auto gridView = Renderer::CreateAdaptiveGridView(*layout, view, cameraPosition);
+                    const auto gridProjection = Renderer::CreateAdaptiveGridProjection(*layout, projection, cameraPosition);
                     for (std::size_t index=0;index<layers.size();++index)
-                        layers[index]->RenderUploaded(gridView, projection,
+                        layers[index]->RenderUploaded(gridView, gridProjection,
                             {.opacity=opacity[index],.gridSpacing=static_cast<float>(spacing[index]),
                                 .viewportHeight=static_cast<float>(logicalHeight),.gridFade=fade});
                 }

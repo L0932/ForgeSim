@@ -52,3 +52,21 @@ On Windows, in Debug and Release:
 
 Manipulation snapping, rotated planes, user grid presets, and procedural infinite
 shading remain out of scope.
+
+## Grid depth range and extended coverage
+
+The grid has its own perspective depth range. Its near plane decreases with
+camera height above Y=0, and its far plane covers the visible faded patch. The
+scene camera, saved clips, meshes, picking and shadows retain their original
+projection. Drawing still does not write depth, so grid-only clipping cannot
+occlude scene objects.
+
+Coverage extends three times farther than the initial implementation; the radial
+fade is wider and gentler. The line budget remains capped at 2048 intervals on
+each side (16388 vertices across all four disjoint layers). Ordinary views may
+have more lines, while cached geometry, uniform-only fades and four draw calls
+remain unchanged. This is additional line work rather than a free distance change;
+Windows frame-time comparison remains part of visual validation.
+
+Check close ground inspection above/below Y=0, startup horizon extent, and scenes
+with deliberately short saved clips. Mesh clipping must stay unchanged.

@@ -1,5 +1,6 @@
 #include <ForgeSim/Renderer/AdaptiveGrid.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/ext/matrix_clip_space.hpp>
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -142,6 +143,36 @@ namespace
         }
     }
 
+    void TestGridDepthRange()
+    {
+        const auto projection = glm::perspective(glm::radians(45.0f),2.0f,.1f,1000.0f);
+        const auto original = projection;
+        for (const float altitude : {.00001f,.001f,.01f})
+        {
+            const glm::vec3 camera{0,altitude,0};
+            const auto layout=*Layout(camera);
+            const auto gridProjection=CreateAdaptiveGridProjection(layout,projection,camera);
+            const auto sceneClip=projection*glm::vec4{0,0,-altitude,1};
+            const auto gridClip=gridProjection*glm::vec4{0,0,-altitude,1};
+            Require(sceneClip.z < -sceneClip.w && gridClip.z >= -gridClip.w && gridClip.z <= gridClip.w,
+                "Grid near range must retain the ground when the scene camera clips it");
+            Require(gridProjection[0]==projection[0] && gridProjection[1]==projection[1],
+                "Grid clipping changes must preserve XY projection and alignment");
+        }
+        const auto shortProjection=glm::perspective(glm::radians(45.0f),2.0f,.1f,.5f);
+        const auto layout=*Layout({0,1,0});
+        const auto extended=CreateAdaptiveGridProjection(layout,shortProjection,{0,1,0});
+        const auto clip=extended*glm::vec4{0,0,-1,1};
+        Require(clip.z<=clip.w && clip.z>=-clip.w,"Grid far range must be independent of a short model camera");
+        Require(projection==original,"Grid clipping must never mutate the scene projection");
+        const auto startup=CalculateAdaptiveGridLayout({6,4,6},glm::normalize(glm::vec3{-6,-4,-6}),2.414213562,3,428);
+        Require(startup && startup->fadeDistance>30 && startup->halfLineCount<=2048,
+            "Startup grid must reach farther without increasing the existing vertex cap");
+        const auto budget=CreateAdaptiveGridLines(*startup).size();
+        Require(budget<=16388,"Extended coverage must retain the bounded vertex budget");
+        std::cout<<"Startup grid: fade radius="<<startup->fadeDistance<<" m; vertices="<<budget<<" (cap 16388)\n";
+    }
+
     void TestInvalidViews()
     {
         const auto nan=std::numeric_limits<float>::quiet_NaN();
@@ -164,7 +195,7 @@ namespace
 }
 int main()
 {
-    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestInvalidViews(); }
+    try { TestScaleSelection();TestSnappingAndAxes();TestProjectionAndPrecision();TestContinuousLevels();TestGridDepthRange();TestInvalidViews(); }
     catch(const std::exception& error) { std::cerr<<error.what()<<'\n';return 1; }
     std::cout<<"Adaptive grid spacing, snapping, axes, precision and invalid-view tests passed\n";
 }

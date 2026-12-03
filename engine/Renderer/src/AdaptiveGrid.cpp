@@ -60,12 +60,12 @@ namespace ForgeSim::Renderer
         AdaptiveGridLayout result;
         result.spacing = spacing;
         result.transition = static_cast<float>(std::clamp(level - exponent, 0.0, 1.0));
-        result.fadeDistance = std::clamp(verticalSpan * std::max(1.0, aspectRatio) * .65, 1e-6, 1e30);
+        result.fadeDistance = std::clamp(verticalSpan * std::max(1.0, aspectRatio) * 1.75, 1e-6, 1e30);
         result.fadeCenterX = center.x;
         result.fadeCenterZ = center.z;
         result.centerLineX = snap(centerX, previous ? previous->centerLineX : 0);
         result.centerLineZ = snap(centerZ, previous ? previous->centerLineZ : 0);
-        const double halfCount = std::ceil(verticalSpan * std::max(1.0, aspectRatio) / spacing) + 20;
+        const double halfCount = std::ceil(3 * verticalSpan * std::max(1.0, aspectRatio) / spacing) + 20;
         result.halfLineCount = static_cast<int>(std::clamp(halfCount, 40.0, 2048.0));
         // Round up in blocks so small view changes do not repeatedly rebuild geometry.
         result.halfLineCount = std::min(2048, ((result.halfLineCount + 19) / 20) * 20);
@@ -73,6 +73,10 @@ namespace ForgeSim::Renderer
             previous->halfLineCount >= result.halfLineCount &&
             previous->halfLineCount <= result.halfLineCount + 40)
             result.halfLineCount = previous->halfLineCount;
+        // Preserve the existing vertex cap, fading before the finite patch edge even
+        // when an extreme aspect/spacing combination reaches that budget.
+        result.fadeDistance = std::min(result.fadeDistance,
+            result.halfLineCount * result.spacing * .75);
         return result;
     }
 
@@ -123,6 +127,33 @@ namespace ForgeSim::Renderer
             }
         }
         return vertices;
+    }
+
+    glm::mat4 CreateAdaptiveGridProjection(const AdaptiveGridLayout& layout,
+        const glm::mat4& sceneProjection, const glm::vec3& cameraPosition)
+    {
+        if (!Valid(layout) || !Finite(cameraPosition) || !std::isfinite(layout.fadeDistance) ||
+            layout.fadeDistance <= 0)
+            throw std::invalid_argument("Invalid adaptive grid projection.");
+        // The current camera uses the conventional OpenGL perspective matrix.
+        if (sceneProjection[2][3] != -1 || sceneProjection[3][3] != 0)
+            return sceneProjection;
+        const double a = sceneProjection[2][2], b = sceneProjection[3][2];
+        const double sceneNear = b / (a - 1);
+        const double sceneFar = a == -1 ? 0 : b / (a + 1);
+        if (!std::isfinite(sceneNear) || sceneNear <= 0) return sceneProjection;
+        const double nearPlane = std::min(sceneNear,
+            std::clamp(std::abs(static_cast<double>(cameraPosition.y)) * .02, 1e-8, .05));
+        const double dx = layout.fadeCenterX - cameraPosition.x;
+        const double dz = layout.fadeCenterZ - cameraPosition.z;
+        const double coverage = (std::hypot(dx,dz) + std::abs(static_cast<double>(cameraPosition.y)) +
+            layout.fadeDistance) * 2;
+        const double farPlane = std::max({std::isfinite(sceneFar) ? sceneFar : 0,
+            coverage, nearPlane * 100});
+        glm::mat4 result = sceneProjection;
+        result[2][2] = static_cast<float>(-(farPlane + nearPlane) / (farPlane - nearPlane));
+        result[3][2] = static_cast<float>(-2 * farPlane * nearPlane / (farPlane - nearPlane));
+        return result;
     }
 
     glm::mat4 CreateAdaptiveGridView(const AdaptiveGridLayout& layout,

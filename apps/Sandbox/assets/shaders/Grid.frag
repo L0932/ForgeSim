@@ -25,7 +25,7 @@ void main()
     if (uGridFade.z > 0.0)
     {
         float radius = length(vLocalPosition.xz - uGridFade.xy) / uGridFade.z;
-        alpha *= 1.0 - smoothstep(0.55, 1.0, radius);
+        alpha *= 1.0 - smoothstep(0.15, 1.0, radius);
     }
     if (alpha <= 0.001) discard;
     fragColor = vec4(vColor, alpha);

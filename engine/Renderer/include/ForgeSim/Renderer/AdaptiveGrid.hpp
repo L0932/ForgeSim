@@ -38,6 +38,9 @@ namespace ForgeSim::Renderer
     // Vertices are local to the snapped grid anchor, avoiding world-coordinate jitter.
     [[nodiscard]] std::vector<DebugLineVertex> CreateAdaptiveGridLines(const AdaptiveGridLayout& layout,
         GridLineLayer layer = GridLineLayer::All);
+    // Grid-only depth range; does not change the scene camera or mesh projection.
+    [[nodiscard]] glm::mat4 CreateAdaptiveGridProjection(const AdaptiveGridLayout& layout,
+        const glm::mat4& sceneProjection, const glm::vec3& cameraPosition);
     [[nodiscard]] glm::mat4 CreateAdaptiveGridView(const AdaptiveGridLayout& layout,
         const glm::mat4& view, const glm::vec3& cameraPosition);
 }
