@@ -33,9 +33,12 @@ namespace ForgeSim::Assets
         std::optional<std::filesystem::path> createdDirectory;
     };
 
+    enum class ModelCopyMode { ReuseProjectAsset, IndependentCopy };
+
     [[nodiscard]] ModelAssetCopy CopyModelAssets(
         const std::filesystem::path& model,
-        const std::filesystem::path& projectRoot);
+        const std::filesystem::path& projectRoot,
+        ModelCopyMode mode = ModelCopyMode::ReuseProjectAsset);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.

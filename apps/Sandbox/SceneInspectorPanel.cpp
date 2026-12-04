@@ -280,15 +280,33 @@ namespace ForgeSim::Sandbox
                 ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_TextLink), "%s", ModelLinkLabel(status));
             else
                 ImGui::TextUnformatted(ModelLinkLabel(status));
-            ImGui::TextWrapped("Source: %s", object->modelPath.c_str());
+            ImGui::TextWrapped(object->detachedModel ? "Model copy: %s" : "Source: %s", object->modelPath.c_str());
             ImGui::BeginDisabled(!context.revealSource || status == ModelLinkStatus::Missing);
             if (ImGui::Button("Reveal in Asset Browser")) context.revealSource(object->modelPath);
             ImGui::EndDisabled();
             DrawSourceOverrideWarning(*object);
+            if (context.detachModel && count == 1 &&
+                (status == ModelLinkStatus::Linked || status == ModelLinkStatus::Overridden))
+            {
+                if (ImGui::Button("Detach model")) ImGui::OpenPopup("Detach model?");
+                if (ImGui::BeginPopupModal("Detach model?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+                {
+                    ImGui::TextUnformatted("Create an independent project copy of this model and its dependencies?");
+                    ImGui::TextUnformatted("This instance keeps its current edits and stops following the original asset.");
+                    if (ImGui::Button("Detach"))
+                    {
+                        context.detachModel(object->id);
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+                    ImGui::EndPopup();
+                }
+            }
             if (context.transformEditor && context.materials.asset && context.materials.asset->sourceRevision &&
                 (object->unresolvedSourceOverrides || !object->nodeOverrides.empty() || !object->displacement.empty()))
             {
-                if (ImGui::Button("Revert all source overrides"))
+                if (ImGui::Button(object->detachedModel ? "Revert all model overrides" : "Revert all source overrides"))
                     static_cast<void>(context.transformEditor->RevertModelOverrides(
                         *object, *context.materials.asset->sourceRevision));
                 ImGui::SetItemTooltip("Restore source node transforms and material displacement for this instance. Undo restores the stored overrides.");

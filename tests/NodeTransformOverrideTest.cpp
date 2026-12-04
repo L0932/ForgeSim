@@ -174,6 +174,43 @@ namespace
             "Undo restores the suspended edit without applying it to current geometry");
     }
 
+    void DetachedModelReplacement()
+    {
+        SandboxScene scene;
+        auto& object = scene.Objects().front();
+        object.modelPath = "models/Helmet/Helmet.gltf";
+        object.sourceRevision = 42;
+        Transform offset;
+        offset.scale = {2, 2, 2};
+        object.nodeOverrides[1] = offset;
+        const auto id = object.id;
+        scene.SetObjectVisible(id, false);
+        SceneSelection selection;
+        selection.SelectObject(id);
+        auto detached = object;
+        detached.modelPath = "models/Helmet_1/Helmet.gltf";
+        detached.detachedModel = true;
+        ObjectBatchEdit edit;
+        edit.beforeSelection = selection;
+        edit.afterSelection = selection;
+        edit.edits.emplace_back(ObjectRemovalEdit{object, 0, false});
+        edit.edits.emplace_back(ObjectCreationEdit{detached, 0, false});
+        SceneEditHistory history;
+        Require(history.ApplyObjectBatch(scene, std::move(edit), &selection), "Detach replaces the same instance");
+        const auto saved = DeserializeSceneDocument(SerializeSceneDocument(scene.ToDocument()));
+        SandboxScene reopened(saved);
+        const auto& restored = *reopened.FindObject(id);
+        Require(GetModelLinkStatus(restored, true) == ModelLinkStatus::Detached &&
+            restored.modelPath == detached.modelPath && restored.sourceRevision == 42 &&
+            restored.nodeOverrides.contains(1) && !reopened.IsObjectVisible(id),
+            "Scene round trip retains detached model reference, revision, edits, and visibility");
+        Require(history.Undo(scene, &selection) && !scene.FindObject(id)->detachedModel &&
+            scene.FindObject(id)->modelPath == "models/Helmet/Helmet.gltf" && selection.IsObjectSelected(id),
+            "A single undo restores the original link and selection");
+        Require(history.Redo(scene, &selection) && scene.FindObject(id)->detachedModel &&
+            scene.FindObject(id)->modelPath == detached.modelPath, "Redo restores the same project copy");
+    }
+
     void HistoryAndPersistence()
     {
         SandboxScene scene;auto& object=scene.Objects().front();object.modelPath="assets/model.glb";
@@ -215,7 +252,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

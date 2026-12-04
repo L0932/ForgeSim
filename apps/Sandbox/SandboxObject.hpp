@@ -33,6 +33,7 @@ namespace ForgeSim::Sandbox
         NodeTransformOverrides nodeOverrides{};
         MaterialDisplacements displacement{};
         std::optional<std::uint64_t> sourceRevision = std::nullopt;
+        bool detachedModel = false;
         // Kept for save/reopen, never passed to geometry or node evaluation.
         std::optional<UnresolvedSourceOverrides> unresolvedSourceOverrides = std::nullopt;
 	};

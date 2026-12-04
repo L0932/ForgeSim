@@ -215,6 +215,8 @@ namespace ForgeSim::Sandbox
                 catch (const std::exception& error)
                 { return Error{property + ".displacement[" + std::to_string(material) + "]", error.what()}; }
             }
+            if (object.detachedModel && object.modelPath == BuiltinCubeReference)
+                return Error{property + ".detachedModel", "Detached models require an independent project asset."};
             if (!IsValidSceneAssetPath(object.modelPath))
             {
                 return Error{

@@ -146,6 +146,8 @@ namespace ForgeSim::Sandbox
             };
             if (object.sourceRevision)
                 result["sourceRevision"] = *object.sourceRevision;
+            if (object.detachedModel)
+                result["detachedModel"] = true;
             return result;
         }
 
@@ -593,6 +595,8 @@ namespace ForgeSim::Sandbox
                         ReadError(field,"Duplicate displacement material.");
                 }
             }
+            if (const auto detached = value.find("detachedModel"); detached != value.end())
+                result.detachedModel = ReadBool(*detached, property + ".detachedModel");
             if (const auto revision = value.find("sourceRevision"); revision != value.end())
                 result.sourceRevision = ReadUnsigned(*revision, property + ".sourceRevision");
             if (value.contains("nodeOverrides"))

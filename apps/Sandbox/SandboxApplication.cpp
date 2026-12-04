@@ -1410,6 +1410,7 @@ namespace ForgeSim::Sandbox
 
             captureSavedOrbitRequested = false;
 
+            std::optional<SandboxObjectId> detachAfterFrame;
 			inspectorPanel.Draw(
 				SceneInspectorPanelContext{
 					.scene = scene,
@@ -1456,7 +1457,8 @@ namespace ForgeSim::Sandbox
                     {
                         sceneFilePanel.RevealAsset(m_EditorSession->ProjectRoot() /
                             std::filesystem::path{std::u8string{reference.begin(), reference.end()}});
-                    }
+                    },
+                    .detachModel = [&](SandboxObjectId id) { detachAfterFrame = id; }
 				});
 
 			bool openAfterFrame = false;
@@ -2015,6 +2017,81 @@ namespace ForgeSim::Sandbox
 					std::chrono::steady_clock::now() - *startupStart).count();
 				Core::LogInfo("Startup through first editor buffer swap: " + std::to_string(elapsed) + " ms");
 			}
+
+            if (detachAfterFrame)
+            {
+                std::optional<std::filesystem::path> copiedDirectory;
+                try
+                {
+                    const auto& root = m_EditorSession->ProjectRoot();
+                    if (IsApplicationAssetRoot(root, BundledAssetDirectory().parent_path()))
+                        throw std::runtime_error("Save the scene to a writable project before detaching a model.");
+                    const auto* original = scene.FindObject(*detachAfterFrame);
+                    if (!original || original->detachedModel || original->unresolvedSourceOverrides ||
+                        !original->sourceRevision)
+                        throw std::runtime_error("Select a linked model with a verified source.");
+                    const auto pathFromReference = [](const std::string& reference)
+                    {
+                        return std::filesystem::path{std::u8string{reference.begin(), reference.end()}};
+                    };
+                    auto copy = Assets::CopyModelAssets(root / pathFromReference(original->modelPath), root,
+                        Assets::ModelCopyMode::IndependentCopy);
+                    copiedDirectory = std::move(copy.createdDirectory);
+
+                    EditorSession replacement = *m_EditorSession;
+                    auto& detached = *replacement.Scene().FindObject(original->id);
+                    detached.modelPath = AssetBrowserText(copy.relativeModel);
+                    detached.detachedModel = true;
+                    for (auto& [material, height] : detached.displacement)
+                    {
+                        if (height.heightAsset.empty()) continue;
+                        const auto source = std::filesystem::canonical(root / pathFromReference(height.heightAsset));
+                        const auto relative = source.lexically_relative(root);
+                        if (relative.empty() || relative.is_absolute() || *relative.begin() == "..")
+                            throw std::runtime_error("A height image resolves outside the active project.");
+                        auto target = *copiedDirectory / ("detached-height-" + std::to_string(material) + ".png");
+                        while (std::filesystem::exists(target)) target.replace_filename(target.stem().native() +
+                            std::filesystem::path{"-copy.png"}.native());
+                        std::filesystem::copy_file(source, target);
+                        height.heightAsset = AssetBrowserText(target.lexically_relative(root));
+                    }
+
+                    const auto index = static_cast<std::size_t>(original - scene.Objects().data());
+                    const bool visible = scene.IsObjectVisible(original->id);
+                    const auto drawProgress = [this](const Assets::GltfLoadProgress& progress)
+                    { PresentLoadingFrame(m_Window, m_DebugUI, progress); };
+                    m_Renderer.LoadSceneModels(root, replacement.Scene().Objects(),
+                        ResolveSceneEnvironment(scene.RenderingSettings(), root, BundledAssetDirectory() / "environments"),
+                        drawProgress, std::nullopt, true, [&]
+                        {
+                            if (detached.sourceRevision != original->sourceRevision || detached.unresolvedSourceOverrides)
+                                throw std::runtime_error("The source changed on disk. Reopen the scene before detaching.");
+                            ObjectBatchEdit edit;
+                            edit.beforeSelection = selection;
+                            edit.afterSelection = selection;
+                            edit.edits.emplace_back(ObjectRemovalEdit{*original, index, visible});
+                            edit.edits.emplace_back(ObjectCreationEdit{detached, index, visible});
+                            transformEditor.RecordObjectEdits(std::move(edit));
+                        }, scene.RenderingSettings().backgroundFaceSize);
+                    *m_EditorSession = std::move(replacement);
+                    copiedDirectory.reset();
+                    sceneFilePanel.RefreshAssets();
+                    inspectorPanel.Reset();
+                    sceneFileMessage = "Model detached. Save the scene to keep the independent copy.";
+                }
+                catch (const std::exception& error)
+                {
+                    if (copiedDirectory)
+                    {
+                        std::error_code cleanupError;
+                        std::filesystem::remove_all(*copiedDirectory, cleanupError);
+                        if (cleanupError) Core::LogError("Could not remove failed detached model copy.");
+                    }
+                    sceneFileMessage = std::string{"Could not detach model: "} + error.what();
+                    Core::LogError(sceneFileMessage);
+                }
+                static_cast<void>(timer.Restart());
+            }
 
             if (importAfterFrame)
             {

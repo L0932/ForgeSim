@@ -201,12 +201,12 @@ namespace ForgeSim::Assets
     }
 
     ModelAssetCopy CopyModelAssets(const std::filesystem::path& model,
-        const std::filesystem::path& projectRoot)
+        const std::filesystem::path& projectRoot, ModelCopyMode mode)
     {
         const auto plan = PlanModelImport(model);
         const auto root = fs::canonical(projectRoot);
         if (!fs::is_directory(root)) throw std::runtime_error("Choose an existing project folder.");
-        if (Within(plan.model, root)) return {plan.model.lexically_relative(root), std::nullopt};
+        if (mode == ModelCopyMode::ReuseProjectAsset && Within(plan.model, root)) return {plan.model.lexically_relative(root), std::nullopt};
         const auto models = root / "models";
         fs::create_directories(models);
         if (!Within(fs::canonical(models), root))

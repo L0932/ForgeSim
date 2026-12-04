@@ -6,13 +6,14 @@
 
 namespace ForgeSim::Sandbox
 {
-    enum class ModelLinkStatus { Local, Linked, Overridden, Missing, Incompatible };
+    enum class ModelLinkStatus { Local, Linked, Overridden, Detached, Missing, Incompatible };
 
     [[nodiscard]] inline ModelLinkStatus GetModelLinkStatus(const SandboxObject& object, bool sourceAvailable)
     {
         if (object.modelPath.empty() || object.modelPath == BuiltinCubeReference) return ModelLinkStatus::Local;
         if (!sourceAvailable) return ModelLinkStatus::Missing;
         if (object.unresolvedSourceOverrides) return ModelLinkStatus::Incompatible;
+        if (object.detachedModel) return ModelLinkStatus::Detached;
         const bool nodeAdjusted = std::ranges::any_of(object.nodeOverrides, [](const auto& entry) {
             return !IsIdentityNodeAdjustment(entry.second);
         });
@@ -28,6 +29,7 @@ namespace ForgeSim::Sandbox
         {
         case ModelLinkStatus::Linked: return "Linked";
         case ModelLinkStatus::Overridden: return "Linked + overrides";
+        case ModelLinkStatus::Detached: return "Detached";
         case ModelLinkStatus::Missing: return "Missing source";
         case ModelLinkStatus::Incompatible: return "Incompatible overrides";
         default: return "Local";

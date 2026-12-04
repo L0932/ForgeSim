@@ -34,6 +34,7 @@ namespace ForgeSim::Sandbox
         std::function<void(SandboxObject&, const MaterialDisplacements&)> applyDisplacement;
         std::function<std::optional<std::string>()> browseHeightImage;
         std::function<void(const std::string&)> revealSource;
+        std::function<void(SandboxObjectId)> detachModel;
 	};
 
 	class SceneInspectorPanel final

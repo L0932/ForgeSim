@@ -66,6 +66,17 @@ int main()
         const auto receipt = CopyModelAssets(project / imported, project);
         Require(!receipt.createdDirectory && receipt.relativeModel == imported,
             "Reused assets must never be owned by a new import operation.");
+        const auto independent = CopyModelAssets(project / imported, project, ModelCopyMode::IndependentCopy);
+        Require(independent.createdDirectory && independent.relativeModel != imported,
+            "Detaching an in-project asset must allocate a fresh directory.");
+        Require(PlanModelImport(project / independent.relativeModel).files.size() == 3,
+            "Independent copy needs its own buffers and textures.");
+        const auto independentMesh = *independent.createdDirectory / "mesh.bin";
+        Write(independentMesh, "a different mesh");
+        Require(fs::file_size(project / imported.parent_path() / "mesh.bin") == 4,
+            "Editing detached data must leave the original dependency unchanged.");
+        fs::remove_all(*independent.createdDirectory);
+
         const auto fresh = CopyModelAssets(model, project);
         Require(fresh.createdDirectory && fs::exists(*fresh.createdDirectory), "Fresh copy must return cleanup ownership.");
         fs::remove_all(*fresh.createdDirectory);
