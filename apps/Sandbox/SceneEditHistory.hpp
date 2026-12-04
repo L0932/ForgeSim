@@ -33,6 +33,16 @@ namespace ForgeSim::Sandbox
         std::optional<Transform> after;
     };
 
+    struct RevertModelOverridesEdit
+    {
+        SandboxObjectId objectId;
+        std::string modelPath;
+        UnresolvedSourceOverrides before;
+        std::optional<std::uint64_t> beforeRevision;
+        std::uint64_t currentRevision;
+        bool wasUnresolved;
+    };
+
 	struct PointLightPositionEdit
 	{
 		SceneLightId lightId;
@@ -91,7 +101,7 @@ namespace ForgeSim::Sandbox
     using SceneTransformEdit = std::variant<ObjectTransformEdit, PointLightPositionEdit,
         SpotLightPoseEdit, DirectionalLightDirectionEdit, DirectionalLightPositionEdit>;
 
-	using SceneEdit = std::variant<MaterialDisplacementEdit, NodeTransformOverrideEdit,
+	using SceneEdit = std::variant<MaterialDisplacementEdit, NodeTransformOverrideEdit, RevertModelOverridesEdit,
 		ObjectTransformEdit,
 		PointLightPositionEdit,
 		SpotLightPoseEdit,

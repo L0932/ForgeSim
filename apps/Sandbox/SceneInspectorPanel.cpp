@@ -1,4 +1,5 @@
 #include "SceneInspectorPanel.hpp"
+#include "ModelLinkStatus.hpp"
 #include "SceneBounds.hpp"
 #include "EditorSectionHeader.hpp"
 #include "InspectorPropertyWidgets.hpp"
@@ -138,6 +139,9 @@ namespace ForgeSim::Sandbox
         else ImGui::TextUnformatted("Parent: model instance");
         ImGui::TextWrapped("Adjust this node and its descendants in this model instance. The imported asset stays unchanged.");
         DrawSourceOverrideWarning(*owner);
+        if (owner->nodeOverrides.contains(selected.nodeIndex) &&
+            !IsIdentityNodeAdjustment(owner->nodeOverrides.at(selected.nodeIndex)))
+            ImGui::TextUnformatted("Transform override");
         if (EditorSectionHeader("Instance Node Adjustment", ImGuiTreeNodeFlags_DefaultOpen))
         {
             Transform value = owner->nodeOverrides.contains(selected.nodeIndex)
@@ -169,7 +173,7 @@ namespace ForgeSim::Sandbox
                 catch(const std::exception& error) { m_NodeEditError=error.what(); }
             }
             ImGui::BeginDisabled(!owner->nodeOverrides.contains(selected.nodeIndex));
-            if (ImGui::Button("Reset node adjustment") && context.transformEditor)
+            if (ImGui::Button("Revert node transform") && context.transformEditor)
             {
                 try
                 {
@@ -269,7 +273,28 @@ namespace ForgeSim::Sandbox
         }
         else ImGui::TextWrapped("%s", object->name.c_str());
         ImGui::Text("Object ID: %llu", static_cast<unsigned long long>(object->id));
-        ImGui::TextWrapped("Model: %s", object->modelPath.c_str());
+        const auto status = GetModelLinkStatus(*object, context.materials.asset != nullptr);
+        if (status != ModelLinkStatus::Local)
+        {
+            if (status == ModelLinkStatus::Linked || status == ModelLinkStatus::Overridden)
+                ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_TextLink), "%s", ModelLinkLabel(status));
+            else
+                ImGui::TextUnformatted(ModelLinkLabel(status));
+            ImGui::TextWrapped("Source: %s", object->modelPath.c_str());
+            ImGui::BeginDisabled(!context.revealSource || status == ModelLinkStatus::Missing);
+            if (ImGui::Button("Reveal in Asset Browser")) context.revealSource(object->modelPath);
+            ImGui::EndDisabled();
+            DrawSourceOverrideWarning(*object);
+            if (context.transformEditor && context.materials.asset && context.materials.asset->sourceRevision &&
+                (object->unresolvedSourceOverrides || !object->nodeOverrides.empty() || !object->displacement.empty()))
+            {
+                if (ImGui::Button("Revert all source overrides"))
+                    static_cast<void>(context.transformEditor->RevertModelOverrides(
+                        *object, *context.materials.asset->sourceRevision));
+                ImGui::SetItemTooltip("Restore source node transforms and material displacement for this instance. Undo restores the stored overrides.");
+            }
+        }
+
 
         if (context.transformEditor)
         {
@@ -330,7 +355,6 @@ namespace ForgeSim::Sandbox
                 apply(before, after, GizmoOperation::Scale);
         }
         if (!ImGui::IsAnyItemActive()) FinishObjectEdit(context.transformEditor);
-        DrawSourceOverrideWarning(*object);
         if (EditorSectionHeader("Dimensions"))
         {
             ImGui::TextUnformatted("1 world unit = 1 meter");
@@ -468,7 +492,9 @@ namespace ForgeSim::Sandbox
         auto& draft = entry->second;
         if (inserted || draft.applied != applied)
         { draft.value = applied.value_or(MaterialDisplacement{}); draft.applied = applied; draft.error.clear(); }
-        if (!ImGui::TreeNodeEx("Height / Displacement")) return;
+        const bool displaced = applied && applied->enabled && applied->scale != 0.0f;
+        if (!ImGui::TreeNodeEx("##Height", ImGuiTreeNodeFlags_None, "%s",
+            displaced ? "Height / Displacement [Override]" : "Height / Displacement")) return;
         ImGui::TextWrapped("Applies to this object's selected material. Use the original, undisplaced model.");
         ImGui::BeginDisabled(context.editingDisabled);
         ImGui::Checkbox("Enable displacement", &draft.value.enabled);
@@ -533,14 +559,21 @@ namespace ForgeSim::Sandbox
         {
             try
             {
-                auto values = object->displacement; values.insert_or_assign(material,draft.value);
+                auto values = object->displacement;
+                if (draft.value.enabled && draft.value.scale != 0.0f)
+                    values.insert_or_assign(material, draft.value);
+                else
+                    values.erase(material);
                 context.applyDisplacement(*object,values);
-                draft.applied = draft.value; draft.error.clear();
+                const auto updated = object->displacement.find(material);
+                draft.applied = updated == object->displacement.end() ? std::nullopt : std::optional{updated->second};
+                draft.error.clear();
             }
             catch (const std::exception& error) { draft.error = error.what(); }
         }
         ImGui::SameLine();
-        if (ImGui::Button("Reset height"))
+        ImGui::BeginDisabled(!applied);
+        if (ImGui::Button("Revert height"))
         {
             try
             {
@@ -550,6 +583,7 @@ namespace ForgeSim::Sandbox
             }
             catch (const std::exception& error) { draft.error = error.what(); }
         }
+        ImGui::EndDisabled();
         ImGui::EndDisabled();
         if (!draft.error.empty()) ImGui::TextWrapped("Height unchanged: %s",draft.error.c_str());
         ImGui::TreePop();

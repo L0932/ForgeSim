@@ -153,6 +153,31 @@ namespace ForgeSim::Sandbox
             else object->nodeOverrides.erase(edit.nodeIndex);
             return true;
         }
+        bool ApplyEdit(SandboxScene& scene, const RevertModelOverridesEdit& edit, bool useAfter)
+        {
+            auto* object = scene.FindObject(edit.objectId);
+            if (!object || object->modelPath != edit.modelPath) return false;
+            if (useAfter)
+            {
+                object->nodeOverrides.clear();
+                object->displacement.clear();
+                object->unresolvedSourceOverrides.reset();
+                object->sourceRevision = edit.currentRevision;
+                return true;
+            }
+
+            auto before = edit.before;
+            if (edit.wasUnresolved)
+                object->unresolvedSourceOverrides = std::move(before);
+            else
+            {
+                object->nodeOverrides = std::move(before.nodes);
+                object->displacement = std::move(before.displacement);
+            }
+            object->sourceRevision = edit.beforeRevision;
+            return true;
+        }
+
         bool ApplyEdit(SandboxScene& scene, const ObjectCreationEdit& edit, bool useAfter)
         {
             return useAfter ? scene.RestoreObject(edit.index, edit.object, edit.visible) : scene.RemoveObject(edit.object.id);

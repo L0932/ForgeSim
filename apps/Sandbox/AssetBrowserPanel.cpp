@@ -64,6 +64,11 @@ namespace ForgeSim::Sandbox
         const float height = tiles ? 96.0f + ImGui::GetTextLineHeight() : ImGui::GetFrameHeight();
         if (ImGui::Selectable("##Entry", entry.path == m_Selected, ImGuiSelectableFlags_AllowDoubleClick,
             ImVec2(width, height))) m_Selected = entry.path;
+        if (m_ScrollToSelection && entry.path == m_Selected)
+        {
+            ImGui::SetScrollHereY();
+            m_ScrollToSelection = false;
+        }
         const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
         if (entry.directory && entry.available && hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
             m_Browser.Navigate(entry.path);
@@ -173,6 +178,24 @@ namespace ForgeSim::Sandbox
             m_Browser.Refresh();
             m_Thumbnails.Reset();
             m_RefreshRequested = false;
+        }
+        if (!m_RevealRequest.empty())
+        {
+            m_Open = true;
+            ImGui::SetNextWindowFocus();
+            std::error_code error;
+            if (m_Browser.Contains(m_RevealRequest) &&
+                std::filesystem::is_regular_file(m_RevealRequest, error) && !error &&
+                m_Browser.Navigate(m_RevealRequest.parent_path()))
+            {
+                m_Selected = m_Browser.Current() / m_RevealRequest.filename();
+                m_Search.fill(0);
+                m_Filter = AssetBrowserFilter::All;
+                m_FileManagerError.clear();
+                m_ScrollToSelection = true;
+            }
+            else m_FileManagerError = "Source file is unavailable in the active project.";
+            m_RevealRequest.clear();
         }
         if (!m_Open) return;
         m_Thumbnails.BeginFrame();
@@ -311,6 +334,13 @@ namespace ForgeSim::Sandbox
                         {
                             ImGuiListClipper clipper;
                             clipper.Begin(rows);
+                            if (m_ScrollToSelection)
+                            {
+                                const auto selected = std::ranges::find(listing.entries, m_Selected, &AssetBrowserEntry::path);
+                                if (selected != listing.entries.end())
+                                    clipper.IncludeItemByIndex(static_cast<int>(selected - listing.entries.begin()) / columns);
+                                else m_ScrollToSelection = false;
+                            }
                             while (clipper.Step()) for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
                             {
                                 ImGui::TableNextRow(ImGuiTableRowFlags_None, height);

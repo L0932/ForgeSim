@@ -1,4 +1,5 @@
 #include "SceneHierarchyPanel.hpp"
+#include "ModelLinkStatus.hpp"
 #include "SceneKeyboardShortcuts.hpp"
 #include "SceneEditHistory.hpp"
 #include "EditorSectionHeader.hpp"
@@ -27,7 +28,9 @@ namespace ForgeSim::Sandbox
             ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow;
             if (node.childIndices.empty()) flags |= ImGuiTreeNodeFlags_Leaf;
             if (selection.IsNodeSelected(object.id, index)) flags |= ImGuiTreeNodeFlags_Selected;
-            const auto label = name + (node.meshIndex ? " [Mesh " + std::to_string(*node.meshIndex) + "]" : " [Node]");
+            const auto label = name + (node.meshIndex ? " [Mesh " + std::to_string(*node.meshIndex) + "]" : " [Node]") +
+                (object.nodeOverrides.contains(index) && !IsIdentityNodeAdjustment(object.nodeOverrides.at(index))
+                    ? " [Transform override]" : "");
             const bool expanded = ImGui::TreeNodeEx("##AssetNode", flags, "%s", label.c_str());
             const bool labelClicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen();
             if (labelClicked) selection.SelectNode(object.id, index, object.modelPath);
@@ -69,13 +72,15 @@ namespace ForgeSim::Sandbox
         struct HierarchyRowAction { bool select = false; bool toggle = false; bool focus = false; };
 
         HierarchyRowAction DrawVisibilityRow(const std::string& label, const std::string& buttonId,
-            bool selected, bool visible)
+            bool selected, bool visible, ModelLinkStatus status = ModelLinkStatus::Local)
         {
             const auto& style = ImGui::GetStyle();
             const float buttonSize = ImGui::GetFrameHeight();
             const float rowWidth = std::max(1.0f,
                 ImGui::GetContentRegionAvail().x - buttonSize - style.ItemSpacing.x);
-            if (!visible) ImGui::PushStyleColor(ImGuiCol_Text, style.Colors[ImGuiCol_TextDisabled]);
+            const bool linked = status == ModelLinkStatus::Linked || status == ModelLinkStatus::Overridden;
+            if (!visible || linked)
+                ImGui::PushStyleColor(ImGuiCol_Text, style.Colors[visible ? ImGuiCol_TextLink : ImGuiCol_TextDisabled]);
             ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0,.5f));
             const bool select = ImGui::Selectable(label.c_str(), selected,
                 ImGuiSelectableFlags_AllowDoubleClick, ImVec2(rowWidth,buttonSize));
@@ -83,7 +88,8 @@ namespace ForgeSim::Sandbox
             const bool focus = select && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
                 !io.KeyCtrl && !io.KeyShift && !io.KeyAlt && !io.KeySuper;
             ImGui::PopStyleVar();
-            if (!visible) ImGui::PopStyleColor();
+            if (!visible || linked) ImGui::PopStyleColor();
+            if (status != ModelLinkStatus::Local) ImGui::SetItemTooltip("%s", ModelLinkLabel(status));
             ImGui::SameLine();
             const bool toggle = ImGui::Button(buttonId.c_str(), ImVec2(buttonSize,buttonSize));
             ImGui::SetItemTooltip(visible ? "Hide in Scene (saved with the scene)" : "Show in Scene (saved with the scene)");
@@ -231,9 +237,11 @@ namespace ForgeSim::Sandbox
                 {
                     if (!m_Filter.PassFilter(object.name.c_str())) continue;
                     const auto id = std::to_string(object.id);
-                    const auto label = object.name + "###Object_" + id;
                     const bool visible = context.scene.IsObjectVisible(object.id);
                     const auto* asset = context.inspectModel ? context.inspectModel(object.modelPath) : nullptr;
+                    const auto status = GetModelLinkStatus(object, asset != nullptr);
+                    const auto label = (status == ModelLinkStatus::Local ? std::string{} :
+                        "[" + std::string{ModelLinkLabel(status)} + "] ") + object.name + "###Object_" + id;
                     ImGui::PushID(id.c_str());
                     bool expanded = false;
                     if (asset && !asset->rootNodeIndices.empty())
@@ -243,7 +251,7 @@ namespace ForgeSim::Sandbox
                         ImGui::SameLine();
                     }
                     const auto action = DrawVisibilityRow(label, "##VisibilityObject_" + id,
-                        context.selection.IsObjectSelected(object.id), visible);
+                        context.selection.IsObjectSelected(object.id), visible, status);
                     if (action.focus) m_FocusSelectionRequested = true;
                     if (action.select)
                         context.selection.ClickObject(object.id, ImGui::GetIO().KeyCtrl, ImGui::GetIO().KeyShift, rangeOrder);

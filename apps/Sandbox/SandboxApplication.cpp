@@ -1451,6 +1451,11 @@ namespace ForgeSim::Sandbox
                             BundledAssetDirectory().parent_path());
                         sceneFilePanel.RefreshAssets();
                         return imported;
+                    },
+                    .revealSource = [&](const std::string& reference)
+                    {
+                        sceneFilePanel.RevealAsset(m_EditorSession->ProjectRoot() /
+                            std::filesystem::path{std::u8string{reference.begin(), reference.end()}});
                     }
 				});
 

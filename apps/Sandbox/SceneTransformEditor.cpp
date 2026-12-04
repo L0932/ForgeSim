@@ -291,6 +291,24 @@ namespace ForgeSim::Sandbox
         }
     }
 
+    bool SceneTransformEditor::RevertModelOverrides(SandboxObject& object, std::uint64_t currentRevision)
+    {
+        if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
+        if (!object.unresolvedSourceOverrides && object.nodeOverrides.empty() && object.displacement.empty())
+            return false;
+
+        m_History.RecordApplied(RevertModelOverridesEdit{
+            object.id, object.modelPath,
+            object.unresolvedSourceOverrides ? *object.unresolvedSourceOverrides :
+                UnresolvedSourceOverrides{object.nodeOverrides, object.displacement},
+            object.sourceRevision, currentRevision, object.unresolvedSourceOverrides.has_value()});
+        object.nodeOverrides.clear();
+        object.displacement.clear();
+        object.unresolvedSourceOverrides.reset();
+        object.sourceRevision = currentRevision;
+        return true;
+    }
+
     bool SceneTransformEditor::SetDisplacement(SandboxObject& object, const MaterialDisplacements& value)
     {
         if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
@@ -306,9 +324,11 @@ namespace ForgeSim::Sandbox
     }
 
     bool SceneTransformEditor::SetNodeOverride(SandboxObject& object, std::size_t nodeIndex,
-        const std::optional<Transform>& value)
+        const std::optional<Transform>& requested)
     {
-        if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit || (value && !ValidNodeOverride(*value))) return false;
+        if (requested && !ValidNodeOverride(*requested)) return false;
+        const auto value = requested && IsIdentityNodeAdjustment(*requested) ? std::nullopt : requested;
+        if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
         if (object.unresolvedSourceOverrides) return false;
         const auto found = object.nodeOverrides.find(nodeIndex);
         const std::optional<Transform> before = found == object.nodeOverrides.end() ? std::nullopt : std::optional{found->second};
@@ -354,20 +374,17 @@ namespace ForgeSim::Sandbox
             { m_NodeGizmoMessage="This drag would add shear to the node adjustment. Try local axes or the Inspector."; return; }
             if (SameNodeAdjustment(after,before)) return;
             auto candidate=owner->nodeOverrides;
-            candidate.insert_or_assign(target.nodeIndex,after);
+            const auto adjusted = IsIdentityNodeAdjustment(after) ? std::nullopt : std::optional{after};
+            if (adjusted) candidate.insert_or_assign(target.nodeIndex, *adjusted);
+            else candidate.erase(target.nodeIndex);
             const auto localBounds=query->ModelBounds(candidate);
             static_cast<void>(query->WorldBounds(target.nodeIndex,owner->transform.ModelMatrix(),candidate));
             if (!m_PendingNodeEdit)
             {
-                m_PendingNodeEdit=NodeTransformOverrideEdit{owner->id,owner->modelPath,target.nodeIndex,original,after};
+                m_PendingNodeEdit=NodeTransformOverrideEdit{owner->id,owner->modelPath,target.nodeIndex,original,adjusted};
                 m_NodeDragOperation=dragContext.operation; m_NodeDragSpace=dragContext.space;
             }
-            else m_PendingNodeEdit->after=after;
-            if (!m_PendingNodeEdit->before && SameNodeAdjustment(after,Transform{}))
-            {
-                candidate.erase(target.nodeIndex);
-                m_PendingNodeEdit->after.reset();
-            }
+            else m_PendingNodeEdit->after=adjusted;
             owner->nodeOverrides=std::move(candidate);
             owner->localBounds=localBounds;
         }

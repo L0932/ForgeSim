@@ -92,6 +92,8 @@ namespace ForgeSim::Sandbox
                 minimumArguments, maximumArguments, std::move(handler));
         }
 
+        void RevealAsset(std::filesystem::path path) { m_AssetBrowser.Reveal(std::move(path)); }
+
         void RefreshAssets() { m_AssetBrowser.Refresh(); }
 
         void DrawMenu(bool actionsAllowed, bool hasScenePath, bool hasDirectionalLight);

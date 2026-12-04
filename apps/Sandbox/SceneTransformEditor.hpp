@@ -44,6 +44,7 @@ namespace ForgeSim::Sandbox
             const Renderer::AxisAlignedBoundingBox& fallbackBounds, bool boundsCenter);
         [[nodiscard]] bool SetSelectionVisible(SandboxScene& scene, const SceneSelection& selection, bool visible);
 
+        [[nodiscard]] bool RevertModelOverrides(SandboxObject& object, std::uint64_t currentRevision);
         [[nodiscard]] bool SetDisplacement(SandboxObject& object, const MaterialDisplacements& value);
 
         // Changes only the pivot, preserving placement and recording undo/redo.

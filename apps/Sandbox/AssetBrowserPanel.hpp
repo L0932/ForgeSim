@@ -9,6 +9,7 @@ namespace ForgeSim::Sandbox
     {
     public:
         void DrawMenu();
+        void Reveal(std::filesystem::path path) { m_RevealRequest = std::move(path); }
         void Refresh() noexcept { m_RefreshRequested = true; }
         void Draw(const std::filesystem::path& root, bool interactionAllowed);
         [[nodiscard]] bool ConsumeProjectFolderRequest() noexcept
@@ -26,7 +27,8 @@ namespace ForgeSim::Sandbox
         void DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles);
         AssetBrowser m_Browser;
         AssetBrowserThumbnails m_Thumbnails;
-        std::filesystem::path m_ThumbnailRoot, m_Selected;
+        std::filesystem::path m_ThumbnailRoot, m_Selected, m_RevealRequest;
+        bool m_ScrollToSelection = false;
         std::array<char, 256> m_Search{};
         AssetBrowserFilter m_Filter = AssetBrowserFilter::All;
         std::string m_FileManagerError;

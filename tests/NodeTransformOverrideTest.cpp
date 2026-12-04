@@ -1,4 +1,5 @@
 #include "ModelSourceValidation.hpp"
+#include "ModelLinkStatus.hpp"
 #include "SceneTransformEditor.hpp"
 #include "SceneSerializer.hpp"
 #include "SceneDocumentValidation.hpp"
@@ -132,6 +133,47 @@ namespace
             "Legacy edits remain recoverable without binding an unverified index");
     }
 
+    void RevertSourceOverrides()
+    {
+        SandboxScene scene;
+        auto& object = scene.Objects().front();
+        object.modelPath = "models/helmet.glb";
+        object.sourceRevision = 42;
+        const auto id = object.id;
+        SceneTransformEditor editor;
+        Transform offset;
+        offset.scale = {2, 2, 2};
+        Require(editor.SetNodeOverride(object, 1, offset), "Apply a node override");
+        Require(GetModelLinkStatus(object, true) == ModelLinkStatus::Overridden, "Edit marks the instance overridden");
+        Require(editor.SetNodeOverride(object, 1, Transform{}), "Returning to source clears the edit");
+        Require(object.nodeOverrides.empty() && GetModelLinkStatus(object, true) == ModelLinkStatus::Linked,
+            "Identity adjustment leaves the instance linked without overrides");
+        Require(editor.SetNodeOverride(object, 1, offset), "Add the edit again");
+        MaterialDisplacement height;
+        height.enabled = true;
+        height.imageIndex = 0;
+        Require(editor.SetDisplacement(object, {{0, height}}), "Apply a material override");
+        Require(editor.RevertModelOverrides(object, 42), "Revert both kinds of override");
+        Require(object.nodeOverrides.empty() && object.displacement.empty(), "Revert clears both kinds of override");
+        Require(editor.Undo(scene) && scene.FindObject(id)->nodeOverrides.contains(1) &&
+            !scene.FindObject(id)->displacement.empty(), "One undo restores both kinds of override");
+        Require(editor.Redo(scene) && scene.FindObject(id)->nodeOverrides.empty() &&
+            scene.FindObject(id)->displacement.empty(), "One redo reverts both kinds of override");
+
+        auto& unresolved = *scene.FindObject(id);
+        unresolved.unresolvedSourceOverrides.emplace();
+        unresolved.unresolvedSourceOverrides->nodes[1] = offset;
+        Require(GetModelLinkStatus(unresolved, true) == ModelLinkStatus::Incompatible &&
+            GetModelLinkStatus(unresolved, false) == ModelLinkStatus::Missing, "Missing and incompatible are distinct");
+        Require(editor.RevertModelOverrides(unresolved, 43) && unresolved.sourceRevision == 43 &&
+            !unresolved.unresolvedSourceOverrides, "Reverting adopts the loaded revision");
+        Require(editor.Undo(scene), "Undo unresolved revert");
+        const auto& restored = *scene.FindObject(id);
+        Require(restored.sourceRevision == 42 && restored.nodeOverrides.empty() &&
+            restored.unresolvedSourceOverrides && restored.unresolvedSourceOverrides->nodes.contains(1),
+            "Undo restores the suspended edit without applying it to current geometry");
+    }
+
     void HistoryAndPersistence()
     {
         SandboxScene scene;auto& object=scene.Objects().front();object.modelPath="assets/model.glb";
@@ -173,7 +215,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();SourceRevisionValidation();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

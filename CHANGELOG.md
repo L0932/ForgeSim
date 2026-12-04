@@ -13,6 +13,9 @@ contains the detailed implementation record.
   overrides without applying them when the source revision or targets cannot be
   verified (#152).
 
+- Show linked model and override status in the Hierarchy and Inspector, reveal
+  model sources in the Asset Browser, and support undoable source reverts (#152).
+
 ## [0.1.0-preview.14] - 2026-12-03
 
 ### Added

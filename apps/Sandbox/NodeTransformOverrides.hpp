@@ -91,6 +91,11 @@ namespace ForgeSim::Sandbox
         const auto found = overrides.find(index);
         return found == overrides.end() ? glm::mat4{1} : found->second.ModelMatrix();
     }
+    [[nodiscard]] inline bool IsIdentityNodeAdjustment(const Transform& transform)
+    {
+        return transform.ModelMatrix() == glm::mat4{1.0f};
+    }
+
     [[nodiscard]] inline bool ValidNodeOverride(const Transform& transform)
     {
         for (const auto& v : {transform.position, transform.rotationRadians, transform.scale, transform.pivot})

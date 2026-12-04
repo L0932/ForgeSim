@@ -33,6 +33,7 @@ namespace ForgeSim::Sandbox
         const ModelNodeQuery* nodeQuery = nullptr;
         std::function<void(SandboxObject&, const MaterialDisplacements&)> applyDisplacement;
         std::function<std::optional<std::string>()> browseHeightImage;
+        std::function<void(const std::string&)> revealSource;
 	};
 
 	class SceneInspectorPanel final
