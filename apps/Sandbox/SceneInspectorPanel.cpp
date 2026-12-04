@@ -43,6 +43,14 @@ namespace ForgeSim::Sandbox
             : 0.001f;
     }
 
+    static void DrawSourceOverrideWarning(const SandboxObject& object)
+    {
+        if (object.unresolvedSourceOverrides)
+            ImGui::TextWrapped(object.sourceRevision
+                ? "Incompatible source overrides. Restore the original source and reopen to recover stored edits."
+                : "Legacy overrides have no source revision. The scene retains these edits, but cannot verify their targets.");
+    }
+
     void SceneInspectorPanel::Reset() noexcept
     {
         m_HeightDrafts.clear();
@@ -129,11 +137,12 @@ namespace ForgeSim::Sandbox
         }
         else ImGui::TextUnformatted("Parent: model instance");
         ImGui::TextWrapped("Adjust this node and its descendants in this model instance. The imported asset stays unchanged.");
+        DrawSourceOverrideWarning(*owner);
         if (EditorSectionHeader("Instance Node Adjustment", ImGuiTreeNodeFlags_DefaultOpen))
         {
             Transform value = owner->nodeOverrides.contains(selected.nodeIndex)
                 ? owner->nodeOverrides.at(selected.nodeIndex) : Transform{};
-            ImGui::BeginDisabled(!context.transformEditor);
+            ImGui::BeginDisabled(!context.transformEditor || owner->unresolvedSourceOverrides.has_value());
             auto rotation = glm::degrees(value.rotationRadians);
             ImGui::TextUnformatted("Position offset (node-local units)");
             ImGui::SetNextItemWidth(-1.0f);
@@ -321,6 +330,7 @@ namespace ForgeSim::Sandbox
                 apply(before, after, GizmoOperation::Scale);
         }
         if (!ImGui::IsAnyItemActive()) FinishObjectEdit(context.transformEditor);
+        DrawSourceOverrideWarning(*object);
         if (EditorSectionHeader("Dimensions"))
         {
             ImGui::TextUnformatted("1 world unit = 1 meter");
@@ -446,7 +456,7 @@ namespace ForgeSim::Sandbox
         const auto ownerId = context.selection.SelectedNode() ? std::optional{context.selection.SelectedNode()->objectId}
             : context.selection.SelectedObjectId();
         auto* object = ownerId ? context.scene.FindObject(*ownerId) : nullptr;
-        if (!object || !context.applyDisplacement) return;
+        if (!object || !context.applyDisplacement || object->unresolvedSourceOverrides) return;
         if (m_HeightOwner != object->id || m_HeightModel != object->modelPath)
         {
             m_HeightDrafts.clear(); m_HeightOwner = object->id; m_HeightModel = object->modelPath;

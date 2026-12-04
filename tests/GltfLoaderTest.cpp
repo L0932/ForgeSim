@@ -3,7 +3,9 @@
 #include <array>
 #include <cstdlib>
 #include <cmath>
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -13,6 +15,39 @@ void RunGltfTextureFallbackTests();
 void RunGltfImageCacheTests();
 void RunGltfUnlitTests();
 
+namespace
+{
+    void TestSourceRevision()
+    {
+        namespace fs = std::filesystem;
+        using ForgeSim::Assets::LoadGltfScene;
+        struct TempDirectory
+        {
+            fs::path path = fs::temp_directory_path() / ("ForgeSimSourceRevision-" +
+                std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+            TempDirectory() { fs::create_directory(path); }
+            ~TempDirectory() { std::error_code ignored; fs::remove_all(path, ignored); }
+        } temp;
+        const auto original = temp.path / "original.gltf";
+        const auto relocated = temp.path / "relocated.gltf";
+        const auto write = [&](int first, int second)
+        {
+            std::ofstream out(original);
+            out << R"({"asset":{"version":"2.0"},"nodes":[{"name":"Part","translation":[)"
+                << first << R"(,0,0]},{"name":"Part","translation":[)" << second
+                << R"(,0,0]}],"scenes":[{"nodes":[0,1]}],"scene":0})";
+        };
+        write(1, 2);
+        const auto initial = LoadGltfScene(original).sourceRevision;
+        fs::copy_file(original, relocated);
+        if (!initial || LoadGltfScene(relocated).sourceRevision != initial)
+            throw std::runtime_error("Relocating identical glTF bytes must preserve the source revision.");
+        write(2, 1);
+        if (LoadGltfScene(original).sourceRevision == initial)
+            throw std::runtime_error("Swapping same-named source nodes must change the revision.");
+    }
+}
+
 int main()
 {
 	try
@@ -20,6 +55,7 @@ int main()
 		RunGltfTextureFallbackTests();
 		RunGltfImageCacheTests();
 		RunGltfUnlitTests();
+        TestSourceRevision();
 
 		const std::filesystem::path assetDirectory{
 			FORGESIM_TEST_ASSET_DIRECTORY

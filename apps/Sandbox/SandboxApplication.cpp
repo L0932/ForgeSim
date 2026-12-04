@@ -220,7 +220,7 @@ namespace ForgeSim::Sandbox
             ResolveSceneEnvironment(m_EditorSession->Scene().RenderingSettings(), projectRoot,
                 BundledAssetDirectory() / "environments"), {}, std::nullopt, true, {},
             m_Renderer.EnvironmentBackgroundFaceSize());
-
+        m_EditorSession->ResetChangeBaseline();
 
 		Core::LogInfo(
 			"Scene project root: " + projectRoot.string());
@@ -1828,7 +1828,8 @@ namespace ForgeSim::Sandbox
 
                             m_Renderer.LoadSceneModels(replacement.ProjectRoot(), replacement.Scene().Objects(),
                                 ResolveSceneEnvironment(replacement.Scene().RenderingSettings(),
-                                    replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), {}, std::nullopt, false, {},
+                                    replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), {}, std::nullopt, false,
+                                [&] { replacement.ResetChangeBaseline(); },
                                 replacement.Scene().RenderingSettings().backgroundFaceSize);
 
 							// Keep the EditorSession and its SandboxScene
@@ -1903,7 +1904,8 @@ namespace ForgeSim::Sandbox
                             // Resources are fully prepared; a save failure leaves old GPU
                             // bindings, editor state and history intact. No throwing work
                             // remains in the authored-state commit after the file is saved.
-                            SaveSceneDocument(staged.Document(), request.destination.scenePath, request.destination.root);
+                            replacement.ResetChangeBaseline();
+                            SaveSceneDocument(replacement.Scene().ToDocument(), request.destination.scenePath, request.destination.root);
                             *m_EditorSession = std::move(replacement);
                             staged.Commit();
                             committed = true;
@@ -2111,7 +2113,8 @@ namespace ForgeSim::Sandbox
 
                     m_Renderer.LoadSceneModels(replacement.ProjectRoot(), replacement.Scene().Objects(),
                         ResolveSceneEnvironment(replacement.Scene().RenderingSettings(),
-							replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), drawProgress, pendingTexturePolicy, false, {},
+							replacement.ProjectRoot(), BundledAssetDirectory() / "environments"), drawProgress, pendingTexturePolicy, false,
+                        [&] { replacement.ResetChangeBaseline(); },
                         replacement.Scene().RenderingSettings().backgroundFaceSize);
                     logTiming("Scene resources ready", resourcesStart);
                     restoreSavedOrbitRequested = true;

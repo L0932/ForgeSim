@@ -112,7 +112,7 @@ namespace
         const auto document = scene.ToDocument();
         const auto text = SerializeSceneDocument(document);
         const auto loaded = DeserializeSceneDocument(text);
-        Require(loaded.version == 6 && loaded.objects[0].displacement==settings,"Round trip every height setting");
+        Require(loaded.version == CurrentSceneDocumentVersion && loaded.objects[0].displacement==settings,"Round trip every height setting");
         SandboxScene restored{loaded};
         Require(restored.Objects()[0].displacement==settings,"Restore object state from scene");
         Require(editor.Undo(scene) && scene.FindObject(id)->displacement.empty(),"Undo restores original settings");

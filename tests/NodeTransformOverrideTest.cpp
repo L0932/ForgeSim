@@ -1,4 +1,4 @@
-#include "ModelNodeQuery.hpp"
+#include "ModelSourceValidation.hpp"
 #include "SceneTransformEditor.hpp"
 #include "SceneSerializer.hpp"
 #include "SceneDocumentValidation.hpp"
@@ -85,6 +85,53 @@ namespace
         ModelNodeQuery matrixQuery(asset);overrides.clear();Transform offset;offset.position={0,2,0};overrides[0]=offset;
         Require(Near(glm::vec3{matrixQuery.Evaluate(overrides)[0]*glm::vec4{0,0,0,1}},{11,2,0}),"Matrix-authored shear is preserved");
     }
+    void SourceRevisionValidation()
+    {
+        auto asset = Asset();
+        asset.sourceRevision = 9876543210123456789ull;
+        const ModelNodeQuery nodes{asset};
+        SandboxScene scene;
+        auto& object = scene.Objects().front();
+        object.modelPath = "assets/model.glb";
+        Require(!ValidateSourceOverrides(object, asset, nodes) && object.sourceRevision == asset.sourceRevision,
+            "An unedited import records its source revision");
+
+        Transform adjustment;
+        adjustment.position = {0, 3, 0};
+        object.nodeOverrides[1] = adjustment;
+        auto saved = DeserializeSceneDocument(SerializeSceneDocument(scene.ToDocument()));
+        Require(saved.objects.front().sourceRevision == asset.sourceRevision, "Source revision round trips");
+        Require(!ValidateSourceOverrides(object, asset, nodes) && object.nodeOverrides.contains(1),
+            "Matching revision retains the override");
+
+        auto replaced = asset;
+        ++*replaced.sourceRevision;
+        std::swap(replaced.nodes[1], replaced.nodes[2]);
+        const ModelNodeQuery reordered{replaced};
+        Require(ValidateSourceOverrides(object, replaced, reordered) && object.nodeOverrides.empty(),
+            "A reachable index from a different revision must not affect the replacement node");
+        Require(scene.ToDocument().objects.front().sourceRevision == asset.sourceRevision &&
+            scene.ToDocument().objects.front().nodeOverrides.contains(1),
+            "Saving an unresolved instance preserves the original edit and revision");
+
+        SandboxScene reopened(scene.ToDocument());
+        auto& recovered = reopened.Objects().front();
+        Require(!ValidateSourceOverrides(recovered, asset, nodes) && recovered.nodeOverrides.contains(1),
+            "Restoring the original source recovers the edit on reopening");
+        recovered.nodeOverrides[3] = adjustment;
+        Require(ValidateSourceOverrides(recovered, asset, nodes), "Even a matching revision requires reachable targets");
+
+        auto old = nlohmann::json::parse(SerializeSceneDocument(saved));
+        old["version"] = 6;
+        old["objects"][0].erase("sourceRevision");
+        SandboxScene legacy(DeserializeSceneDocument(old.dump()));
+        auto& unverified = legacy.Objects().front();
+        Require(ValidateSourceOverrides(unverified, asset, nodes) && unverified.nodeOverrides.empty() &&
+            !legacy.ToDocument().objects.front().sourceRevision &&
+            legacy.ToDocument().objects.front().nodeOverrides.contains(1),
+            "Legacy edits remain recoverable without binding an unverified index");
+    }
+
     void HistoryAndPersistence()
     {
         SandboxScene scene;auto& object=scene.Objects().front();object.modelPath="assets/model.glb";
@@ -126,7 +173,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

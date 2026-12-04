@@ -15,12 +15,13 @@ namespace ForgeSim::Sandbox
     {
         std::uintmax_t bytes = 0;
         std::filesystem::file_time_type modified;
+        std::uint64_t content = 0;
         bool operator==(const ModelReuseStamp&) const = default;
     };
 
     // Only self-contained GLBs qualify. Other imports keep the full reload path,
     // so changes to external buffers/images cannot leave cached GPU data stale.
-    // Metadata checks intentionally do not detect edits preserving both size/time.
+    // Compare content too: a re-export may preserve both size and timestamp.
     inline std::optional<ModelReuseStamp> ReadModelReuseStamp(const std::filesystem::path& path)
     {
         try
@@ -56,9 +57,27 @@ namespace ForgeSim::Sandbox
                 return false;
             };
             if (hasExternalUri(hasExternalUri, document)) return std::nullopt;
+            std::uint64_t content = 14695981039346656037ull;
+            const auto append = [&](const auto* bytes, std::size_t count)
+            {
+                for (std::size_t index = 0; index < count; ++index)
+                    content = (content ^ static_cast<unsigned char>(bytes[index])) * 1099511628211ull;
+            };
+            append(header.data(), header.size());
+            append(source.data(), source.size());
+            std::array<char, 64 * 1024> chunk{};
+            std::uintmax_t bytesRead = header.size() + source.size();
+            while (file.read(chunk.data(), static_cast<std::streamsize>(chunk.size())) || file.gcount() > 0)
+            {
+                const auto count = static_cast<std::size_t>(file.gcount());
+                append(chunk.data(), count);
+                bytesRead += count;
+            }
+            if (!file.eof() || file.bad() || bytesRead != before.bytes) return std::nullopt;
+
             const ModelReuseStamp after{std::filesystem::file_size(path), std::filesystem::last_write_time(path)};
             if (before != after) return std::nullopt;
-            return after;
+            return ModelReuseStamp{after.bytes, after.modified, content};
         }
         catch (const std::exception&)
         {

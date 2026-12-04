@@ -39,7 +39,8 @@ namespace ForgeSim::Sandbox
                     .name = object.name,
                     .modelPath = object.modelPath,
                     .nodeOverrides = object.nodeOverrides,
-                    .displacement = object.displacement
+                    .displacement = object.displacement,
+                    .sourceRevision = object.sourceRevision
                 });
         }
 
@@ -91,8 +92,11 @@ namespace ForgeSim::Sandbox
                     .name = object.name,
                     .transform = object.transform,
                     .modelPath = object.modelPath,
-                    .nodeOverrides = object.nodeOverrides,
-                    .displacement = object.displacement
+                    .nodeOverrides = object.unresolvedSourceOverrides
+                        ? object.unresolvedSourceOverrides->nodes : object.nodeOverrides,
+                    .displacement = object.unresolvedSourceOverrides
+                        ? object.unresolvedSourceOverrides->displacement : object.displacement,
+                    .sourceRevision = object.sourceRevision
                 });
         }
 

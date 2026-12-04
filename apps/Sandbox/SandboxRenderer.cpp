@@ -4,6 +4,7 @@
 #include "LightSubmission.hpp"
 #include "SandboxPaths.hpp"
 #include "SandboxRenderer.hpp"
+#include "ModelSourceValidation.hpp"
 #include "SceneBounds.hpp"
 #include "SceneNodeTransform.hpp"
 #include "MaterialUsage.hpp"
@@ -2776,6 +2777,10 @@ namespace ForgeSim::Sandbox
         const auto prepareHeight = [&](SandboxObject& object, const Assets::SceneAsset& asset,
             const std::filesystem::path& model)
         {
+            const ModelNodeQuery sourceNodes{asset};
+            if (ValidateSourceOverrides(object, asset, sourceNodes))
+                Core::LogWarning("Stored source overrides could not be verified for " + object.name +
+                    " (" + object.modelPath + "). See the Inspector for details.");
             const Assets::SceneAsset* geometry = &asset;
             if (HasDisplacement(object.displacement))
             {
@@ -2790,7 +2795,8 @@ namespace ForgeSim::Sandbox
                     variants.push_back(std::move(variant));
                 }
             }
-            object.localBounds = ModelNodeQuery{*geometry}.ModelBounds(object.nodeOverrides);
+            object.localBounds = geometry == &asset ? sourceNodes.ModelBounds(object.nodeOverrides)
+                : ModelNodeQuery{*geometry}.ModelBounds(object.nodeOverrides);
         };
         for (auto& object : objects)
         {
@@ -2809,7 +2815,7 @@ namespace ForgeSim::Sandbox
             {
                 const auto existing = m_Models.find(path);
                 // Imports preserve undo resources as before. Replacement scenes can
-                // borrow immutable model resources after validating source metadata
+                // borrow immutable model resources after validating source content
                 // and texture policy; displacement variants are rebuilt separately.
                 const auto stamp = builtinCube ? std::nullopt : ReadModelReuseStamp(path);
                 const bool canReuse = existing != m_Models.end() &&

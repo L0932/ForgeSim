@@ -1337,9 +1337,10 @@ namespace ForgeSim::Assets
 		// Keys depend on the encoded bytes, so re-exporting geometry alone can reuse images.
 		constexpr std::uint64_t MaxCachedImageBytes = Detail::MaxDecodedCacheBytes;
 
-		std::uint64_t HashImageBytes(std::span<const std::uint8_t> bytes)
+		constexpr std::uint64_t FnvOffset = 14695981039346656037ull;
+
+		std::uint64_t HashBytes(std::span<const std::uint8_t> bytes, std::uint64_t hash = FnvOffset)
 		{
-			std::uint64_t hash = 14695981039346656037ull;
 			for (const auto byte : bytes)
 				hash = (hash ^ byte) * 1099511628211ull;
 			return hash;
@@ -1413,7 +1414,7 @@ namespace ForgeSim::Assets
 
 			std::filesystem::path PathFor(std::span<const std::uint8_t> encoded) const
 			{
-				return m_Directory / (std::to_string(HashImageBytes(encoded)) +
+				return m_Directory / (std::to_string(HashBytes(encoded)) +
 					"-" + std::to_string(encoded.size()));
 			}
 
@@ -1617,6 +1618,16 @@ namespace ForgeSim::Assets
 			LoadGltfDocument(path, &options);
 
         SceneAsset sceneAsset;
+        // Hash bytes from the same parsed document and loaded buffers used for
+        // import. JSON describes index bindings and each buffer has a declared size.
+        auto revision = HashBytes({reinterpret_cast<const std::uint8_t*>(data->json), data->json_size});
+        for (cgltf_size index = 0; index < data->buffers_count; ++index)
+        {
+            const auto& buffer = data->buffers[index];
+            if (!buffer.data && buffer.size != 0)
+                throw std::runtime_error("glTF source buffer is unavailable: " + path.string());
+            revision = HashBytes({static_cast<const std::uint8_t*>(buffer.data), buffer.size}, revision);
+        }
         if (data->extras.data)
         {
             const auto extras = nlohmann::json::parse(data->extras.data,nullptr,false);
@@ -1878,6 +1889,16 @@ namespace ForgeSim::Assets
 					}
 				}
 
+                // Displacement indices address the imported material table, which
+                // can be remapped by texture fallback. Bind to that mapping too.
+                const auto material = destinationPrimitive.materialIndex
+                    ? static_cast<std::uint64_t>(*destinationPrimitive.materialIndex)
+                    : std::numeric_limits<std::uint64_t>::max();
+                std::array<std::uint8_t, 8> materialBytes{};
+                for (std::size_t byte = 0; byte < materialBytes.size(); ++byte)
+                    materialBytes[byte] = static_cast<std::uint8_t>(material >> (byte * 8));
+                revision = HashBytes(materialBytes, revision);
+
 				destinationMesh.primitives.push_back(
 					std::move(destinationPrimitive));
 			}
@@ -2034,6 +2055,7 @@ namespace ForgeSim::Assets
 				path.string());
 		}
 
+        sceneAsset.sourceRevision = revision;
 		return sceneAsset;
 	}
 }

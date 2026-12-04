@@ -42,6 +42,11 @@ int main()
         Require(ReadModelReuseStamp(path) == first, "Unchanged source must match");
         std::filesystem::last_write_time(path, first->modified + std::chrono::seconds(2));
         Require(ReadModelReuseStamp(path) != first, "Timestamp change must invalidate");
+        WriteGlb(path, R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":1}]})");
+        std::filesystem::last_write_time(path, first->modified);
+        const auto replacement = ReadModelReuseStamp(path);
+        Require(replacement && replacement->bytes == first->bytes && replacement != first,
+            "A same-size edit with the original timestamp must invalidate reuse");
         WriteGlb(path, R"({"asset":{"version":"2.0"},"extras":{"changed":true,"longer_payload":"different size"}})");
         std::filesystem::last_write_time(path, first->modified);
         Require(ReadModelReuseStamp(path) != first, "Size change must invalidate even with restored time");

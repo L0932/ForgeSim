@@ -13,6 +13,12 @@ namespace ForgeSim::Sandbox
 {
 	using SandboxObjectId = std::uint64_t;
 
+    struct UnresolvedSourceOverrides
+    {
+        NodeTransformOverrides nodes;
+        MaterialDisplacements displacement;
+    };
+
 	struct SandboxObject
 	{
 		SandboxObjectId id;
@@ -26,5 +32,8 @@ namespace ForgeSim::Sandbox
         std::optional<Renderer::AxisAlignedBoundingBox> localBounds = std::nullopt;
         NodeTransformOverrides nodeOverrides{};
         MaterialDisplacements displacement{};
+        std::optional<std::uint64_t> sourceRevision = std::nullopt;
+        // Kept for save/reopen, never passed to geometry or node evaluation.
+        std::optional<UnresolvedSourceOverrides> unresolvedSourceOverrides = std::nullopt;
 	};
 }

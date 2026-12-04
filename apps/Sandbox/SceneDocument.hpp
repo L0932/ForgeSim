@@ -14,7 +14,7 @@
 
 namespace ForgeSim::Sandbox
 {
-    inline constexpr std::uint32_t CurrentSceneDocumentVersion = 6;
+    inline constexpr std::uint32_t CurrentSceneDocumentVersion = 7;
 
     struct SceneObjectData
     {
@@ -29,6 +29,7 @@ namespace ForgeSim::Sandbox
         std::string modelPath;
         NodeTransformOverrides nodeOverrides{};
         MaterialDisplacements displacement{};
+        std::optional<std::uint64_t> sourceRevision = std::nullopt;
     };
 
     struct SceneDocument

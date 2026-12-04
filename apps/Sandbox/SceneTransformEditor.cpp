@@ -294,6 +294,7 @@ namespace ForgeSim::Sandbox
     bool SceneTransformEditor::SetDisplacement(SandboxObject& object, const MaterialDisplacements& value)
     {
         if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
+        if (object.unresolvedSourceOverrides) return false;
         for (const auto& [material, height] : value)
         { static_cast<void>(material); ValidateMaterialDisplacement(height); }
         if (object.displacement == value) return false;
@@ -308,6 +309,7 @@ namespace ForgeSim::Sandbox
         const std::optional<Transform>& value)
     {
         if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit || (value && !ValidNodeOverride(*value))) return false;
+        if (object.unresolvedSourceOverrides) return false;
         const auto found = object.nodeOverrides.find(nodeIndex);
         const std::optional<Transform> before = found == object.nodeOverrides.end() ? std::nullopt : std::optional{found->second};
         if (!before && !value) return false;
@@ -325,7 +327,7 @@ namespace ForgeSim::Sandbox
             ? ModelNodeSelection{m_PendingNodeEdit->objectId,m_PendingNodeEdit->nodeIndex,m_PendingNodeEdit->modelPath}
             : *context.selection.SelectedNode();
         auto* owner = context.scene.FindObject(target.objectId);
-        if (!owner || owner->modelPath != target.modelReference)
+        if (!owner || owner->modelPath != target.modelReference || owner->unresolvedSourceOverrides)
         { m_PendingNodeEdit.reset(); return; }
         if (!context.scene.IsObjectVisible(owner->id) || (!context.inspectNodes && !context.inspectObjectNodes)) return;
         const auto* query = context.inspectObjectNodes ? context.inspectObjectNodes(*owner) : context.inspectNodes(target.modelReference);

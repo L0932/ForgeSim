@@ -163,6 +163,7 @@ target_sources(
 		GizmoTransform.hpp
         ObjectTransformSelection.hpp
         ModelNodeQuery.hpp
+        ModelSourceValidation.hpp
         NodeTransformOverrides.hpp
         NodeGizmoTransform.hpp
         ScreenshotImage.hpp

@@ -136,7 +136,7 @@ namespace ForgeSim::Sandbox
                     {"stitchSeams",value.stitchSeams},{"wrapU",static_cast<int>(value.wrapU)},
                     {"wrapV",static_cast<int>(value.wrapV)},
                     {"uvScale",value.uvScale},{"uvOffset",value.uvOffset},{"uvRotationRadians",value.uvRotationRadians}});
-            return Json{
+            Json result{
                 { "displacement", displacement },
                 { "nodeOverrides", overrides },
                 { "id", object.id },
@@ -144,6 +144,9 @@ namespace ForgeSim::Sandbox
                 { "transform", WriteTransform(object.transform) },
                 { "modelPath", object.modelPath }
             };
+            if (object.sourceRevision)
+                result["sourceRevision"] = *object.sourceRevision;
+            return result;
         }
 
         template<typename Light>
@@ -590,6 +593,8 @@ namespace ForgeSim::Sandbox
                         ReadError(field,"Duplicate displacement material.");
                 }
             }
+            if (const auto revision = value.find("sourceRevision"); revision != value.end())
+                result.sourceRevision = ReadUnsigned(*revision, property + ".sourceRevision");
             if (value.contains("nodeOverrides"))
             {
                 const auto overridesProperty = property + ".nodeOverrides";

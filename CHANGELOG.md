@@ -5,6 +5,14 @@ This file records meaningful changes in published ForgeSim releases.
 Changes under Unreleased have not yet been published. Git history
 contains the detailed implementation record.
 
+## [Unreleased]
+
+### Added
+
+- Track imported model source revisions in scene files and retain unresolved
+  overrides without applying them when the source revision or targets cannot be
+  verified (#152).
+
 ## [0.1.0-preview.14] - 2026-12-03
 
 ### Added

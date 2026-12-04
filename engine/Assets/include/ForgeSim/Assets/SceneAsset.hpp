@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -77,5 +78,8 @@ namespace ForgeSim::Assets
 
 		std::vector<MaterialData> materials;
 		TextureResources textureResources;
+
+        // Revision of the glTF document, buffers and imported material bindings.
+        std::optional<std::uint64_t> sourceRevision = std::nullopt;
 	};
 }
