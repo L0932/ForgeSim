@@ -25,8 +25,8 @@ namespace ForgeSim::Sandbox
     };
 
     // A private copy of the active scene and its transferred files. Unless
-    // Commit is called after saving succeeds, destruction removes only the new
-    // transfer directory. Moving transfers cleanup ownership exactly once.
+    // Commit is called after saving succeeds, destruction removes newly created
+    // transfer files. Moving transfers cleanup ownership exactly once.
     class StagedSceneAssetTransfer final
     {
     public:
@@ -41,7 +41,7 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] const std::filesystem::path& Directory() const noexcept { return m_Directory; }
         // Persist copied assets only after the caller successfully saves and
         // commits the replacement session. This never modifies the source.
-        void Commit() noexcept { m_OwnsDirectory = false; m_OwnsManifest = false; }
+        void Commit() noexcept { m_OwnsDirectory = false; m_OwnsManifest = false; m_NewSnapshots.clear(); }
         // Explicitly confirmed creation only. Never overwrites a manifest.
         void CreateProjectManifest();
 
@@ -53,13 +53,14 @@ namespace ForgeSim::Sandbox
         std::filesystem::path m_Root;
         std::filesystem::path m_Directory;
         bool m_OwnsDirectory = false;
+        std::vector<std::filesystem::path> m_NewSnapshots;
         std::filesystem::path m_Manifest;
         bool m_OwnsManifest = false;
     };
 
-    // Copies one active scene into a fresh imports/scene[-N] directory beneath
-    // an existing destination root. Rewrites only project asset references in
-    // the returned document; all model-internal bytes/URIs remain unchanged.
+    // Stages detached models in the destination snapshot store and other
+    // dependencies in a fresh imports/scene[-N] directory as needed.
+    // Rewrites project asset references; model-internal bytes/URIs remain unchanged.
     // No scene file, manifest, renderer, or editor history is modified here.
     [[nodiscard]] StagedSceneAssetTransfer StageSceneAssetTransfer(
         const SceneDocument& document, const std::filesystem::path& sourceRoot,

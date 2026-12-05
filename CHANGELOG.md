@@ -21,7 +21,7 @@ contains the detailed implementation record.
 
 - Store imported node deletions as reversible scene overrides without copying
   model files. Keep explicit detachment snapshots in a generated project
-  directory and reuse identical model data (#152).
+  directory and reuse identical model data, including across Save As transfers (#152).
 
 - Keep verified overrides through glTF JSON formatting and exporter metadata
   changes while continuing to reject changed node and material bindings (#152).

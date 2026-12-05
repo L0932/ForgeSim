@@ -127,6 +127,11 @@ namespace ForgeSim::Sandbox
 
     StagedSceneAssetTransfer::~StagedSceneAssetTransfer()
     {
+        for (const auto& directory : m_NewSnapshots)
+        {
+            std::error_code ignored;
+            std::filesystem::remove_all(directory, ignored);
+        }
         if (m_OwnsManifest)
         {
             std::error_code ignored;
@@ -143,6 +148,7 @@ namespace ForgeSim::Sandbox
         : m_Document(std::move(other.m_Document)), m_Root(std::move(other.m_Root)),
           m_Directory(std::move(other.m_Directory)),
           m_OwnsDirectory(std::exchange(other.m_OwnsDirectory, false)),
+          m_NewSnapshots(std::exchange(other.m_NewSnapshots, {})),
           m_Manifest(std::move(other.m_Manifest)),
           m_OwnsManifest(std::exchange(other.m_OwnsManifest, false))
     {
@@ -186,32 +192,55 @@ namespace ForgeSim::Sandbox
             throw std::runtime_error("Choose a different existing destination project root.");
         StagedSceneAssetTransfer staged{document, destination};
         if (plan.files.empty()) return staged;
-        const auto parent = destination / "imports";
-        const auto plannedParent = fs::weakly_canonical(parent).lexically_relative(destination);
-        const auto bytes = plannedParent.generic_u8string();
-        if (!IsValidSceneAssetPath(std::string{bytes.begin(), bytes.end()}))
-            throw std::runtime_error("Scene transfer folder must remain inside the destination project.");
-        fs::create_directories(parent);
-        for (unsigned suffix = 0; suffix < 10000; ++suffix)
+        auto ordinary = document;
+        std::map<std::string, std::string> snapshots;
+        for (auto& object : ordinary.objects)
         {
-            staged.m_Directory = parent / (suffix == 0 ? "scene" : "scene-" + std::to_string(suffix));
-            if (!fs::create_directory(staged.m_Directory)) continue;
-            staged.m_OwnsDirectory = true;
-            break;
+            if (!object.detachedModel) continue;
+            snapshots.try_emplace(object.modelPath);
+            object.modelPath = BuiltinCubeReference;
         }
-        if (!staged.m_OwnsDirectory)
-            throw std::runtime_error("Cannot reserve a fresh scene transfer folder.");
-        if (!Inside(staged.m_Directory / "probe", destination))
-            throw std::runtime_error("Scene transfer folder resolved outside the destination project.");
-        for (const auto& file : plan.files)
+
+        const auto ordinaryPlan = snapshots.empty() ? plan : PlanSceneAssetTransfer(ordinary, plan.sourceRoot);
+        staged.m_NewSnapshots.reserve(snapshots.size());
+        for (auto& [source, stored] : snapshots)
         {
-            const auto target = staged.m_Directory / file.relativePath;
-            fs::create_directories(target.parent_path());
-            fs::copy_file(file.source, target, fs::copy_options::none);
-            if (fs::file_size(target) != file.bytes)
-                throw std::runtime_error("A source asset changed size while transferring the scene.");
+            auto copy = Assets::CopyModelAssets(plan.sourceRoot / ReferencePath(source),
+                destination, Assets::ModelCopyMode::DetachedSnapshot);
+            if (copy.createdDirectory) staged.m_NewSnapshots.push_back(std::move(*copy.createdDirectory));
+            const auto utf8 = copy.relativeModel.generic_u8string();
+            stored.assign(utf8.begin(), utf8.end());
         }
-        const auto prefix = staged.m_Directory.lexically_relative(destination);
+
+        if (!ordinaryPlan.files.empty())
+        {
+            const auto parent = destination / "imports";
+            const auto plannedParent = fs::weakly_canonical(parent).lexically_relative(destination);
+            const auto bytes = plannedParent.generic_u8string();
+            if (!IsValidSceneAssetPath(std::string{bytes.begin(), bytes.end()}))
+                throw std::runtime_error("Scene transfer folder must remain inside the destination project.");
+            fs::create_directories(parent);
+            for (unsigned suffix = 0; suffix < 10000; ++suffix)
+            {
+                staged.m_Directory = parent / (suffix == 0 ? "scene" : "scene-" + std::to_string(suffix));
+                if (!fs::create_directory(staged.m_Directory)) continue;
+                staged.m_OwnsDirectory = true;
+                break;
+            }
+            if (!staged.m_OwnsDirectory)
+                throw std::runtime_error("Cannot reserve a fresh scene transfer folder.");
+            if (!Inside(staged.m_Directory / "probe", destination))
+                throw std::runtime_error("Scene transfer folder resolved outside the destination project.");
+            for (const auto& file : ordinaryPlan.files)
+            {
+                const auto target = staged.m_Directory / file.relativePath;
+                fs::create_directories(target.parent_path());
+                fs::copy_file(file.source, target, fs::copy_options::none);
+                if (fs::file_size(target) != file.bytes)
+                    throw std::runtime_error("A source asset changed size while transferring the scene.");
+            }
+        }
+        const auto prefix = staged.m_Directory.empty() ? fs::path{} : staged.m_Directory.lexically_relative(destination);
         const auto rewrite = [&](const std::string& reference)
         {
             const auto relative = prefix / ReferencePath(reference);
@@ -220,7 +249,8 @@ namespace ForgeSim::Sandbox
         };
         for (auto& object : staged.m_Document.objects)
         {
-            if (object.modelPath != BuiltinCubeReference) object.modelPath = rewrite(object.modelPath);
+            if (object.detachedModel) object.modelPath = snapshots.at(object.modelPath);
+            else if (object.modelPath != BuiltinCubeReference) object.modelPath = rewrite(object.modelPath);
             for (auto& [materialIndex, height] : object.displacement)
             {
                 (void)materialIndex;

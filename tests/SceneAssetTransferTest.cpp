@@ -182,6 +182,33 @@ int main()
             auto staged = StageSceneAssetTransfer(empty, root, destination);
             Require(staged.Directory().empty(), "Asset-free scene created an unnecessary transfer directory.");
         }
+        auto detached = scene;
+        detached.objects.resize(1);
+        detached.objects.front().detachedModel = true;
+        detached.objects.front().displacement.clear();
+        detached.rendering.environmentSource = SceneEnvironmentSource::None;
+        detached.rendering.environmentAsset.clear();
+        std::string snapshot;
+        {
+            auto staged = StageSceneAssetTransfer(detached, root, destination);
+            snapshot = staged.Document().objects.front().modelPath;
+            Require(snapshot.starts_with("models/.detached/") && staged.Directory().empty(),
+                "A detached-only transfer uses the destination snapshot store without an imports folder.");
+            Require(PlanSceneAssetTransfer(staged.Document(), destination).files.size() == 3,
+                "Detached snapshot includes the model and dependencies.");
+        }
+        Require(!fs::exists(destination / snapshot), "Rollback must remove a newly transferred snapshot.");
+        {
+            auto staged = StageSceneAssetTransfer(detached, root, destination);
+            snapshot = staged.Document().objects.front().modelPath;
+            staged.Commit();
+        }
+        {
+            auto staged = StageSceneAssetTransfer(detached, root, destination);
+            Require(staged.Document().objects.front().modelPath == snapshot,
+                "A later transfer must reuse the identical destination snapshot.");
+        }
+        Require(fs::exists(destination / snapshot), "Rollback must retain a reused snapshot.");
         // Prove relocation no longer depends on original project files.
         fs::remove_all(root);
         const auto relocated = temp / "relocated";
