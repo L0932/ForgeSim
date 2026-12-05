@@ -99,10 +99,11 @@ on main do not change the published preview.
 
 ## Preview Downloads and Upgrades
 
-Preview releases also attach copies named `ForgeSim-Preview-Windows-x64.zip`
-and `ForgeSim-Preview-Windows-x64-Setup.exe`. Each has a matching SHA-256
-checksum file. The copies contain the same binaries as the versioned
-downloads. Verify the exact preview in the application with `version`.
+Each preview attaches `ForgeSim-Preview-Windows-x64.zip` and
+`ForgeSim-Preview-Windows-x64-Setup.exe`, with a SHA-256 checksum for each.
+The release tag identifies the preview, and the application reports the
+same version through the `version` command. CI retains the versioned
+packages as workflow artifacts.
 
 To upgrade a previous installation, close Sandbox, launch the new setup
 program, and accept its prompt to remove the previous installation. The
