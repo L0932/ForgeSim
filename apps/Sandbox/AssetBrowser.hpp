@@ -130,6 +130,11 @@ namespace ForgeSim::Sandbox
                 while (!error && it != end)
                 {
                     const auto path = it->path();
+                    if (path.filename() == ".detached" && directory.filename() == "models")
+                    {
+                        it.increment(error);
+                        continue;
+                    }
                     std::error_code statusError;
                     const auto status = it->status(statusError);
                     const bool isDirectory = !statusError && std::filesystem::is_directory(status);

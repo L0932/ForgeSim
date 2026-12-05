@@ -22,6 +22,9 @@ namespace ForgeSim::Sandbox
             std::ranges::all_of(object.nodeOverrides, [&](const auto& entry) {
                 return nodes.Find(entry.first) != nullptr;
             }) &&
+            std::ranges::all_of(object.nodeOverrides.SuppressedNodes(), [&](const auto index) {
+                return nodes.Find(index) != nullptr;
+            }) &&
             std::ranges::all_of(object.displacement, [&](const auto& entry) {
                 return entry.first < asset.materials.size() &&
                     (!entry.second.imageIndex || *entry.second.imageIndex < asset.textureResources.imageSources.size());

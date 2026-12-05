@@ -34,17 +34,12 @@ namespace ForgeSim::Assets
         std::optional<std::filesystem::path> createdDirectory;
     };
 
-    enum class ModelCopyMode { ReuseProjectAsset, IndependentCopy };
+    enum class ModelCopyMode { ReuseProjectAsset, IndependentCopy, DetachedSnapshot };
 
     [[nodiscard]] ModelAssetCopy CopyModelAssets(
         const std::filesystem::path& model,
         const std::filesystem::path& projectRoot,
         ModelCopyMode mode = ModelCopyMode::ReuseProjectAsset);
-
-    // Edit a newly staged private copy. Retains node and material indices,
-    // removing only the selected subtree's connection to the active scene.
-    void RemoveModelNodeFromCopy(const std::filesystem::path& model, std::size_t node,
-        std::optional<std::size_t> parent, std::span<const std::size_t> activeRoots);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.

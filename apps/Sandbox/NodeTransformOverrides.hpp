@@ -19,6 +19,7 @@ namespace ForgeSim::Sandbox
     {
         using Entries = std::vector<std::pair<std::size_t, Transform>>;
         Entries m_Entries;
+        std::vector<std::size_t> m_Suppressed;
     public:
         using iterator = Entries::iterator;
         using const_iterator = Entries::const_iterator;
@@ -26,9 +27,19 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] iterator end() noexcept { return m_Entries.end(); }
         [[nodiscard]] const_iterator begin() const noexcept { return m_Entries.begin(); }
         [[nodiscard]] const_iterator end() const noexcept { return m_Entries.end(); }
-        [[nodiscard]] bool empty() const noexcept { return m_Entries.empty(); }
+        [[nodiscard]] bool empty() const noexcept { return m_Entries.empty() && m_Suppressed.empty(); }
         [[nodiscard]] std::size_t size() const noexcept { return m_Entries.size(); }
-        void clear() noexcept { m_Entries.clear(); }
+        void clear() noexcept { m_Entries.clear(); m_Suppressed.clear(); }
+        [[nodiscard]] const auto& SuppressedNodes() const noexcept { return m_Suppressed; }
+        [[nodiscard]] bool IsSuppressed(std::size_t index) const noexcept
+        { return std::binary_search(m_Suppressed.begin(), m_Suppressed.end(), index); }
+        bool Suppress(std::size_t index)
+        {
+            const auto at = std::lower_bound(m_Suppressed.begin(), m_Suppressed.end(), index);
+            if (at != m_Suppressed.end() && *at == index) return false;
+            m_Suppressed.insert(at, index);
+            return true;
+        }
         [[nodiscard]] iterator find(std::size_t key) noexcept
         {
             const auto found = LowerBound(key);

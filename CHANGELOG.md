@@ -19,9 +19,9 @@ contains the detailed implementation record.
 - Detach a linked model into an independent project copy with its dependencies,
   preserving its instance edits and supporting undo and redo (#152).
 
-- Confirm imported node deletion and record detachment and subtree removal as
-  one undoable scene edit while preserving other instances (#152). Add an
-  Inspector action and accept Delete while hovering over the viewport.
+- Store imported node deletions as reversible scene overrides without copying
+  model files. Keep explicit detachment snapshots in a generated project
+  directory and reuse identical model data (#152).
 
 - Keep verified overrides through glTF JSON formatting and exporter metadata
   changes while continuing to reject changed node and material bindings (#152).

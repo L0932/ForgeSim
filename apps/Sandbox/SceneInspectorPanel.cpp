@@ -124,7 +124,8 @@ namespace ForgeSim::Sandbox
         const auto* asset = context.materials.asset;
         auto* owner = context.scene.FindObject(selected.objectId);
         const auto* record = context.nodeQuery ? context.nodeQuery->Find(selected.nodeIndex) : nullptr;
-        if (!asset || !owner || !record || selected.nodeIndex >= asset->nodes.size())
+        if (!asset || !owner || !record || selected.nodeIndex >= asset->nodes.size() ||
+            context.nodeQuery->IsSuppressed(selected.nodeIndex, owner->nodeOverrides))
         { ImGui::TextWrapped("Selected node is unavailable."); return; }
         const auto& node = asset->nodes[selected.nodeIndex];
         const auto name = node.name.empty() ? "Node " + std::to_string(selected.nodeIndex) : node.name;
@@ -297,6 +298,8 @@ namespace ForgeSim::Sandbox
             if (ImGui::Button("Reveal in Asset Browser")) context.revealSource(object->modelPath);
             ImGui::EndDisabled();
             DrawSourceOverrideWarning(*object);
+            if (!object->nodeOverrides.SuppressedNodes().empty())
+                ImGui::Text("Removed subtrees: %zu", object->nodeOverrides.SuppressedNodes().size());
             if (context.detachModel && count == 1 &&
                 (status == ModelLinkStatus::Linked || status == ModelLinkStatus::Overridden))
             {

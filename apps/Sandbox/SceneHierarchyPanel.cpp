@@ -20,6 +20,7 @@ namespace ForgeSim::Sandbox
             std::vector<bool>& ancestors, std::size_t depth, const SandboxObject& object, SceneSelection& selection,
             bool& focusRequested)
         {
+            if (object.nodeOverrides.IsSuppressed(index)) return;
             if (index >= asset.nodes.size()) { ImGui::TextDisabled("Invalid node reference"); return; }
             if (ancestors[index] || depth >= 128) { ImGui::TextDisabled("Hierarchy depth/cycle limit"); return; }
             const auto& node = asset.nodes[index];

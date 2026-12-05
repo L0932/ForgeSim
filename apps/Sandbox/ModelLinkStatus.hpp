@@ -20,7 +20,7 @@ namespace ForgeSim::Sandbox
         const bool displaced = std::ranges::any_of(object.displacement, [](const auto& entry) {
             return entry.second.enabled && entry.second.scale != 0.0f;
         });
-        return nodeAdjusted || displaced ? ModelLinkStatus::Overridden : ModelLinkStatus::Linked;
+        return nodeAdjusted || displaced || !object.nodeOverrides.SuppressedNodes().empty() ? ModelLinkStatus::Overridden : ModelLinkStatus::Linked;
     }
 
     [[nodiscard]] inline const char* ModelLinkLabel(ModelLinkStatus status)

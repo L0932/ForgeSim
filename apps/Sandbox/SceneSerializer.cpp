@@ -144,6 +144,8 @@ namespace ForgeSim::Sandbox
                 { "transform", WriteTransform(object.transform) },
                 { "modelPath", object.modelPath }
             };
+            if (!object.nodeOverrides.SuppressedNodes().empty())
+                result["suppressedNodes"] = object.nodeOverrides.SuppressedNodes();
             if (object.sourceRevision)
                 result["sourceRevision"] = *object.sourceRevision;
             if (object.sourceBindingRevision)
@@ -603,6 +605,17 @@ namespace ForgeSim::Sandbox
                 result.sourceBindingRevision = ReadUnsigned(*binding, property + ".sourceBindingRevision");
             if (const auto revision = value.find("sourceRevision"); revision != value.end())
                 result.sourceRevision = ReadUnsigned(*revision, property + ".sourceRevision");
+            if (const auto suppressed = value.find("suppressedNodes"); suppressed != value.end())
+            {
+                const auto field = property + ".suppressedNodes";
+                for (const auto& entry : ReadArray(*suppressed, field))
+                {
+                    const auto index = ReadUnsigned(entry, field);
+                    if (index > std::numeric_limits<std::size_t>::max() ||
+                        !result.nodeOverrides.Suppress(static_cast<std::size_t>(index)))
+                        ReadError(field, "Invalid or duplicate suppressed node index.");
+                }
+            }
             if (value.contains("nodeOverrides"))
             {
                 const auto overridesProperty = property + ".nodeOverrides";

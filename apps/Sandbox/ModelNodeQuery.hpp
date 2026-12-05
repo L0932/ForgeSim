@@ -44,6 +44,11 @@ namespace ForgeSim::Sandbox
             const auto* parent = Find(root); const auto* child = Find(descendant);
             return parent && child && child->begin >= parent->begin && child->begin < parent->end;
         }
+        [[nodiscard]] bool IsSuppressed(std::size_t index, const NodeTransformOverrides& overrides) const noexcept
+        {
+            return std::ranges::any_of(overrides.SuppressedNodes(),
+                [&](std::size_t root) { return Contains(root, index); });
+        }
         [[nodiscard]] std::optional<Renderer::AxisAlignedBoundingBox> WorldBounds(
             std::size_t index, const glm::mat4& instance, const NodeTransformOverrides& overrides = {}) const
         {
@@ -52,7 +57,7 @@ namespace ForgeSim::Sandbox
                 const auto matrices = Evaluate(overrides);
                 std::optional<Renderer::AxisAlignedBoundingBox> result;
                 for (const auto child : m_Order)
-                    if (Contains(index, child) && m_Nodes[child].meshIndex)
+                    if (Contains(index, child) && m_Nodes[child].meshIndex && !IsSuppressed(child, overrides))
                         if (const auto& mesh = m_MeshBounds[*m_Nodes[child].meshIndex])
                         {
                             const auto box = TransformBounds(*mesh, instance * matrices[child]);
@@ -71,6 +76,7 @@ namespace ForgeSim::Sandbox
             std::vector<glm::mat4> result(m_Nodes.size(),glm::mat4{1});
             for (const auto index : m_Order)
             {
+                if (IsSuppressed(index, overrides)) continue;
                 const auto& node = m_Nodes[index];
                 result[index] = (node.parent ? result[*node.parent] : glm::mat4{1}) *
                     node.localTransform * NodeOverrideMatrix(overrides,index);
@@ -86,7 +92,7 @@ namespace ForgeSim::Sandbox
             {
                 const auto matrices=Evaluate(overrides);
                 for(const auto index : m_Order)
-                    if(m_Nodes[index].meshIndex)
+                    if(m_Nodes[index].meshIndex && !IsSuppressed(index, overrides))
                         if(const auto& mesh=m_MeshBounds[*m_Nodes[index].meshIndex])
                         { const auto box=TransformBounds(*mesh,matrices[index]); Expand(result,box.minimum); Expand(result,box.maximum); }
             }
@@ -103,7 +109,7 @@ namespace ForgeSim::Sandbox
             for (std::size_t index = 0; index < m_Nodes.size(); ++index)
             {
                 const auto* node = Find(index);
-                if (!node || !asset.nodes[index].meshIndex) continue;
+                if (!node || !asset.nodes[index].meshIndex || IsSuppressed(index, overrides)) continue;
                 const auto meshIndex = *asset.nodes[index].meshIndex;
                 if (!m_MeshBounds[meshIndex]) continue;
                 const auto matrix = instance * (matrices.empty() ? node->assetTransform : matrices[index]);

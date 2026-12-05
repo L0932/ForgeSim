@@ -43,7 +43,7 @@ namespace ForgeSim::Assets
                 (static_cast<std::uint32_t>(bytes[3]) << 24);
         }
 
-        Json ReadDocument(const fs::path& model, std::uintmax_t* glbTailOffset = nullptr)
+        Json ReadDocument(const fs::path& model)
         {
             std::ifstream input{model, std::ios::binary};
             if (!input) throw std::runtime_error("Cannot read model for import.");
@@ -57,7 +57,6 @@ namespace ForgeSim::Assets
                 const auto length = Read32(input);
                 if (Read32(input) != 0x4e4f534a || length > size - 20 || length % 4 != 0)
                     throw std::runtime_error("Invalid GLB JSON chunk.");
-                if (glbTailOffset) *glbTailOffset = 20 + std::uintmax_t{length};
                 size = length;
             }
             if (size == 0 || size > maximumDocumentBytes)
@@ -70,6 +69,30 @@ namespace ForgeSim::Assets
                 document.at("asset").value("version", std::string{}) != "2.0")
                 throw std::runtime_error("Expected a glTF 2.0 document.");
             return document;
+        }
+
+        bool SameFileContents(const fs::path& source, const fs::path& candidate, const fs::path& directory)
+        {
+            std::error_code error;
+            const auto resolved = fs::canonical(candidate, error);
+            if (error || !Within(resolved, directory) || !fs::is_regular_file(resolved, error) || error)
+                return false;
+            const auto candidateSize = fs::file_size(resolved, error);
+            if (error || fs::file_size(source) != candidateSize) return false;
+            std::ifstream lhs(source, std::ios::binary);
+            std::ifstream rhs(resolved, std::ios::binary);
+            std::array<char, 64 * 1024> a, b;
+            auto remaining = candidateSize;
+            while (remaining != 0)
+            {
+                const auto count = static_cast<std::streamsize>(std::min<std::uintmax_t>(remaining, a.size()));
+                if (!lhs.read(a.data(), count) || !rhs.read(b.data(), count) ||
+                    !std::equal(a.begin(), a.begin() + count, b.begin()))
+                    return false;
+                remaining -= static_cast<std::uintmax_t>(count);
+            }
+            return lhs && rhs && lhs.peek() == std::char_traits<char>::eof() &&
+                rhs.peek() == std::char_traits<char>::eof();
         }
 
         int Hex(char c)
@@ -208,7 +231,8 @@ namespace ForgeSim::Assets
         const auto root = fs::canonical(projectRoot);
         if (!fs::is_directory(root)) throw std::runtime_error("Choose an existing project folder.");
         if (mode == ModelCopyMode::ReuseProjectAsset && Within(plan.model, root)) return {plan.model.lexically_relative(root), std::nullopt};
-        const auto models = root / "models";
+        const bool snapshot = mode == ModelCopyMode::DetachedSnapshot;
+        const auto models = snapshot ? root / "models" / ".detached" : root / "models";
         fs::create_directories(models);
         if (!Within(fs::canonical(models), root))
             throw std::runtime_error("Project models folder resolves outside the project.");
@@ -218,7 +242,15 @@ namespace ForgeSim::Assets
             if (suffix != 0) name += fs::path{"_" + std::to_string(suffix)};
             const auto destination = models / name;
             // Reserve a fresh directory; never copy into an existing asset set.
-            if (!fs::create_directory(destination)) continue;
+            if (!fs::create_directory(destination))
+            {
+                if (snapshot && fs::canonical(destination) == destination &&
+                    std::ranges::all_of(plan.files, [&](const ModelImportFile& file) {
+                        return SameFileContents(file.source, destination / file.relativePath, destination);
+                    }))
+                    return {(destination / plan.model.filename()).lexically_relative(root), std::nullopt};
+                continue;
+            }
             try
             {
                 for (const auto& file : plan.files)
@@ -239,70 +271,6 @@ namespace ForgeSim::Assets
             }
         }
         throw std::runtime_error("Cannot find an unused model import folder.");
-    }
-
-    void RemoveModelNodeFromCopy(const fs::path& model, std::size_t node,
-        std::optional<std::size_t> parent, std::span<const std::size_t> activeRoots)
-    {
-        std::uintmax_t tailOffset = 0;
-        auto document = ReadDocument(model, &tailOffset);
-        if (!document.contains("scene"))
-        {
-            // The importer treats parentless nodes as roots when no scene is
-            // selected. Make that root list explicit before removing an edge.
-            if (!document.contains("scenes")) document["scenes"] = Json::array();
-            document["scene"] = document["scenes"].size();
-            document["scenes"].push_back({{"nodes", Json(std::vector<std::size_t>(activeRoots.begin(), activeRoots.end()))}});
-        }
-        auto& siblings = parent ? document.at("nodes").at(*parent).at("children")
-            : document.at("scenes").at(document.at("scene").get<std::size_t>()).at("nodes");
-        const auto found = std::find(siblings.begin(), siblings.end(), Json(node));
-        if (found == siblings.end()) throw std::runtime_error("The selected model node is unavailable.");
-        if (!parent && siblings.size() == 1)
-            throw std::runtime_error("Delete the model instance to remove its only root.");
-        siblings.erase(found);
-
-        auto json = document.dump();
-        if (tailOffset != 0)
-            while (json.size() % 4 != 0) json += ' ';
-        if (json.size() > maximumDocumentBytes)
-            throw std::length_error("Edited model JSON exceeds the import limit.");
-
-        auto temporary = model;
-        temporary += ".node-edit";
-        if (fs::exists(temporary)) throw std::runtime_error("Model dependencies occupy the node edit path.");
-        std::ofstream output(temporary, std::ios::binary);
-        if (!output) throw std::runtime_error("Cannot write the edited model copy.");
-        if (tailOffset != 0)
-        {
-            const auto tailSize = fs::file_size(model) - tailOffset;
-            const auto total = 20 + static_cast<std::uintmax_t>(json.size()) + tailSize;
-            if (total > std::numeric_limits<std::uint32_t>::max())
-                throw std::length_error("Edited model exceeds the GLB container limit.");
-            const auto word = [&](std::uint32_t value)
-            {
-                for (unsigned shift = 0; shift < 32; shift += 8)
-                    output.put(static_cast<char>((value >> shift) & 0xff));
-            };
-            word(0x46546c67);
-            word(2);
-            word(static_cast<std::uint32_t>(total));
-            word(static_cast<std::uint32_t>(json.size()));
-            word(0x4e4f534a);
-        }
-        output.write(json.data(), static_cast<std::streamsize>(json.size()));
-        if (tailOffset != 0 && fs::file_size(model) > tailOffset)
-        {
-            std::ifstream input(model, std::ios::binary);
-            if (!input.seekg(static_cast<std::streamoff>(tailOffset)))
-                throw std::runtime_error("Cannot read the GLB binary chunks.");
-            output << input.rdbuf();
-        }
-        output.close();
-        if (!output) throw std::runtime_error("Cannot save the edited model copy.");
-        // Both files are in the fresh directory owned by the staging caller.
-        fs::remove(model);
-        fs::rename(temporary, model);
     }
 
     std::filesystem::path CopyModelIntoProject(const std::filesystem::path& model,

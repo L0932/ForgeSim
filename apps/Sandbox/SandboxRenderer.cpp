@@ -1059,6 +1059,7 @@ namespace ForgeSim::Sandbox
         const std::vector<GpuMaterialResource>& materials, std::optional<std::size_t> selectedNode,
         const NodeTransformOverrides& overrides)
 	{
+        if (overrides.IsSuppressed(nodeIndex)) return;
 		if (nodeIndex >= asset.nodes.size())
 		{
 			throw std::runtime_error(

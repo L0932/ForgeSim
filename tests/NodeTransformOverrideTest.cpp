@@ -224,41 +224,49 @@ namespace
             scene.FindObject(id)->modelPath == detached.modelPath, "Redo restores the same project copy");
     }
 
-    void DetachAndDeleteHistory()
+    void SuppressNodeHistory()
     {
+        auto asset = Asset();
+        asset.sourceRevision = 42;
+        ModelNodeQuery query{asset};
         SandboxScene scene;
         auto& object = scene.Objects().front();
         object.modelPath = "models/Helmet.gltf";
-        object.sourceRevision = 42;
+        object.sourceRevision = asset.sourceRevision;
         Transform adjustment;
-        adjustment.scale = {2, 2, 2};
+        adjustment.position = {0, 3, 0};
         object.nodeOverrides[1] = adjustment;
         const auto id = object.id;
 
         SceneSelection selection;
         selection.SelectNode(id, 1, object.modelPath);
-        auto detached = object;
-        detached.modelPath = "models/EditedHelmet.gltf";
-        detached.detachedModel = true;
-        detached.sourceRevision = 43;
-        detached.nodeOverrides.erase(1);
-        SceneSelection after;
-        after.SelectObject(id);
-        ObjectBatchEdit edit;
-        edit.beforeSelection = selection;
-        edit.afterSelection = after;
-        edit.edits.emplace_back(ObjectRemovalEdit{object, 0, true});
-        edit.edits.emplace_back(ObjectCreationEdit{detached, 0, true});
-        SceneEditHistory history;
-        Require(history.ApplyObjectBatch(scene, std::move(edit), &selection) &&
-            scene.FindObject(id)->detachedModel && selection.IsObjectSelected(id),
-            "Detach and delete commit together with a valid selection");
-        Require(history.Undo(scene, &selection) && !scene.FindObject(id)->detachedModel &&
-            scene.FindObject(id)->nodeOverrides.contains(1) && selection.IsNodeSelected(id, 1),
-            "One undo restores the link, removed node edit, and selected node");
-        Require(history.Redo(scene, &selection) && scene.FindObject(id)->sourceRevision == 43 &&
-            scene.FindObject(id)->nodeOverrides.empty() && selection.IsObjectSelected(id),
-            "One redo restores the edited model and its selection");
+        SceneTransformEditor editor;
+        const auto target = *selection.SelectedNode();
+        Require(editor.SuppressSelectedNode(scene, selection, target) &&
+            selection.IsObjectSelected(id), "Suppress a node and select its instance");
+        const auto& suppressed = *scene.FindObject(id);
+        Require(suppressed.modelPath == target.modelReference && !suppressed.detachedModel &&
+            GetModelLinkStatus(suppressed, true) == ModelLinkStatus::Overridden,
+            "Node suppression stays linked to the same model");
+        Require(!query.WorldBounds(1,glm::mat4{1},suppressed.nodeOverrides) &&
+            query.ModelBounds(suppressed.nodeOverrides)->minimum.x == 14.0f &&
+            !query.Pick(asset,{{10.2f,3.2f,5},{0,0,-1}},glm::mat4{1},suppressed.nodeOverrides),
+            "Suppressed geometry does not affect bounds or picking");
+        Require(query.WorldBounds(1,glm::mat4{1}).has_value(),
+            "The same node remains visible for instances without the override");
+
+        SandboxScene reopened(DeserializeSceneDocument(SerializeSceneDocument(scene.ToDocument())));
+        auto& restored = *reopened.FindObject(id);
+        Require(restored.nodeOverrides.IsSuppressed(1) && restored.nodeOverrides.contains(1),
+            "Scene round trip keeps suppression and the node transform for restoration");
+        ++*asset.sourceRevision;
+        Require(ValidateSourceOverrides(restored,asset,query) && !restored.nodeOverrides.IsSuppressed(1) &&
+            restored.unresolvedSourceOverrides->nodes.IsSuppressed(1),
+            "An incompatible revision suspends the suppression override");
+        Require(editor.Undo(scene, &selection) && !scene.FindObject(id)->nodeOverrides.IsSuppressed(1) &&
+            selection.IsNodeSelected(id, 1), "One undo restores the selected node");
+        Require(editor.Redo(scene, &selection) && scene.FindObject(id)->nodeOverrides.IsSuppressed(1),
+            "Redo reapplies node suppression");
     }
 
     void HistoryAndPersistence()
@@ -302,7 +310,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();DetachAndDeleteHistory();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();SuppressNodeHistory();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

@@ -14,7 +14,7 @@
 
 namespace ForgeSim::Sandbox
 {
-    inline constexpr std::uint32_t CurrentSceneDocumentVersion = 9;
+    inline constexpr std::uint32_t CurrentSceneDocumentVersion = 10;
 
     struct SceneObjectData
     {

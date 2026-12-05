@@ -1,5 +1,4 @@
 #include <ForgeSim/Assets/ModelAssetImport.hpp>
-#include <ForgeSim/Assets/GltfLoader.hpp>
 
 #include <chrono>
 #include <filesystem>
@@ -141,40 +140,19 @@ int main()
         const auto externalBinary = CopyModelIntoProject(binary, project);
         Require(PlanModelImport(project / externalBinary).files.size() == 2, "GLB dependency copy failed.");
 
-        const auto hierarchy = source / "Hierarchy.gltf";
-        Write(hierarchy, R"({"asset":{"version":"2.0"},"nodes":[{"children":[1,2]},{},{}]})");
-        const auto hierarchyCopy = CopyModelAssets(hierarchy, project, ModelCopyMode::IndependentCopy);
-        const auto hierarchyPath = project / hierarchyCopy.relativeModel;
-        const auto originalTree = LoadGltfScene(hierarchy);
-        RemoveModelNodeFromCopy(hierarchyPath, 1, 0, originalTree.rootNodeIndices);
-        const auto editedTree = LoadGltfScene(hierarchyPath);
-        Require(editedTree.rootNodeIndices == originalTree.rootNodeIndices &&
-            editedTree.nodes[0].childIndices == std::vector<std::size_t>{2} &&
-            editedTree.nodes.size() == originalTree.nodes.size() &&
-            editedTree.sourceRevision != originalTree.sourceRevision,
-            "Deleting a child must preserve sibling indices and keep the orphan out of the active scene.");
-        Require(LoadGltfScene(hierarchy).sourceRevision == originalTree.sourceRevision,
-            "Structural edits must leave the original source unchanged.");
-
-        chunk = R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":4}],"nodes":[{},{}],"scenes":[{"nodes":[0,1]}],"scene":0})";
-        while (chunk.size() % 4 != 0) chunk += ' ';
-        glb.clear(); Word(glb, 0x46546c67); Word(glb, 2);
-        Word(glb, static_cast<unsigned>(32 + chunk.size()));
-        Word(glb, static_cast<unsigned>(chunk.size())); Word(glb, 0x4e4f534a);
-        glb += chunk; Word(glb, 4); Word(glb, 0x004e4942); glb += "data";
-        const auto glbTree = source / "Tree.glb";
-        Write(glbTree, glb);
-        const auto glbTreeCopy = CopyModelAssets(glbTree, project, ModelCopyMode::IndependentCopy);
-        const auto glbTreePath = project / glbTreeCopy.relativeModel;
-        const auto glbBefore = LoadGltfScene(glbTreePath);
-        RemoveModelNodeFromCopy(glbTreePath, 0, std::nullopt, glbBefore.rootNodeIndices);
-        Require(LoadGltfScene(glbTreePath).rootNodeIndices == std::vector<std::size_t>{1},
-            "Edited GLB must load with the remaining root and its original buffer chunk.");
-        std::ifstream editedGlb(glbTreePath, std::ios::binary);
-        editedGlb.seekg(-4, std::ios::end);
-        std::string buffer(4, '\0');
-        editedGlb.read(buffer.data(), 4);
-        Require(buffer == "data", "GLB buffer bytes changed during a hierarchy edit.");
+        const auto snapshot = CopyModelAssets(project / imported, project, ModelCopyMode::DetachedSnapshot);
+        const auto reusedSnapshot = CopyModelAssets(project / imported, project, ModelCopyMode::DetachedSnapshot);
+        Require(snapshot.createdDirectory && snapshot.relativeModel.parent_path().parent_path() == fs::path{"models/.detached"},
+            "Detached snapshots live in the generated snapshot directory.");
+        Require(!reusedSnapshot.createdDirectory && reusedSnapshot.relativeModel == snapshot.relativeModel,
+            "Identical detached models share a stored snapshot.");
+        Write(project / imported.parent_path() / "mesh.bin", "mesh changed");
+        const auto changedSnapshot = CopyModelAssets(project / imported, project, ModelCopyMode::DetachedSnapshot);
+        Require(changedSnapshot.createdDirectory && changedSnapshot.relativeModel != snapshot.relativeModel,
+            "Changed dependencies create a different snapshot.");
+        Require(fs::file_size(project / snapshot.relativeModel.parent_path() / "mesh.bin") == 4,
+            "An earlier independent snapshot preserves its original dependency bytes.");
+        Write(project / imported.parent_path() / "mesh.bin", "mesh");
 
         // A failed reservation preserves an unrelated file at that path.
         const auto blocked = temp / "blocked";
