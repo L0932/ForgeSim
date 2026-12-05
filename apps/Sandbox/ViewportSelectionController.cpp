@@ -16,7 +16,7 @@
 
 namespace ForgeSim::Sandbox
 {
-	void ViewportSelectionController::Update(
+	std::optional<SandboxObjectId> ViewportSelectionController::Update(
 		const Platform::InputState& input,
 		glm::vec2 viewportCursorPixels,
 		Platform::FramebufferExtent framebufferExtent,
@@ -31,7 +31,7 @@ namespace ForgeSim::Sandbox
 	{
 		if (pickingSuppressed)
 		{
-			return;
+			return std::nullopt;
 		}
 
 		const auto leftMouseState =
@@ -49,7 +49,7 @@ namespace ForgeSim::Sandbox
 		if (!leftMouseState.pressed ||
 			cameraLookIsActive)
 		{
-			return;
+			return std::nullopt;
 		}
 
 		if (!framebufferExtent.IsDrawable() ||
@@ -62,7 +62,7 @@ namespace ForgeSim::Sandbox
 			viewportCursorPixels.y >=
 			static_cast<float>(framebufferExtent.height))
 		{
-			return;
+			return std::nullopt;
 		}
 
 		const Renderer::Ray pickingRay =
@@ -80,7 +80,7 @@ namespace ForgeSim::Sandbox
 			PickClosestLight(pickingRay, lightTargets))
 		{
 			selection.SelectLight(lightHit->id);
-			return;
+			return std::nullopt;
 		}
 
         if (selectNode && pickNode)
@@ -92,9 +92,13 @@ namespace ForgeSim::Sandbox
                 const auto hit = pickNode(pickingRay, object);
                 if (hit && (!closest || hit->distance < closest->distance)) { owner = &object; closest = hit; }
             }
-            if (owner) selection.SelectNode(owner->id, closest->nodeIndex, owner->modelPath);
-            else selection.Clear();
-            return;
+            if (owner)
+            {
+                selection.SelectNode(owner->id, closest->nodeIndex, owner->modelPath);
+                return owner->id;
+            }
+            selection.Clear();
+            return std::nullopt;
         }
 
 		std::optional<SandboxObjectId> closestObjectId;
@@ -121,10 +125,12 @@ namespace ForgeSim::Sandbox
 		if (closestObjectId)
 		{
 			selection.ClickObject(*closestObjectId, ctrl, shift);
+            if (selection.IsObjectSelected(*closestObjectId)) return closestObjectId;
 		}
 		else if (!ctrl && !shift)
 		{
 			selection.Clear();
 		}
+        return std::nullopt;
 	}
 }
