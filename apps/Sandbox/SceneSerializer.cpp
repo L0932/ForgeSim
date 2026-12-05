@@ -146,6 +146,7 @@ namespace ForgeSim::Sandbox
             };
             if (!object.nodeOverrides.SuppressedNodes().empty())
                 result["suppressedNodes"] = object.nodeOverrides.SuppressedNodes();
+            if (object.parentId) result["parentId"] = *object.parentId;
             if (object.sourceRevision)
                 result["sourceRevision"] = *object.sourceRevision;
             if (object.sourceBindingRevision)
@@ -599,6 +600,8 @@ namespace ForgeSim::Sandbox
                         ReadError(field,"Duplicate displacement material.");
                 }
             }
+            if (const auto parent = value.find("parentId"); parent != value.end())
+                result.parentId = ReadUnsigned(*parent, property + ".parentId");
             if (const auto detached = value.find("detachedModel"); detached != value.end())
                 result.detachedModel = ReadBool(*detached, property + ".detachedModel");
             if (const auto binding = value.find("sourceBindingRevision"); binding != value.end())

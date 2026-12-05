@@ -1606,7 +1606,7 @@ namespace ForgeSim::Sandbox
 				std::find(selectedObjectIds.begin(), selectedObjectIds.end(), object.id) != selectedObjectIds.end();
 
 			const glm::mat4 objectTransform =
-				object.transform.ModelMatrix();
+				object.WorldMatrix();
 
             const auto& path = m_ModelBindings.at(object.modelPath);
             const auto cached = m_Models.find(path);

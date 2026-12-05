@@ -179,7 +179,7 @@ namespace ForgeSim::Sandbox
                     auto candidate=owner->nodeOverrides;
                     candidate.insert_or_assign(selected.nodeIndex,value);
                     static_cast<void>(context.nodeQuery->ModelBounds(candidate));
-                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->transform.ModelMatrix(),candidate));
+                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->WorldMatrix(),candidate));
                     static_cast<void>(context.transformEditor->SetNodeOverride(*owner,selected.nodeIndex,value));
                     m_NodeEditError.clear();
                 }
@@ -193,7 +193,7 @@ namespace ForgeSim::Sandbox
                     auto candidate=owner->nodeOverrides;
                     candidate.erase(selected.nodeIndex);
                     static_cast<void>(context.nodeQuery->ModelBounds(candidate));
-                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->transform.ModelMatrix(),candidate));
+                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->WorldMatrix(),candidate));
                     static_cast<void>(context.transformEditor->SetNodeOverride(*owner,selected.nodeIndex,std::nullopt));
                     m_NodeEditError.clear();
                 }
@@ -224,7 +224,7 @@ namespace ForgeSim::Sandbox
         }
         if (EditorSectionHeader("World Bounds", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            const auto bounds = context.nodeQuery->WorldBounds(selected.nodeIndex, owner->transform.ModelMatrix(),owner->nodeOverrides);
+            const auto bounds = context.nodeQuery->WorldBounds(selected.nodeIndex, owner->WorldMatrix(),owner->nodeOverrides);
             if (!bounds) ImGui::TextWrapped("No geometry in this node or its descendants; nothing to frame.");
             else
             {
@@ -297,6 +297,26 @@ namespace ForgeSim::Sandbox
             ImGui::PopID();
         }
         ImGui::Text("Object ID: %llu", static_cast<unsigned long long>(object->id));
+        if (count == 1 && context.transformEditor)
+        {
+            const auto* parent = object->parentId ? context.scene.FindObject(*object->parentId) : nullptr;
+            if (ImGui::BeginCombo("Parent", parent ? parent->name.c_str() : "(Scene root)"))
+            {
+                if (ImGui::Selectable("(Scene root)", !parent))
+                    m_ParentEditError = context.transformEditor->ReparentObject(context.scene, object->id, std::nullopt);
+                for (const auto& candidate : context.scene.Objects())
+                {
+                    if (candidate.id == object->id) continue;
+                    const auto id = std::to_string(candidate.id);
+                    ImGui::PushID(id.c_str());
+                    if (ImGui::Selectable(candidate.name.c_str(), object->parentId == candidate.id))
+                        m_ParentEditError = context.transformEditor->ReparentObject(context.scene, object->id, candidate.id);
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            if (!m_ParentEditError.empty()) ImGui::TextWrapped("%s", m_ParentEditError.c_str());
+        }
         const auto status = GetModelLinkStatus(*object, context.materials.asset != nullptr);
         if (status != ModelLinkStatus::Local)
         {
@@ -374,6 +394,9 @@ namespace ForgeSim::Sandbox
                 ImGui::TextWrapped("Changing pivots preserves placement. Position locates each pivot.");
             }
         }
+        const bool hierarchyMultiSelection = !CanTransformObjectSelection(context.scene, context.selection);
+        if (hierarchyMultiSelection) ImGui::TextWrapped("Select a single object to edit transforms in this hierarchy.");
+        ImGui::BeginDisabled(hierarchyMultiSelection);
         if (EditorSectionHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
         {
             const auto apply = [&](const Transform& before, const Transform& after, GizmoOperation operation)
@@ -414,6 +437,7 @@ namespace ForgeSim::Sandbox
             if (InspectorUI::DragFloat3("##Scale", "Scale", &after.scale.x, 0.01f))
                 apply(before, after, GizmoOperation::Scale);
         }
+        ImGui::EndDisabled();
         if (!ImGui::IsAnyItemActive()) FinishObjectEdit(context.transformEditor);
         if (emptyGroup) return;
         if (EditorSectionHeader("Dimensions"))

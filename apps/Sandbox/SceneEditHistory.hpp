@@ -17,6 +17,13 @@ namespace ForgeSim::Sandbox
 		Transform after;
 	};
 
+    struct ObjectParentEdit
+    {
+        SandboxObjectId objectId;
+        std::optional<SandboxObjectId> beforeParent, afterParent;
+        Transform before, after;
+    };
+
     struct ObjectNameEdit
     {
         SandboxObjectId objectId;
@@ -109,7 +116,7 @@ namespace ForgeSim::Sandbox
     using SceneTransformEdit = std::variant<ObjectTransformEdit, PointLightPositionEdit,
         SpotLightPoseEdit, DirectionalLightDirectionEdit, DirectionalLightPositionEdit>;
 
-	using SceneEdit = std::variant<ObjectNameEdit, MaterialDisplacementEdit, NodeTransformOverrideEdit, RevertModelOverridesEdit,
+	using SceneEdit = std::variant<ObjectParentEdit, ObjectNameEdit, MaterialDisplacementEdit, NodeTransformOverrideEdit, RevertModelOverridesEdit,
 		ObjectTransformEdit,
 		PointLightPositionEdit,
 		SpotLightPoseEdit,
@@ -133,6 +140,8 @@ namespace ForgeSim::Sandbox
 		[[nodiscard]] bool CanRedo() const noexcept;
 
         [[nodiscard]] bool DuplicateSelection(SandboxScene& scene, SceneSelection& selection);
+        [[nodiscard]] std::string ReparentObject(SandboxScene& scene, SandboxObjectId id,
+            std::optional<SandboxObjectId> parentId);
         [[nodiscard]] bool RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name);
         [[nodiscard]] bool CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position);
         [[nodiscard]] bool CreateCube(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position);

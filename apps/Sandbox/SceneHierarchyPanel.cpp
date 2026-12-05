@@ -302,6 +302,9 @@ namespace ForgeSim::Sandbox
             ImGui::SameLine();
             if (ImGui::Button("Hide selection")) m_SelectionVisibilityRequested = false;
         }
+        const bool hasSelectedParent = std::ranges::any_of(context.scene.Objects(), [&](const auto& object) {
+            return object.parentId && context.selection.IsObjectSelected(*object.parentId);
+        });
         ImGui::BeginDisabled(!CanDuplicateSceneSelection(context.scene, context.selection));
         if (ImGui::Button("Duplicate selection", ImVec2(-1, 0)))
             m_DuplicateSelectionRequested = true;
@@ -314,7 +317,9 @@ namespace ForgeSim::Sandbox
         ImGui::BeginDisabled(!canDeleteNode && !CanDeleteSceneSelection(context.scene, context.selection));
         if (ImGui::Button("Delete selection", ImVec2(-1, 0)))
             m_DeleteSelectionRequested = true;
-        ImGui::SetItemTooltip("Remove the selected model node, model instance, or light (Delete). Undo restores it.");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip(hasSelectedParent ? "Unparent the children before deleting their parent." :
+                "Remove the selected model node, model instance, or light (Delete). Undo restores it.");
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         ImGui::PopStyleVar(2);

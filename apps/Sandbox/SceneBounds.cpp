@@ -57,7 +57,7 @@ namespace ForgeSim::Sandbox
 
         for (const SandboxObject& object : objects)
         {
-            const glm::mat4 matrix = object.transform.ModelMatrix();
+            const glm::mat4 matrix = object.WorldMatrix();
             const auto& bounds = object.localBounds.value_or(modelBounds);
 
             // Transform all eight corners. Transforming only minimum

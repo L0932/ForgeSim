@@ -7,12 +7,22 @@
 
 namespace ForgeSim::Sandbox
 {
+    [[nodiscard]] inline bool CanTransformObjectSelection(const SandboxScene& scene, const SceneSelection& selection)
+    {
+        if (selection.SelectedObjectIds().size() <= 1) return true;
+        return std::ranges::none_of(selection.SelectedObjectIds(), [&](SandboxObjectId id) {
+            const auto* object = scene.FindObject(id);
+            return object && object->parentId.has_value();
+        });
+    }
+
     // Shared translation, world rotation delta, and local scale ratios.
     // Rotation and scale use each member's own authored pivot, avoiding shear.
     [[nodiscard]] inline std::optional<ObjectBatchEdit> BuildObjectTransformEdits(
         const SandboxScene& scene, const SceneSelection& selection,
         const Transform& activeBefore, const Transform& activeAfter, GizmoOperation operation)
     {
+        if (!CanTransformObjectSelection(scene, selection)) return std::nullopt;
         ObjectBatchEdit batch;
         const auto rotation = [](const Transform& t)
         { return glm::eulerAngleXYZ(t.rotationRadians.x, t.rotationRadians.y, t.rotationRadians.z); };

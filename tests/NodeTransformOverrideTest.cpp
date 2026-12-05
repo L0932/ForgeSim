@@ -1,4 +1,5 @@
 #include "ModelSourceValidation.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include "ModelLinkStatus.hpp"
 #include "SceneTransformEditor.hpp"
 #include "SceneSerializer.hpp"
@@ -274,6 +275,55 @@ namespace
             "Undo restores the individual removal override");
     }
 
+    void SceneParentingHistory()
+    {
+        SandboxScene scene{SceneDocument{}};
+        const auto childId = scene.AddModelObject("Child", "models/model.gltf");
+        const auto parentId = scene.AddModelObject("Parent", std::string{EmptyGroupReference});
+        auto* child = scene.FindObject(childId);
+        auto* parent = scene.FindObject(parentId);
+        child->transform.position = {2, 5, 9};
+        child->transform.scale = {-1, 1, 1};
+        child->transform.pivot = {0.5f, 0, 0};
+        child->nodeOverrides[0] = {};
+        parent->transform.position = {5, 0, 0};
+        const auto world = child->WorldMatrix();
+        SceneEditHistory history;
+        Require(history.ReparentObject(scene, childId, parentId).empty() &&
+            child->parentId == parentId && child->nodeOverrides.contains(0) &&
+            Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{world[3]}),
+            "Reparent keeps world placement and imported-node overrides");
+        Require(!history.ReparentObject(scene, parentId, childId).empty(), "Cycle is rejected");
+
+        parent->transform.position.x += 4;
+        RefreshSceneObjectTransforms(scene.Objects());
+        Require(Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{world[3]} + glm::vec3{4,0,0}),
+            "Moving the parent moves the child");
+        const auto moved = child->WorldMatrix();
+        Require(history.ReparentObject(scene, childId, std::nullopt).empty() &&
+            !child->parentId && Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{moved[3]}),
+            "Unparent preserves world placement");
+        Require(history.Undo(scene) && child->parentId == parentId &&
+            Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{moved[3]}), "Undo restores the parent and local transform");
+        SandboxScene reopened(DeserializeSceneDocument(SerializeSceneDocument(scene.ToDocument())));
+        Require(reopened.FindObject(childId)->parentId == parentId &&
+            Near(glm::vec3{reopened.FindObject(childId)->WorldMatrix()[3]}, glm::vec3{moved[3]}),
+            "Hierarchy and world placement survive save and reopen");
+
+        auto invalid = scene.ToDocument();
+        invalid.objects.front().parentId = 999;
+        Require(ValidateSceneDocument(invalid).has_value(), "Missing parent is rejected when loading");
+        invalid.objects.front().parentId = childId;
+        Require(ValidateSceneDocument(invalid).has_value(), "Self-parenting is rejected when loading");
+        parent->transform.scale = {2, 1, 1};
+        child->transform.rotationRadians.z = glm::radians(45.0f);
+        RefreshSceneObjectTransforms(scene.Objects());
+        const auto sheared = child->WorldMatrix();
+        Require(!history.ReparentObject(scene, childId, std::nullopt).empty() &&
+            child->parentId == parentId && child->WorldMatrix() == sheared,
+            "Unparent rejects shear without changing the child");
+    }
+
     void EmptyGroupHistory()
     {
         SandboxScene scene{SceneDocument{}};
@@ -338,7 +388,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();SuppressNodeHistory();EmptyGroupHistory();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();SuppressNodeHistory();EmptyGroupHistory();SceneParentingHistory();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

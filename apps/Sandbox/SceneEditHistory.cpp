@@ -3,6 +3,8 @@
 #include <cmath>
 #include "SceneAssetPath.hpp"
 #include "SceneEditHistory.hpp"
+#include "SceneHierarchyTransforms.hpp"
+#include <glm/gtc/matrix_inverse.hpp>
 #include "SceneLightValidation.hpp"
 #include <stdexcept>
 #include <glm/geometric.hpp>
@@ -136,6 +138,16 @@ namespace ForgeSim::Sandbox
 
 			return true;
 		}
+
+        bool ApplyEdit(SandboxScene& scene, const ObjectParentEdit& edit, bool useAfter)
+        {
+            auto* object = scene.FindObject(edit.objectId);
+            if (!object) return false;
+            object->parentId = useAfter ? edit.afterParent : edit.beforeParent;
+            object->transform = useAfter ? edit.after : edit.before;
+            RefreshSceneObjectTransforms(scene.Objects());
+            return true;
+        }
 
         bool ApplyEdit(SandboxScene& scene, const ObjectNameEdit& edit, bool useAfter)
         {
@@ -295,7 +307,11 @@ namespace ForgeSim::Sandbox
 
     bool CanDeleteSceneSelection(const SandboxScene& scene, const SceneSelection& selection)
     {
-        if (const auto id = selection.SelectedObjectId()) return scene.FindObject(*id) != nullptr;
+        if (selection.SelectedObjectId())
+            return std::ranges::all_of(selection.SelectedObjectIds(), [&](SandboxObjectId id) {
+                return scene.FindObject(id) && std::ranges::none_of(scene.Objects(),
+                    [id](const auto& object) { return object.parentId == id; });
+            });
         if (const auto id = selection.SelectedLightId())
         {
             if (scene.HasDirectionalLight() && *id == scene.MainDirectionalLight().id) return true;
@@ -307,7 +323,11 @@ namespace ForgeSim::Sandbox
 
     bool CanDuplicateSceneSelection(const SandboxScene& scene, const SceneSelection& selection)
     {
-        if (const auto id = selection.SelectedObjectId()) return scene.FindObject(*id) != nullptr;
+        if (selection.SelectedObjectId())
+            return std::ranges::all_of(selection.SelectedObjectIds(), [&](SandboxObjectId id) {
+                return scene.FindObject(id) && std::ranges::none_of(scene.Objects(),
+                    [id](const auto& object) { return object.parentId == id; });
+            });
         if (const auto id = selection.SelectedLightId())
         {
             for (const auto& light : scene.PointLights()) if (light.id == *id) return true;
@@ -380,6 +400,35 @@ namespace ForgeSim::Sandbox
     bool SceneEditHistory::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)
     {
         return CreateBuiltinObject(scene, selection, position, "Group", EmptyGroupReference, 0.0f);
+    }
+
+    std::string SceneEditHistory::ReparentObject(SandboxScene& scene, SandboxObjectId id,
+        std::optional<SandboxObjectId> parentId)
+    {
+        auto* object = scene.FindObject(id);
+        if (!object) return "The selected object is unavailable.";
+        if (object->parentId == parentId) return {};
+        const auto* parent = parentId ? scene.FindObject(*parentId) : nullptr;
+        if (parentId && !parent) return "The requested parent is unavailable.";
+        for (auto* ancestor = parent; ancestor; ancestor = ancestor->parentId ? scene.FindObject(*ancestor->parentId) : nullptr)
+            if (ancestor->id == id) return "An object cannot be parented to itself or one of its descendants.";
+
+        RefreshSceneObjectTransforms(scene.Objects());
+        const glm::mat4 parentWorld = parent ? parent->WorldMatrix() : glm::mat4{1.0f};
+        const auto determinant = glm::determinant(parentWorld);
+        if (!std::isfinite(determinant) || determinant == 0.0f)
+            return "The parent transform is singular.";
+
+        auto after = object->transform;
+        const auto local = glm::inverse(parentWorld) * object->parentWorld * object->transform.GizmoMatrix();
+        if (!after.TrySetFromGizmoMatrix(local))
+            return "This parent would introduce shear or an unsupported transform.";
+
+        RecordApplied(ObjectParentEdit{id, object->parentId, parentId, object->transform, after});
+        object->parentId = parentId;
+        object->transform = after;
+        object->parentWorld = parentWorld;
+        return {};
     }
 
     bool SceneEditHistory::RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name)

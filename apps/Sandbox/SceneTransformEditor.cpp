@@ -288,7 +288,7 @@ namespace ForgeSim::Sandbox
         const auto& targets = m_PendingObjectEdits ? m_DragSelection : context.selection;
         const auto active = targets.SelectedObjectId();
         auto* object = active ? context.scene.FindObject(*active) : nullptr;
-        if (!object) return;
+        if (!object || !CanTransformObjectSelection(context.scene, targets)) return;
         const auto before = object->transform;
         auto matrix = before.GizmoMatrix();
         m_Interaction = DrawGizmo(matrix, context, true);
@@ -380,7 +380,7 @@ namespace ForgeSim::Sandbox
         if (!query || !query->Find(target.nodeIndex)) return;
         try
         {
-            const auto base = NodeGizmoBase(*query,target.nodeIndex,owner->transform.ModelMatrix(),owner->nodeOverrides);
+            const auto base = NodeGizmoBase(*query,target.nodeIndex,owner->WorldMatrix(),owner->nodeOverrides);
             if (!base) { m_NodeGizmoMessage="Node gizmo unavailable: the parent transform is singular or invalid."; return; }
             const auto found = owner->nodeOverrides.find(target.nodeIndex);
             const std::optional<Transform> original = found==owner->nodeOverrides.end()
@@ -404,7 +404,7 @@ namespace ForgeSim::Sandbox
             if (adjusted) candidate.insert_or_assign(target.nodeIndex, *adjusted);
             else candidate.erase(target.nodeIndex);
             const auto localBounds=query->ModelBounds(candidate);
-            static_cast<void>(query->WorldBounds(target.nodeIndex,owner->transform.ModelMatrix(),candidate));
+            static_cast<void>(query->WorldBounds(target.nodeIndex,owner->WorldMatrix(),candidate));
             if (!m_PendingNodeEdit)
             {
                 m_PendingNodeEdit=NodeTransformOverrideEdit{owner->id,owner->modelPath,target.nodeIndex,original,adjusted};
@@ -436,7 +436,9 @@ namespace ForgeSim::Sandbox
 		}
 
 		Transform after = before;
-		glm::mat4 matrix = before.GizmoMatrix();
+        glm::mat4 parentWorld{1.0f};
+        if constexpr (std::is_same_v<Target, SandboxObject>) parentWorld = target.parentWorld;
+		glm::mat4 matrix = parentWorld * before.GizmoMatrix();
 
 		const bool operationSupported =
 			SupportsOperation(target, context.operation);
@@ -450,7 +452,7 @@ namespace ForgeSim::Sandbox
 			!m_Interaction.changed ||
 			!TryApplyGizmoTransform(
 				after,
-				matrix,
+				glm::inverse(parentWorld) * matrix,
 				context.operation))
 		{
 			return;
@@ -730,6 +732,14 @@ namespace ForgeSim::Sandbox
     {
         if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
         return m_History.DuplicateSelection(scene, selection);
+    }
+
+    std::string SceneTransformEditor::ReparentObject(SandboxScene& scene, SandboxObjectId id,
+        std::optional<SandboxObjectId> parentId)
+    {
+        if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit)
+            return "Finish the current edit before changing the parent.";
+        return m_History.ReparentObject(scene, id, parentId);
     }
 
     bool SceneTransformEditor::RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name)

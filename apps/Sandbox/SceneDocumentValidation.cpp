@@ -1,5 +1,6 @@
 #include "SceneCameraValidation.hpp"
 #include "SceneDocumentValidation.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include "SceneAssetPath.hpp"
 #include "SceneLightValidation.hpp"
 #include "SceneRenderingValidation.hpp"
@@ -228,6 +229,15 @@ namespace ForgeSim::Sandbox
                     "slashes, and contain no empty, '.' or '..' components."
                 };
             }
+        }
+
+        try
+        {
+            VisitSceneParents(std::span{document.objects}, [](const auto&, const auto*) {});
+        }
+        catch (const std::invalid_argument& error)
+        {
+            return Error{"objects.parentId", error.what()};
         }
 
         if (document.rendering.orbitObjectId && !objectIds.contains(*document.rendering.orbitObjectId))

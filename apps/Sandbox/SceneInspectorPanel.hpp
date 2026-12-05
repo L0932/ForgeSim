@@ -50,6 +50,7 @@ namespace ForgeSim::Sandbox
 		void DrawObject(const SceneInspectorPanelContext& context);
         void DrawNode(const SceneInspectorPanelContext& context);
         std::string m_NodeEditError;
+        std::string m_ParentEditError;
         std::optional<ObjectBatchEdit> m_ObjectEdit;
         std::vector<SandboxObjectId> m_EditTargets;
         void FinishObjectEdit(SceneTransformEditor* editor);

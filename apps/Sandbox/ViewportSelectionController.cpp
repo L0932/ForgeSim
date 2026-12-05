@@ -108,7 +108,7 @@ namespace ForgeSim::Sandbox
 				IntersectRayTransformedBox(
 					pickingRay,
 					object.localBounds.value_or(localBounds),
-					object.transform.ModelMatrix());
+					object.WorldMatrix());
 
 			if (hitDistance &&
 				*hitDistance < closestDistance)

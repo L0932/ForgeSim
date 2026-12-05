@@ -26,6 +26,7 @@
 #include "EnvironmentImageImport.hpp"
 #include "ImportHeightImage.hpp"
 #include "SceneDocumentIO.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include "SceneFilePanel.hpp"
 #include "SceneHierarchyPanel.hpp"
 #include "SceneInspectorPanel.hpp"
@@ -240,6 +241,7 @@ namespace ForgeSim::Sandbox
 		
 		SandboxScene& scene = m_EditorSession->Scene();
 
+        RefreshSceneObjectTransforms(scene.Objects());
 		m_Window.Show();
 
 		const Renderer::AxisAlignedBoundingBox bounds =
@@ -473,7 +475,15 @@ namespace ForgeSim::Sandbox
         std::vector<SpotLight> visibleSpotLights;
         const auto refreshNodeBounds=[&]
         {
+            RefreshSceneObjectTransforms(scene.Objects());
             m_Renderer.RefreshObjectBounds(scene.Objects());
+        };
+        const auto isVisibleInHierarchy = [&](SandboxObjectId id)
+        {
+            auto* object = scene.FindObject(id);
+            while (object && scene.IsObjectVisible(object->id))
+                object = object->parentId ? scene.FindObject(*object->parentId) : nullptr;
+            return object == nullptr;
         };
 		bool viewportNavigationActive = false;
 
@@ -681,7 +691,7 @@ namespace ForgeSim::Sandbox
                 {
                     const auto* owner = scene.FindObject(node->objectId);
                     const auto* query = owner ? m_Renderer.InspectObjectNodes(*owner) : nullptr;
-                    return owner && query ? query->WorldBounds(node->nodeIndex,owner->transform.ModelMatrix(),owner->nodeOverrides) : std::nullopt;
+                    return owner && query ? query->WorldBounds(node->nodeIndex,owner->WorldMatrix(),owner->nodeOverrides) : std::nullopt;
                 }
                 return SelectionFocusBounds(scene.Objects(),
                     SceneLightingView{scene.MainDirectionalLight(),scene.PointLights(),scene.SpotLights()},
@@ -990,7 +1000,7 @@ namespace ForgeSim::Sandbox
             if (!scene.RenderingSettings().viewport.showTransformGizmo) gizmoSelection.Clear();
             // Hidden members still participate when another selected object has a visible gizmo.
             const bool anyVisibleObject = std::any_of(selection.SelectedObjectIds().begin(),
-                selection.SelectedObjectIds().end(), [&](auto id) { return scene.IsObjectVisible(id); });
+                selection.SelectedObjectIds().end(), [&](auto id) { return isVisibleInHierarchy(id); });
             if (!selection.SelectedObjectIds().empty() && !anyVisibleObject) gizmoSelection.Clear();
             if (const auto id = selection.SelectedLightId(); id && !scene.IsLightVisible(*id))
                 gizmoSelection.Clear();
@@ -1104,9 +1114,10 @@ namespace ForgeSim::Sandbox
 
             // Feed the same visible subset to picking and all render passes,
             // including object bounds, highlights, and shadows.
+            RefreshSceneObjectTransforms(scene.Objects());
             visibleObjects.clear();
             for (const auto& object : scene.Objects())
-                if (scene.IsObjectVisible(object.id)) visibleObjects.push_back(object);
+                if (isVisibleInHierarchy(object.id)) visibleObjects.push_back(object);
 
             // Evaluate after navigation and entity edits, using the same view,
             // projection and logical height as rendering this frame.
@@ -1139,7 +1150,7 @@ namespace ForgeSim::Sandbox
                 {
                     const auto* asset = m_Renderer.InspectObjectHierarchy(object);
                     const auto* query = m_Renderer.InspectObjectNodes(object);
-                    return asset && query ? query->Pick(*asset, ray, object.transform.ModelMatrix(),object.nodeOverrides) : std::nullopt;
+                    return asset && query ? query->Pick(*asset, ray, object.WorldMatrix(),object.nodeOverrides) : std::nullopt;
                 });
 
             selectionOrbit.ObserveSelection(selection);
