@@ -9,6 +9,8 @@ contains the detailed implementation record.
 
 ### Added
 
+- Rename individual scene objects in the Inspector, including linked and detached models.
+
 - Create, rename, and transform empty scene groups with undo and save support (#153).
 - Set and clear scene object parents from the Inspector with world placement
   preserved, undo/redo, and scene persistence. Reparent multi-object selections

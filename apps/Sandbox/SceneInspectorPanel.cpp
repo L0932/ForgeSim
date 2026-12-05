@@ -293,18 +293,18 @@ namespace ForgeSim::Sandbox
             ImGui::TextWrapped("Active: %s", object->name.c_str());
             ImGui::TextWrapped("Transforms apply a shared delta to all selected objects. Rotation and scale use individual pivots. Values and materials below describe the active object.");
         }
-        else ImGui::TextWrapped("%s", object->name.c_str());
-        const bool emptyGroup = object->modelPath == EmptyGroupReference;
-        if (emptyGroup && count == 1 && context.transformEditor)
+        else if (context.transformEditor)
         {
             auto name = std::vector<char>(std::max<std::size_t>(256, object->name.size() + 1), '\0');
             std::copy(object->name.begin(), object->name.end(), name.begin());
             const auto id = std::to_string(object->id);
             ImGui::PushID(id.c_str());
-            if (ImGui::InputText("Group name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
+            if (ImGui::InputText("Name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
                 static_cast<void>(context.transformEditor->RenameObject(context.scene, object->id, name.data()));
             ImGui::PopID();
         }
+        else ImGui::TextWrapped("%s", object->name.c_str());
+        const bool emptyGroup = object->modelPath == EmptyGroupReference;
         ImGui::Text("Object ID: %llu", static_cast<unsigned long long>(object->id));
         if (context.transformEditor)
         {
