@@ -273,7 +273,8 @@ jobs:
           $repository = $env:GH_REPO
           $tag = $env:RELEASE_TAG
           $commit = $env:SOURCE_COMMIT
-          $publish = $env:GITHUB_EVENT_NAME -eq "push" -and $tag -cmatch '-preview(?:\.|$)'
+          $isPreview = $tag -cmatch '-preview(?:\.|$)'
+          $publish = $env:GITHUB_EVENT_NAME -eq "push" -and $isPreview
           $notesPath = "docs/releases/$env:RELEASE_VERSION.md"
           $hasNotes = (Test-Path -LiteralPath $notesPath -PathType Leaf) -and
             -not [string]::IsNullOrWhiteSpace((Get-Content -LiteralPath $notesPath -Raw))
@@ -362,12 +363,17 @@ jobs:
             }
           )
 
-          if ($tag -cmatch '-preview(?:\.|$)') {
+          $downloadLinks = @()
+          if ($isPreview) {
+            $zipName = "ForgeSim-Preview-Windows-x64.zip"
+            $installerName = "ForgeSim-Preview-Windows-x64-Setup.exe"
             $previewDownloads = [ordered]@{
-              "$baseName.zip" = "ForgeSim-Preview-Windows-x64.zip"
-              "$baseName-Setup.exe" = "ForgeSim-Preview-Windows-x64-Setup.exe"
+              "$baseName.zip" = $zipName
+              "$baseName-Setup.exe" = $installerName
             }
 
+            # Publish only one installer and ZIP for previews.
+            $assetPaths = @()
             foreach ($name in $previewDownloads.Keys) {
               $source = Join-Path "release-assets" $name
               $downloadName = $previewDownloads[$name]
@@ -382,6 +388,21 @@ jobs:
               )
 
               $assetPaths += @($destination, "$destination.sha256")
+            }
+
+            $downloadBase = "$env:GITHUB_SERVER_URL/$repository/releases/download/$tag"
+            $downloadLinks = @(
+              "## Download for Windows x64"
+              ""
+              "- [Windows installer (recommended)]($downloadBase/$installerName) for a normal install or upgrade."
+              "- [Portable ZIP]($downloadBase/$zipName) to extract and run from a folder."
+              ""
+            )
+
+            if ($hasNotes) {
+              $notes = Get-Content -LiteralPath $notesPath -Raw
+              $notesPath = "release-notes.md"
+              ($downloadLinks + @($notes)) | Set-Content -LiteralPath $notesPath -Encoding utf8
             }
           }
 
@@ -402,7 +423,7 @@ jobs:
                 "$env:GITHUB_RUN_ID"
               )
 
-              @(
+              ($downloadLinks + @(
                 "Prepared from commit: $commit"
                 ""
                 "Build and automated checks: $runUrl"
@@ -413,7 +434,7 @@ jobs:
                 "Windows x64. Requires an OpenGL 4.6-capable graphics driver."
                 "This preview is unsigned."
                 ""
-              ) | Set-Content -Path release-notes.md -Encoding utf8
+              )) | Set-Content -Path release-notes.md -Encoding utf8
               $createArguments += @("--notes-file", "release-notes.md", "--generate-notes")
             }
 
