@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <limits>
 #include <set>
@@ -224,8 +225,8 @@ namespace ForgeSim::Assets
         return plan;
     }
 
-    ModelAssetCopy CopyModelAssets(const std::filesystem::path& model,
-        const std::filesystem::path& projectRoot, ModelCopyMode mode)
+    static ModelAssetCopy CopyModel(const fs::path& model, const fs::path& projectRoot,
+        ModelCopyMode mode, const fs::path& exportStem = {})
     {
         const auto plan = PlanModelImport(model);
         const auto root = fs::canonical(projectRoot);
@@ -238,8 +239,22 @@ namespace ForgeSim::Assets
             throw std::runtime_error("Project models folder resolves outside the project.");
         for (unsigned suffix = 0; suffix < 10000; ++suffix)
         {
-            auto name = plan.model.stem();
+            auto name = exportStem.empty() ? plan.model.stem() : exportStem;
             if (suffix != 0) name += fs::path{"_" + std::to_string(suffix)};
+            auto filename = plan.model.filename();
+            if (!exportStem.empty())
+            {
+                filename = name;
+                filename += plan.model.extension();
+                const auto utf8 = filename.generic_u8string();
+                const auto key = Lower(std::string{utf8.begin(), utf8.end()});
+                if (std::ranges::any_of(plan.files, [&](const auto& file) {
+                    if (file.relativePath == plan.model.filename()) return false;
+                    const auto relative = file.relativePath.generic_u8string();
+                    const auto dependency = Lower(std::string{relative.begin(), relative.end()});
+                    return dependency == key || dependency.starts_with(key + "/");
+                })) continue;
+            }
             const auto destination = models / name;
             // Reserve a fresh directory; never copy into an existing asset set.
             if (!fs::create_directory(destination))
@@ -255,13 +270,13 @@ namespace ForgeSim::Assets
             {
                 for (const auto& file : plan.files)
                 {
-                    const auto target = destination / file.relativePath;
+                    const auto target = destination / (file.relativePath == plan.model.filename() ? filename : file.relativePath);
                     fs::create_directories(target.parent_path());
                     fs::copy_file(file.source, target, fs::copy_options::none);
                 }
                 // Verify the copied document still resolves all supported dependencies.
-                (void)PlanModelImport(destination / plan.model.filename());
-                return {(destination / plan.model.filename()).lexically_relative(root), destination};
+                (void)PlanModelImport(destination / filename);
+                return {(destination / filename).lexically_relative(root), destination};
             }
             catch (...)
             {
@@ -271,6 +286,124 @@ namespace ForgeSim::Assets
             }
         }
         throw std::runtime_error("Cannot find an unused model import folder.");
+    }
+
+    ModelAssetCopy CopyModelAssets(const fs::path& model, const fs::path& projectRoot, ModelCopyMode mode)
+    {
+        return CopyModel(model, projectRoot, mode);
+    }
+
+    static fs::path ExportStem(std::string_view name)
+    {
+        std::string stem{name};
+        for (auto& c : stem)
+            if (static_cast<unsigned char>(c) < 32 || std::string_view{":/\\?#<>|\"*"}.find(c) != std::string_view::npos)
+                c = '_';
+        const auto first = stem.find_first_not_of(" .");
+        if (first == std::string::npos) return "Extracted Model";
+        stem = stem.substr(first, stem.find_last_not_of(" .") - first + 1);
+
+        // Validate the name with its extension, including Windows device names.
+        std::string escaped;
+        for (const char c : stem) escaped += c == '%' ? "%25" : std::string(1, c);
+        try { static_cast<void>(DecodeUri(escaped + ".gltf")); }
+        catch (const std::runtime_error&) { stem.insert(0, "_"); }
+        return fs::path{std::u8string{stem.begin(), stem.end()}};
+    }
+
+    ModelAssetCopy SaveModelNodes(const fs::path& model, const fs::path& projectRoot,
+        std::span<const std::size_t> roots, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name)
+    {
+        auto copy = CopyModel(model, projectRoot, ModelCopyMode::IndependentCopy, ExportStem(name));
+        const auto outputPath = projectRoot / copy.relativeModel;
+        try
+        {
+            auto document = ReadDocument(outputPath);
+            if (document.contains("skins") || document.contains("animations"))
+                throw std::runtime_error("Subtree export supports static models.");
+            auto& nodes = document.at("nodes");
+            const auto taken = [&](std::size_t index) {
+                return std::ranges::any_of(visibleNodes, [index](const auto& node) { return node.index == index; });
+            };
+            if (roots.empty() || !std::ranges::all_of(roots, taken))
+                throw std::runtime_error("The exported roots must be visible.");
+            for (const auto& node : visibleNodes)
+            {
+                if (!std::ranges::all_of(node.transform, [](float value) { return std::isfinite(value); }))
+                    throw std::runtime_error("The exported transform is invalid.");
+                auto& entry = nodes.at(node.index);
+                entry.erase("translation");
+                entry.erase("rotation");
+                entry.erase("scale");
+                entry["matrix"] = node.transform;
+                if (entry.contains("children"))
+                {
+                    auto& children = entry.at("children");
+                    std::erase_if(children.get_ref<Json::array_t&>(), [&](const Json& child) {
+                        return !taken(child.get<std::size_t>());
+                    });
+                    if (children.empty()) entry.erase("children");
+                }
+            }
+            // Preserve buffer and material indices while removing inactive node
+            // links. In particular the exported root must have no other parent.
+            for (std::size_t index = 0; index < nodes.size(); ++index)
+                if (!taken(index)) nodes[index] = Json::object();
+            document["scenes"] = Json::array({{{"nodes", std::vector<std::size_t>{roots.begin(), roots.end()}}}});
+            document["scene"] = 0;
+
+            if (Lower(model.extension().string()) == ".glb")
+            {
+                // Keep the copied binary chunks and their buffer offsets intact.
+                const auto staging = *copy.createdDirectory / ".export-staging";
+                if (!fs::create_directory(staging))
+                    throw std::runtime_error("Cannot reserve a GLB export staging directory.");
+                const auto stagedPath = staging / outputPath.filename();
+                std::ifstream input{outputPath, std::ios::binary};
+                input.seekg(12);
+                const auto previousJsonBytes = Read32(input);
+                const auto tailOffset = 20ull + previousJsonBytes;
+                const auto tailBytes = fs::file_size(outputPath) - tailOffset;
+                input.seekg(static_cast<std::streamoff>(tailOffset));
+                auto json = document.dump();
+                while (json.size() % 4 != 0) json.push_back(' ');
+                const auto length = 20ull + json.size() + tailBytes;
+                if (length > std::numeric_limits<std::uint32_t>::max())
+                    throw std::runtime_error("Exported GLB exceeds the format size limit.");
+                std::ofstream output{stagedPath, std::ios::binary};
+                const auto word = [&](std::uint32_t value) {
+                    for (unsigned shift = 0; shift < 32; shift += 8)
+                        output.put(static_cast<char>((value >> shift) & 0xff));
+                };
+                word(0x46546c67); word(2); word(static_cast<std::uint32_t>(length));
+                word(static_cast<std::uint32_t>(json.size())); word(0x4e4f534a);
+                output << json;
+                if (tailBytes != 0) output << input.rdbuf();
+                if (!output || output.tellp() != static_cast<std::streamoff>(length))
+                    throw std::runtime_error("Could not write the exported GLB.");
+                output.close();
+                if (!output) throw std::runtime_error("Could not close the exported GLB.");
+                input.close();
+                fs::remove(outputPath);
+                fs::rename(stagedPath, outputPath);
+                fs::remove(staging);
+            }
+            else
+            {
+                std::ofstream output{outputPath, std::ios::binary | std::ios::trunc};
+                output << document.dump(2);
+                output.close();
+                if (!output) throw std::runtime_error("Could not write the exported glTF.");
+            }
+            static_cast<void>(PlanModelImport(outputPath));
+            return copy;
+        }
+        catch (...)
+        {
+            std::error_code ignored;
+            fs::remove_all(*copy.createdDirectory, ignored);
+            throw;
+        }
     }
 
     std::filesystem::path CopyModelIntoProject(const std::filesystem::path& model,

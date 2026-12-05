@@ -37,5 +37,8 @@ namespace ForgeSim::Sandbox
         std::optional<std::uint64_t> sourceBindingRevision = std::nullopt;
         // Kept for save/reopen, never passed to geometry or node evaluation.
         std::optional<UnresolvedSourceOverrides> unresolvedSourceOverrides = std::nullopt;
+        std::optional<SandboxObjectId> parentId = std::nullopt;
+        glm::mat4 parentWorld{1.0f};
+        [[nodiscard]] glm::mat4 WorldMatrix() const noexcept { return parentWorld * transform.ModelMatrix(); }
 	};
 }

@@ -125,11 +125,14 @@ namespace
         const auto callback = [=](const Renderer::Ray&, const SandboxObject& object) -> std::optional<ModelNodeHit>
         { return ModelNodeHit{object.id == first ? 1u : 2u, object.id == first ? 10.0f : 5.0f}; };
         input.SetMouseButtonState(Platform::MouseButton::Left,true);
-        picking.Update(input,{50,50},{100,100},view,projection,{{-1,-1,-1},{1,1,1}},scene.Objects(),{},selection,
-            false,false,false,true,callback);
-        Require(selection.IsNodeSelected(third,2), "Alt-click chooses nearest node across instances");
-        picking.Update(input,{50,50},{100,100},view,projection,{{-1,-1,-1},{1,1,1}},scene.Objects(),{},selection,
-            true,false,false,true,callback);
+        const auto click = [&](bool suppressed) {
+            return picking.Update(input,{50,50},{100,100},view,projection,{{-1,-1,-1},{1,1,1}},
+                scene.Objects(),{},selection,suppressed,false,false,true,callback);
+        };
+        Require(click(false) == third && selection.IsNodeSelected(third,2),
+            "Alt-click reports the owner of the nearest node");
+        Require(click(false) == third, "Clicking the same node again reports the owner for reveal");
+        Require(!click(true), "Suppressed picking requests no reveal");
         Require(selection.IsNodeSelected(third,2), "Suppressed picking preserves node selection");
         const auto miss=[](const Renderer::Ray&, const SandboxObject&) -> std::optional<ModelNodeHit> { return {}; };
         picking.Update(input,{50,50},{100,100},view,projection,{{-1,-1,-1},{1,1,1}},scene.Objects(),{},selection,

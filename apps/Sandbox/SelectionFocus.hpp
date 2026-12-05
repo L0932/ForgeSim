@@ -2,6 +2,9 @@
 
 #include "SceneBounds.hpp"
 #include "SceneSelection.hpp"
+#include "SceneHierarchyTransforms.hpp"
+#include <functional>
+#include <unordered_set>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -11,23 +14,44 @@ namespace ForgeSim::Sandbox
 {
     [[nodiscard]] inline std::optional<Renderer::AxisAlignedBoundingBox> SelectionFocusBounds(
         std::span<const SandboxObject> objects, const SceneLightingView& lights,
-        const SceneSelection& selection, const Renderer::AxisAlignedBoundingBox& fallbackModelBounds)
+        const SceneSelection& selection, const Renderer::AxisAlignedBoundingBox& fallbackModelBounds,
+        const std::function<bool(SandboxObjectId)>& isVisible = {})
     {
         if (!selection.SelectedObjectIds().empty())
         {
             std::optional<Renderer::AxisAlignedBoundingBox> combined;
-            for (const auto& object : objects)
+            std::optional<Renderer::AxisAlignedBoundingBox> groupPivots;
+            std::unordered_set<SandboxObjectId> selectedSubtrees;
+            const auto extend = [](auto& target, const Renderer::AxisAlignedBoundingBox& bounds)
             {
-                if (!selection.IsObjectSelected(object.id)) continue;
-                const auto bounds = CalculateSceneBounds(std::span<const SandboxObject>{&object, 1}, fallbackModelBounds);
-                if (!combined) combined = bounds;
+                if (!target) target = bounds;
                 else
                 {
-                    combined->minimum = glm::min(combined->minimum, bounds.minimum);
-                    combined->maximum = glm::max(combined->maximum, bounds.maximum);
+                    target->minimum = glm::min(target->minimum, bounds.minimum);
+                    target->maximum = glm::max(target->maximum, bounds.maximum);
                 }
-            }
-            return combined;
+            };
+            const bool hasHierarchy = std::ranges::any_of(objects, [](const auto& object) { return object.parentId.has_value(); });
+            const auto addObject = [&](const SandboxObject& object, const SandboxObject* parent)
+            {
+                const bool selected = selection.IsObjectSelected(object.id);
+                if (!selected && !(parent && selectedSubtrees.contains(parent->id))) return;
+                if (hasHierarchy) selectedSubtrees.insert(object.id);
+                if (object.modelPath == EmptyGroupReference)
+                {
+                    if (selected)
+                    {
+                        const glm::vec3 pivot{object.parentWorld * glm::vec4{object.transform.position, 1.0f}};
+                        extend(groupPivots, {pivot, pivot});
+                    }
+                    return;
+                }
+                if (selected || !isVisible || isVisible(object.id))
+                    extend(combined, CalculateSceneBounds(std::span<const SandboxObject>{&object, 1}, fallbackModelBounds));
+            };
+            if (hasHierarchy) VisitSceneParents(objects, addObject);
+            else for (const auto& object : objects) addObject(object, nullptr);
+            return combined ? combined : groupPivots;
         }
         const auto id = selection.SelectedLightId();
         if (!id || *id == InvalidSceneLightId) return std::nullopt;

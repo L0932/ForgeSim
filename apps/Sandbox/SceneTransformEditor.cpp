@@ -2,6 +2,7 @@
 #include "SceneTransformEditor.hpp"
 #include "GizmoTransform.hpp"
 #include "NodeGizmoTransform.hpp"
+#include "ModelNodeQuery.hpp"
 #include "ObjectTransformSelection.hpp"
 
 #include <type_traits>
@@ -226,6 +227,30 @@ namespace ForgeSim::Sandbox
         return true;
     }
 
+    bool SceneTransformEditor::ExtractNode(SandboxScene& scene, SceneSelection& selection,
+        const ModelNodeSelection& target, const ModelNodeQuery& query, const std::string& name)
+    {
+        if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
+        const auto* source = scene.FindObject(target.objectId);
+        if (!source || source->modelPath != target.modelReference || !source->detachedModel ||
+            !source->sourceRevision || source->unresolvedSourceOverrides) return false;
+
+        auto extracted = *source;
+        if (!query.IsolateSubtree(target.nodeIndex, extracted.nodeOverrides)) return false;
+        extracted.localBounds = query.ModelBounds(extracted.nodeOverrides);
+        if (!extracted.localBounds) return false;
+
+        SandboxScene prepared = scene;
+        extracted.name = name;
+        extracted.id = prepared.AddModelObject(extracted.name, extracted.modelPath);
+        ObjectBatchEdit batch;
+        batch.beforeSelection = selection;
+        batch.afterSelection.emplace().SelectObject(extracted.id);
+        batch.edits.emplace_back(ObjectCreationEdit{std::move(extracted), scene.Objects().size(),
+            scene.IsObjectVisible(source->id)});
+        return m_History.ApplyObjectBatch(scene, std::move(batch), &selection);
+    }
+
     bool SceneTransformEditor::SetNodeSuppressed(SandboxScene& scene, SceneSelection& selection,
         const ModelNodeSelection& target, bool suppressed)
     {
@@ -289,15 +314,39 @@ namespace ForgeSim::Sandbox
         const auto active = targets.SelectedObjectId();
         auto* object = active ? context.scene.FindObject(*active) : nullptr;
         if (!object) return;
+        auto groupContext = context;
+        if (m_PendingObjectEdits) groupContext.operation = m_GroupDragOperation;
+        const auto operation = groupContext.operation;
+        const bool moving = operation == GizmoOperation::Translate;
+        if (!moving && !CanTransformObjectSelection(context.scene, targets)) return;
         const auto before = object->transform;
         auto matrix = before.GizmoMatrix();
-        m_Interaction = DrawGizmo(matrix, context, true);
+        if (moving)
+        {
+            glm::dvec3 sum{0.0};
+            for (const auto id : targets.SelectedObjectIds())
+            {
+                const auto* member = context.scene.FindObject(id);
+                if (!member) return;
+                sum += glm::dvec3{member->parentWorld * glm::vec4{member->transform.position, 1.0f}};
+            }
+            matrix = glm::mat4{1.0f};
+            matrix[3] = glm::vec4{glm::vec3{sum / static_cast<double>(targets.SelectedObjectIds().size())}, 1.0f};
+            groupContext.space = GizmoSpace::World;
+        }
+        const auto initial = matrix;
+        m_Interaction = DrawGizmo(matrix, groupContext, true);
+        if (!m_Interaction.changed) return;
         auto after = before;
-        if (!m_Interaction.changed || !TryApplyGizmoTransform(after, matrix, context.operation)) return;
-        auto latest = BuildObjectTransformEdits(context.scene, targets, before, after, context.operation);
+        std::optional<ObjectBatchEdit> latest;
+        if (moving)
+            latest = BuildObjectGroupMove(context.scene, targets, glm::vec3{matrix[3] - initial[3]});
+        else if (TryApplyGizmoTransform(after, matrix, operation))
+            latest = BuildObjectTransformEdits(context.scene, targets, before, after, operation);
         if (!latest) return;
         if (!m_PendingObjectEdits)
         {
+            m_GroupDragOperation = operation;
             m_DragSelection = targets;
             m_PendingObjectEdits = *latest;
         }
@@ -380,7 +429,7 @@ namespace ForgeSim::Sandbox
         if (!query || !query->Find(target.nodeIndex)) return;
         try
         {
-            const auto base = NodeGizmoBase(*query,target.nodeIndex,owner->transform.ModelMatrix(),owner->nodeOverrides);
+            const auto base = NodeGizmoBase(*query,target.nodeIndex,owner->WorldMatrix(),owner->nodeOverrides);
             if (!base) { m_NodeGizmoMessage="Node gizmo unavailable: the parent transform is singular or invalid."; return; }
             const auto found = owner->nodeOverrides.find(target.nodeIndex);
             const std::optional<Transform> original = found==owner->nodeOverrides.end()
@@ -404,7 +453,7 @@ namespace ForgeSim::Sandbox
             if (adjusted) candidate.insert_or_assign(target.nodeIndex, *adjusted);
             else candidate.erase(target.nodeIndex);
             const auto localBounds=query->ModelBounds(candidate);
-            static_cast<void>(query->WorldBounds(target.nodeIndex,owner->transform.ModelMatrix(),candidate));
+            static_cast<void>(query->WorldBounds(target.nodeIndex,owner->WorldMatrix(),candidate));
             if (!m_PendingNodeEdit)
             {
                 m_PendingNodeEdit=NodeTransformOverrideEdit{owner->id,owner->modelPath,target.nodeIndex,original,adjusted};
@@ -436,7 +485,9 @@ namespace ForgeSim::Sandbox
 		}
 
 		Transform after = before;
-		glm::mat4 matrix = before.GizmoMatrix();
+        glm::mat4 parentWorld{1.0f};
+        if constexpr (std::is_same_v<Target, SandboxObject>) parentWorld = target.parentWorld;
+		glm::mat4 matrix = parentWorld * before.GizmoMatrix();
 
 		const bool operationSupported =
 			SupportsOperation(target, context.operation);
@@ -450,7 +501,7 @@ namespace ForgeSim::Sandbox
 			!m_Interaction.changed ||
 			!TryApplyGizmoTransform(
 				after,
-				matrix,
+				glm::inverse(parentWorld) * matrix,
 				context.operation))
 		{
 			return;
@@ -730,6 +781,27 @@ namespace ForgeSim::Sandbox
     {
         if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
         return m_History.DuplicateSelection(scene, selection);
+    }
+
+    std::string SceneTransformEditor::ReparentObjects(SandboxScene& scene, std::span<const SandboxObjectId> ids,
+        std::optional<SandboxObjectId> parentId)
+    {
+        if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit)
+            return "Finish the current edit before changing the parent.";
+        return m_History.ReparentObjects(scene, ids, parentId);
+    }
+
+    bool SceneTransformEditor::RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name)
+    {
+        if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
+        return m_History.RenameObject(scene, id, std::move(name));
+    }
+
+    bool SceneTransformEditor::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position,
+        std::optional<SandboxObjectId> parentId)
+    {
+        if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
+        return m_History.CreateEmptyGroup(scene, selection, position, parentId);
     }
 
     bool SceneTransformEditor::CreateCube(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)

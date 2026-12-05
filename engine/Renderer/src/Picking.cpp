@@ -17,42 +17,26 @@ namespace ForgeSim::Renderer
 		const AxisAlignedBoundingBox& localBounds,
 		const glm::mat4& modelMatrix) noexcept
 	{
-		constexpr float parallelEpsilon = 1e-6f;
-
-		const float modelDeterminant =
-			glm::determinant(modelMatrix);
-
-		if (std::abs(modelDeterminant) <=
-			parallelEpsilon)
+		// A small determinant can result from a valid, uniformly scaled model.
+		const glm::dmat4 model{ modelMatrix };
+		const double determinant = glm::determinant(model);
+		if (!std::isfinite(determinant) || determinant == 0.0)
 		{
 			return std::nullopt;
 		}
 
-		const glm::mat4 inverseModel =
-			glm::inverse(modelMatrix);
+		const glm::dmat4 inverseModel = glm::inverse(model);
+		const glm::dvec3 localOrigin{ inverseModel * glm::dvec4{ ray.origin, 1.0 } };
 
-		const glm::vec3 localOrigin{
-			inverseModel *
-			glm::vec4{ ray.origin, 1.0f }
-		};
+		// Keeping the direction unnormalized preserves the world-ray distance.
+		const glm::dvec3 localDirection{ inverseModel * glm::dvec4{ ray.direction, 0.0 } };
 
-		// Do not normalize this direction. Keeping its magnitude
-		// preserves the world-ray distance parameter.
-		const glm::vec3 localDirection{
-			inverseModel *
-			glm::vec4{ ray.direction, 0.0f }
-		};
-
-		float nearestDistance =
-			-std::numeric_limits<float>::infinity();
-
-		float farthestDistance =
-			std::numeric_limits<float>::infinity();
+		double nearestDistance = -std::numeric_limits<double>::infinity();
+		double farthestDistance = std::numeric_limits<double>::infinity();
 
 		for (glm::length_t axis = 0; axis < 3; ++axis)
 		{
-			if (std::abs(localDirection[axis]) <=
-				parallelEpsilon)
+			if (localDirection[axis] == 0.0)
 			{
 				if (localOrigin[axis] <
 					localBounds.minimum[axis] ||
@@ -65,12 +49,12 @@ namespace ForgeSim::Renderer
 				continue;
 			}
 
-			float firstDistance =
+			double firstDistance =
 				(localBounds.minimum[axis] -
 					localOrigin[axis]) /
 				localDirection[axis];
 
-			float secondDistance =
+			double secondDistance =
 				(localBounds.maximum[axis] -
 					localOrigin[axis]) /
 				localDirection[axis];
@@ -101,9 +85,15 @@ namespace ForgeSim::Renderer
 			return std::nullopt;
 		}
 
-		return nearestDistance >= 0.0f
+		const double hitDistance = nearestDistance >= 0.0
 			? nearestDistance
 			: farthestDistance;
+		if (!std::isfinite(hitDistance) || hitDistance > std::numeric_limits<float>::max())
+		{
+			return std::nullopt;
+		}
+
+		return static_cast<float>(hitDistance);
 	}
 
 	Ray CreateViewportRay(

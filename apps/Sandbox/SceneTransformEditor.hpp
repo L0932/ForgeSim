@@ -37,6 +37,8 @@ namespace ForgeSim::Sandbox
 	public:
 		void BeginFrame();
 
+        [[nodiscard]] bool ExtractNode(SandboxScene& scene, SceneSelection& selection,
+            const ModelNodeSelection& target, const ModelNodeQuery& query, const std::string& name);
         [[nodiscard]] bool SetNodeSuppressed(SandboxScene& scene, SceneSelection& selection,
             const ModelNodeSelection& target, bool suppressed);
         void RecordObjectEdits(ObjectBatchEdit batch);
@@ -67,6 +69,11 @@ namespace ForgeSim::Sandbox
 		[[nodiscard]] bool Redo(SandboxScene& scene, SceneSelection* selection = nullptr);
 
         [[nodiscard]] bool DuplicateSelection(SandboxScene& scene, SceneSelection& selection);
+        [[nodiscard]] std::string ReparentObjects(SandboxScene& scene, std::span<const SandboxObjectId> ids,
+            std::optional<SandboxObjectId> parentId);
+        [[nodiscard]] bool RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name);
+        [[nodiscard]] bool CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position,
+            std::optional<SandboxObjectId> parentId = std::nullopt);
         [[nodiscard]] bool CreateCube(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position);
         [[nodiscard]] bool CreateLight(SandboxScene& scene, SceneSelection& selection,
             SceneLightKind type, const glm::vec3& position, const glm::vec3& direction, float range);
@@ -94,6 +101,7 @@ namespace ForgeSim::Sandbox
         GizmoSpace m_NodeDragSpace = GizmoSpace::World;
         std::string_view m_NodeGizmoMessage;
         std::optional<ObjectBatchEdit> m_PendingObjectEdits;
+        GizmoOperation m_GroupDragOperation = GizmoOperation::Translate;
         SceneSelection m_DragSelection;
 
 		ViewportTransformGizmo m_Gizmo;

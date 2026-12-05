@@ -44,6 +44,21 @@ namespace ForgeSim::Sandbox
             const auto* parent = Find(root); const auto* child = Find(descendant);
             return parent && child && child->begin >= parent->begin && child->begin < parent->end;
         }
+        // Keep the ancestor transforms and exclude every branch outside the selection.
+        [[nodiscard]] bool IsolateSubtree(std::size_t root, NodeTransformOverrides& overrides) const
+        {
+            if (!Find(root) || IsSuppressed(root, overrides)) return false;
+            for (auto ancestor = m_Nodes[root].parent; ancestor; ancestor = m_Nodes[*ancestor].parent)
+                if (m_Nodes[*ancestor].meshIndex) return false;
+
+            for (const auto index : m_Order)
+            {
+                if (Contains(root, index) || Contains(index, root)) continue;
+                const auto parent = m_Nodes[index].parent;
+                if (!parent || Contains(*parent, root)) overrides.Suppress(index);
+            }
+            return true;
+        }
         [[nodiscard]] bool IsSuppressed(std::size_t index, const NodeTransformOverrides& overrides) const noexcept
         {
             return std::ranges::any_of(overrides.SuppressedNodes(),

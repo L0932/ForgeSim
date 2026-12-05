@@ -15,6 +15,7 @@ namespace ForgeSim::Sandbox
         glm::vec3 pivot{ 0.0f };
 
         [[nodiscard]] glm::mat4 GizmoMatrix() const noexcept;
+        [[nodiscard]] bool TrySetFromGizmoMatrix(const glm::mat4& matrix) noexcept;
         [[nodiscard]] bool TrySetPivot(const glm::vec3& value) noexcept;
 
 		[[nodiscard]] glm::mat4 ModelMatrix() const noexcept;

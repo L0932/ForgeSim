@@ -60,6 +60,17 @@ int main()
         scene.objects.push_back(cube);
         scene.rendering.environmentSource = SceneEnvironmentSource::ProjectAsset;
         scene.rendering.environmentAsset = "environments/sky.hdr";
+        SceneObjectData group;
+        group.id = 5; group.name = "Group"; group.modelPath = std::string{EmptyGroupReference};
+        auto withGroup = scene;
+        withGroup.objects.push_back(group);
+        {
+            const auto groupedDestination = temp / "group-transfer";
+            fs::create_directories(groupedDestination);
+            auto grouped = StageSceneAssetTransfer(withGroup, root, groupedDestination);
+            Require(grouped.Document().objects.back().modelPath == EmptyGroupReference,
+                "Transferring a scene preserves groups without copying or rewriting a model reference.");
+        }
         const auto plan = PlanSceneAssetTransfer(scene, root);
         Require(plan.modelCount == 1 && plan.files.size() == 5, "Instances or shared height images were duplicated.");
         Require(plan.sourceBytes == model.size() + 4 + 5 + 3 + 6, "Incorrect transfer byte summary.");

@@ -147,6 +147,28 @@ namespace
         f.selection.SelectNode(f.id,2,"model.glb");desired[3]+=glm::vec4{0,4,0,0};f.Frame();f.Release();
         Require(f.Object().nodeOverrides.contains(1) && !f.Object().nodeOverrides.contains(2),"Active drag stays on original target after selection changes");
     }
+    void ExtractDetachedSubtree()
+    {
+        Fixture f;
+        f.Object().sourceRevision = 42;
+        const auto target = *f.selection.SelectedNode();
+        Require(!f.editor.ExtractNode(f.scene, f.selection, target, f.query, "Stand"),
+            "Extraction requires a detached snapshot");
+        f.Object().detachedModel = true;
+        const auto expected = f.query.WorldBounds(1, f.Object().WorldMatrix());
+        Require(f.editor.ExtractNode(f.scene, f.selection, target, f.query, "Stand"), "Extract subtree");
+        const auto id = *f.selection.SelectedObjectId();
+        const auto* extracted = f.scene.FindObject(id);
+        Require(id != f.id && extracted && extracted->modelPath == f.Object().modelPath &&
+            f.Object().nodeOverrides.empty(), "Extraction shares the asset and preserves the source instance");
+        const auto actual = f.query.WorldBounds(1, extracted->WorldMatrix(), extracted->nodeOverrides);
+        Require(expected && actual && Near(expected->minimum, actual->minimum) && Near(expected->maximum, actual->maximum) &&
+            f.query.IsSuppressed(2, extracted->nodeOverrides), "Extraction preserves placement and excludes the sibling");
+        Require(f.editor.Undo(f.scene, &f.selection) && !f.scene.FindObject(id) && f.selection.SelectedNode(),
+            "Undo removes the extraction and restores node selection");
+        Require(f.editor.Redo(f.scene, &f.selection) && f.scene.FindObject(id) && f.selection.SelectedObjectId() == id,
+            "Redo restores the extracted object and selection");
+    }
     void RejectionAndNoOps()
     {
         Fixture f;desired=f.Base();desired[1]+=desired[0]*.5f;changed=true;active=true;f.Frame(GizmoOperation::Rotate);
@@ -175,7 +197,7 @@ namespace
 }
 int main()
 {
-    try{DragAndHistory();HistoryBoundsStayInSync();RotationScaleAndGroups();GuardsAndPinnedTarget();RejectionAndNoOps();}
+    try{DragAndHistory();HistoryBoundsStayInSync();RotationScaleAndGroups();GuardsAndPinnedTarget();ExtractDetachedSubtree();RejectionAndNoOps();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node gizmo hierarchy, drag history, persistence, guards and rejection checks passed\n";
 }

@@ -18,6 +18,7 @@ using namespace ForgeSim::Sandbox;
 namespace
 {
     glm::vec3 gizmoTranslation{0};
+    glm::vec3 gizmoOrigin{0};
     bool gizmoChanged = false;
     bool gizmoActive = false;
 }
@@ -27,6 +28,7 @@ namespace ForgeSim::Sandbox
     GizmoInteraction ViewportTransformGizmo::Draw(const ViewportTransformGizmoContext& context)
     {
         if (!context.enabled) return {};
+        gizmoOrigin = glm::vec3{context.transform[3]};
         if (gizmoChanged) context.transform[3] += glm::vec4{gizmoTranslation, 0.0f};
         return {gizmoChanged, false, gizmoActive};
     }
@@ -175,6 +177,7 @@ namespace
         };
         gizmoTranslation = {1,0,0}; gizmoChanged = true; gizmoActive = true;
         frame();
+        Require(Near(gizmoOrigin, {3, 0, 0}), "Group Move gizmo starts between selected objects");
         f.selection.SelectObject(f.ids[1]); // Original drag targets must stay captured.
         frame();
         gizmoChanged = false; gizmoActive = false;
@@ -201,6 +204,100 @@ namespace
             editor.Undo(f.scene) && f.scene.IsObjectVisible(f.ids[0]) && !f.scene.IsObjectVisible(f.ids[2]),
             "Editor visibility action restores mixed member states with one undo");
     }
+    void MoveObjectsInHierarchy()
+    {
+        Fixture f;
+        auto* parent = f.scene.FindObject(f.ids[0]);
+        auto* child = f.scene.FindObject(f.ids[1]);
+        parent->transform.scale = {2, 1, 1};
+        child->parentId = parent->id;
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        f.selection.SelectObject(child->id);
+        f.selection.AddObject(f.ids[2]);
+        const auto separate = BuildObjectGroupMove(f.scene, f.selection, {4, 0, 0});
+        Require(separate && separate->edits.size() == 2 &&
+            Near(std::get<ObjectTransformEdit>(separate->edits.front()).after.position,
+                child->transform.position + glm::vec3{2, 0, 0}),
+            "A parented object converts world movement to parent-local coordinates");
+
+        f.selection.AddObject(parent->id);
+        const auto together = BuildObjectGroupMove(f.scene, f.selection, {4, 0, 0});
+        Require(together && together->edits.size() == 2 &&
+            std::ranges::none_of(together->edits, [&](const auto& edit) {
+                return std::get<ObjectTransformEdit>(edit).objectId == child->id;
+            }), "A selected descendant follows its selected ancestor once");
+    }
+
+    void ReparentMultipleObjects()
+    {
+        Fixture f;
+        const auto first = f.ids[0], second = f.ids[1], child = f.ids[2], target = f.ids[3];
+        f.scene.FindObject(child)->parentId = second;
+        f.scene.FindObject(target)->transform.scale = {2, 1, 1};
+        f.scene.FindObject(second)->transform.rotationRadians.z = glm::radians(45.0f);
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        const std::array ids{first, second, child};
+        SceneEditHistory history;
+        Require(!history.ReparentObjects(f.scene, ids, target).empty() &&
+            !f.scene.FindObject(first)->parentId && !history.CanUndo(),
+            "One invalid move leaves all parents and undo history unchanged");
+
+        f.scene.FindObject(second)->transform.rotationRadians.z = 0.0f;
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        const auto firstWorld = f.scene.FindObject(first)->WorldMatrix();
+        const auto childWorld = f.scene.FindObject(child)->WorldMatrix();
+        Require(history.ReparentObjects(f.scene, ids, target).empty() &&
+            f.scene.FindObject(first)->parentId == target && f.scene.FindObject(second)->parentId == target &&
+            f.scene.FindObject(child)->parentId == second, "Selected subtrees retain their internal parents");
+        Require(Near(glm::vec3{firstWorld[3]}, glm::vec3{f.scene.FindObject(first)->WorldMatrix()[3]}) &&
+            Near(glm::vec3{childWorld[3]}, glm::vec3{f.scene.FindObject(child)->WorldMatrix()[3]}),
+            "Reparenting multiple objects preserves their world positions");
+        Require(history.Undo(f.scene) && !f.scene.FindObject(first)->parentId &&
+            !f.scene.FindObject(second)->parentId && !history.CanUndo(), "One undo restores both original parents");
+        Require(history.Redo(f.scene) && f.scene.FindObject(first)->parentId == target &&
+            f.scene.FindObject(child)->parentId == second, "Redo reapplies hierarchy changes as a batch");
+    }
+
+    void SubtreeHistory()
+    {
+        Fixture f;
+        const auto root = f.ids[3], child = f.ids[1], leaf = f.ids[2];
+        f.scene.FindObject(child)->parentId = root;
+        f.scene.FindObject(leaf)->parentId = child;
+        f.scene.FindObject(leaf)->nodeOverrides[0].position.x = 2.0f;
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        f.selection.SelectObject(root);
+        f.selection.AddObject(leaf);
+        SceneEditHistory history;
+        Require(SelectionIncludesSceneParent(f.scene, f.selection) &&
+            history.DuplicateSelection(f.scene, f.selection) && f.scene.Objects().size() == 7,
+            "Parent and descendant selections copy the complete subtree once");
+        const auto rootCopy = f.selection.SelectedObjectIds().front();
+        const auto leafCopy = *f.selection.SelectedObjectId();
+        const auto childCopy = *f.scene.FindObject(leafCopy)->parentId;
+        Require(rootCopy != root && childCopy != child && leafCopy != leaf &&
+            f.scene.FindObject(childCopy)->parentId == rootCopy &&
+            !f.scene.IsObjectVisible(leafCopy), "Copied descendants use remapped parents and retain visibility");
+        f.scene.FindObject(leafCopy)->nodeOverrides[0].position.x = 5.0f;
+        Require(f.scene.FindObject(leaf)->nodeOverrides[0].position.x == 2.0f,
+            "Copy owns independent node overrides");
+        Require(history.Undo(f.scene, &f.selection) && f.scene.Objects().size() == 4 &&
+            f.selection.IsObjectSelected(root) && f.selection.IsObjectSelected(leaf),
+            "One undo removes the complete copy and restores selection");
+        Require(history.Redo(f.scene, &f.selection) && f.scene.FindObject(leafCopy)->parentId == childCopy,
+            "Redo restores the same copied hierarchy");
+
+        f.selection.SelectObject(rootCopy);
+        Require(history.DeleteSelection(f.scene, f.selection) && !f.scene.FindObject(childCopy) &&
+            !f.scene.FindObject(leafCopy) && f.scene.FindObject(leaf),
+            "Deleting a parent removes its subtree while leaving the original intact");
+        Require(history.Undo(f.scene, &f.selection) && f.scene.FindObject(childCopy)->parentId == rootCopy &&
+            !f.scene.IsObjectVisible(leafCopy) && f.selection.IsObjectSelected(rootCopy),
+            "One undo restores the deleted hierarchy, visibility, and selection");
+        Require(history.Redo(f.scene, &f.selection) && !f.scene.FindObject(rootCopy),
+            "Redo removes the complete hierarchy");
+    }
+
     void ViewportGestures()
     {
         Fixture f;
@@ -230,7 +327,7 @@ namespace
 }
 int main()
 {
-    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); ViewportGestures(); }
+    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); MoveObjectsInHierarchy(); ReparentMultipleObjects(); SubtreeHistory(); ViewportGestures(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
     std::cout << "Object multi-selection tests passed\n";
 }

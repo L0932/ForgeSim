@@ -265,6 +265,7 @@ namespace ForgeSim::Sandbox
 
         for (const SandboxObject& object : m_Scene.Objects())
         {
+            if (object.modelPath == BuiltinCubeReference || object.modelPath == EmptyGroupReference) continue;
             const std::u8string reference{
                 object.modelPath.begin(),
                 object.modelPath.end()

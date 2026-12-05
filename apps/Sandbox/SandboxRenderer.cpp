@@ -1601,11 +1601,12 @@ namespace ForgeSim::Sandbox
 
 		for (const SandboxObject& object : objects)
 		{
+            if (object.modelPath == EmptyGroupReference) continue;
 			const bool isSelected =
 				std::find(selectedObjectIds.begin(), selectedObjectIds.end(), object.id) != selectedObjectIds.end();
 
 			const glm::mat4 objectTransform =
-				object.transform.ModelMatrix();
+				object.WorldMatrix();
 
             const auto& path = m_ModelBindings.at(object.modelPath);
             const auto cached = m_Models.find(path);
@@ -2801,6 +2802,11 @@ namespace ForgeSim::Sandbox
         };
         for (auto& object : objects)
         {
+            if (object.modelPath == EmptyGroupReference)
+            {
+                object.localBounds = Renderer::AxisAlignedBoundingBox{glm::vec3{0.0f}, glm::vec3{0.0f}};
+                continue;
+            }
             const std::u8string reference(object.modelPath.begin(), object.modelPath.end());
             const bool builtinCube = object.modelPath == BuiltinCubeReference;
             const auto path = builtinCube ? std::filesystem::path{BuiltinCubeReference} :

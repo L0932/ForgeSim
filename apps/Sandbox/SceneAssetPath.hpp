@@ -5,6 +5,7 @@
 namespace ForgeSim::Sandbox
 {
     inline constexpr std::string_view BuiltinCubeReference = "@builtin/cube";
+    inline constexpr std::string_view EmptyGroupReference = "@builtin/group";
 
         [[nodiscard]] inline bool IsValidSceneAssetPath(std::string_view path)
         {

@@ -10,7 +10,8 @@ namespace ForgeSim::Sandbox
 
     [[nodiscard]] inline ModelLinkStatus GetModelLinkStatus(const SandboxObject& object, bool sourceAvailable)
     {
-        if (object.modelPath.empty() || object.modelPath == BuiltinCubeReference) return ModelLinkStatus::Local;
+        if (object.modelPath.empty() || object.modelPath == BuiltinCubeReference ||
+            object.modelPath == EmptyGroupReference) return ModelLinkStatus::Local;
         if (!sourceAvailable) return ModelLinkStatus::Missing;
         if (object.unresolvedSourceOverrides) return ModelLinkStatus::Incompatible;
         if (object.detachedModel) return ModelLinkStatus::Detached;

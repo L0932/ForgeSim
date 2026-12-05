@@ -9,6 +9,24 @@ contains the detailed implementation record.
 
 ### Added
 
+- Rename individual scene objects in the Inspector or inline in the Hierarchy,
+  including linked and detached models.
+- Duplicate or delete scene objects from the Hierarchy context menu, or create
+  an empty group directly under an object.
+- Navigate scene objects and imported nodes with the arrow keys.
+- Reveal objects selected in the viewport in the Hierarchy.
+
+- Create, rename, and transform empty scene groups with undo and save support (#153).
+- Set and clear scene object parents from the Inspector with world placement
+  preserved, undo/redo, and scene persistence. Reparent multi-object selections
+  as one operation through the Inspector or Hierarchy (#153).
+- Create empty groups from the Hierarchy context menu and drag scene objects
+  onto a parent or the scene root. Collapse parent rows, omit cyclic parent
+  choices, and move multi-object selections with a centered gizmo (#153).
+- Duplicate scene subtrees with remapped parents and delete them after
+  confirmation. Each operation supports undo and redo (#153).
+- Focus a selected group or parent using the bounds of its visible descendants (#153).
+
 - Track imported model source revisions in scene files and retain unresolved
   overrides without applying them when the source revision or targets cannot be
   verified (#152).
@@ -24,8 +42,17 @@ contains the detailed implementation record.
   snapshots in a generated directory and reuse identical model data across
   Save As transfers (#152).
 
+- Extract a detached model subtree as a separate scene object.
+- Save a detached model subtree as a reusable model asset in the Asset Browser
+  using the selected node name. Export the visible nodes of a detached object
+  directly from its Inspector using the object name.
+
 - Keep verified overrides through glTF JSON formatting and exporter metadata
   changes while continuing to reject changed node and material bindings (#152).
+
+### Fixed
+
+- Keep imported models pickable after scaling them down.
 
 ## [0.1.0-preview.14] - 2026-12-03
 

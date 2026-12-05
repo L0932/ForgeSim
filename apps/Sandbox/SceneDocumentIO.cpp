@@ -54,7 +54,7 @@ namespace ForgeSim::Sandbox
                     if (!fs::is_regular_file(path,error) || error)
                         missing.push_back({"objects[" + std::to_string(index) + "].displacement[" + std::to_string(material) + "].heightAsset",height.heightAsset,path});
                 }
-                if (object.modelPath == BuiltinCubeReference) continue;
+                if (object.modelPath == BuiltinCubeReference || object.modelPath == EmptyGroupReference) continue;
 
                 const fs::path resolvedPath =
                     projectRoot / ModelPathFromUtf8(object.modelPath);

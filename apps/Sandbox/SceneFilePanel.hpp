@@ -57,6 +57,7 @@ namespace ForgeSim::Sandbox
         bool allowTextureFallbacks = true;
         std::optional<SceneLightKind> createLight;
         bool createCube = false;
+        bool createEmptyGroup = false;
     };
 
     struct SceneToolbarContext
@@ -114,6 +115,7 @@ namespace ForgeSim::Sandbox
         AssetBrowserPanel m_AssetBrowser;
         std::optional<SceneLightKind> m_CreateLightRequest;
         bool m_CreateCubeRequest = false;
+        bool m_CreateEmptyGroupRequest = false;
         SceneFileAction m_MenuAction = SceneFileAction::None;
         std::string m_SampleFilename;
         std::array<SamplePreview, BundledSamples.size()> m_SamplePreviews;

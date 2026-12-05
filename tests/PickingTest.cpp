@@ -271,6 +271,29 @@ int main()
 		}
 	}
 
+	// A large imported box scaled down to one world unit remains pickable.
+	{
+		const ForgeSim::Renderer::AxisAlignedBoundingBox importedBounds{
+			.minimum = glm::vec3{ -500.0f },
+			.maximum = glm::vec3{ 500.0f }
+		};
+		const glm::mat4 model = glm::scale(glm::mat4{ 1.0f }, glm::vec3{ 0.001f });
+		const ForgeSim::Renderer::Ray ray{
+			.origin = glm::vec3{ 0.0f, 0.0f, 3.0f },
+			.direction = glm::vec3{ 0.0f, 0.0f, -1.0f }
+		};
+		const auto distance = ForgeSim::Renderer::IntersectRayTransformedBox(
+			ray, importedBounds, model);
+		auto missRay = ray;
+		missRay.origin.x = 0.51f;
+		if (!distance || !NearlyEqual(*distance, 2.5f) ||
+			ForgeSim::Renderer::IntersectRayTransformedBox(missRay, importedBounds, model))
+		{
+			std::cerr << "Expected picking to match the scaled import bounds\n";
+			return EXIT_FAILURE;
+		}
+	}
+
 	// A non-invertible transform cannot be intersected.
 	{
 		const glm::mat4 zeroScaleModel =

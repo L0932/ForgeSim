@@ -1,4 +1,5 @@
 #include "SceneInspectorPanel.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include "ModelLinkStatus.hpp"
 #include "SceneBounds.hpp"
 #include "EditorSectionHeader.hpp"
@@ -10,6 +11,7 @@
 #include "ObjectTransformSelection.hpp"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <limits>
 
@@ -152,6 +154,14 @@ namespace ForgeSim::Sandbox
                     !verified ? "Resolve the source override warning before deleting nodes." :
                     "Remove this node and its descendants. Undo restores them.");
         }
+        if (owner->detachedModel && owner->sourceRevision && !owner->unresolvedSourceOverrides &&
+            context.requestNodeExtraction)
+        {
+            if (ImGui::Button("Extract as Game Object")) context.requestNodeExtraction(selected, name);
+            ImGui::SetItemTooltip("Copy this subtree into a separate scene object using the same detached asset.");
+            if (context.requestNodeAssetExport && ImGui::Button("Save Subtree as Model Asset"))
+                context.requestNodeAssetExport(selected);
+        }
         if (owner->nodeOverrides.contains(selected.nodeIndex) &&
             !IsIdentityNodeAdjustment(owner->nodeOverrides.at(selected.nodeIndex)))
             ImGui::TextUnformatted("Transform override");
@@ -179,7 +189,7 @@ namespace ForgeSim::Sandbox
                     auto candidate=owner->nodeOverrides;
                     candidate.insert_or_assign(selected.nodeIndex,value);
                     static_cast<void>(context.nodeQuery->ModelBounds(candidate));
-                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->transform.ModelMatrix(),candidate));
+                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->WorldMatrix(),candidate));
                     static_cast<void>(context.transformEditor->SetNodeOverride(*owner,selected.nodeIndex,value));
                     m_NodeEditError.clear();
                 }
@@ -193,7 +203,7 @@ namespace ForgeSim::Sandbox
                     auto candidate=owner->nodeOverrides;
                     candidate.erase(selected.nodeIndex);
                     static_cast<void>(context.nodeQuery->ModelBounds(candidate));
-                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->transform.ModelMatrix(),candidate));
+                    static_cast<void>(context.nodeQuery->WorldBounds(selected.nodeIndex,owner->WorldMatrix(),candidate));
                     static_cast<void>(context.transformEditor->SetNodeOverride(*owner,selected.nodeIndex,std::nullopt));
                     m_NodeEditError.clear();
                 }
@@ -224,7 +234,7 @@ namespace ForgeSim::Sandbox
         }
         if (EditorSectionHeader("World Bounds", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            const auto bounds = context.nodeQuery->WorldBounds(selected.nodeIndex, owner->transform.ModelMatrix(),owner->nodeOverrides);
+            const auto bounds = context.nodeQuery->WorldBounds(selected.nodeIndex, owner->WorldMatrix(),owner->nodeOverrides);
             if (!bounds) ImGui::TextWrapped("No geometry in this node or its descendants; nothing to frame.");
             else
             {
@@ -278,14 +288,70 @@ namespace ForgeSim::Sandbox
 
         const auto objectBounds = object->localBounds.value_or(context.modelBounds);
         const auto count = context.selection.SelectedObjectIds().size();
+        const auto beginObjectField = [](const char* label)
+        {
+            const float fieldX = ImGui::GetCursorPosX() + ImGui::CalcTextSize("Parent").x +
+                ImGui::GetStyle().ItemSpacing.x;
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(label);
+            ImGui::SameLine(fieldX);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+        };
         if (count > 1)
         {
             ImGui::Text("%zu objects selected", count);
             ImGui::TextWrapped("Active: %s", object->name.c_str());
             ImGui::TextWrapped("Transforms apply a shared delta to all selected objects. Rotation and scale use individual pivots. Values and materials below describe the active object.");
         }
+        else if (context.transformEditor)
+        {
+            auto name = std::vector<char>(std::max<std::size_t>(256, object->name.size() + 1), '\0');
+            std::copy(object->name.begin(), object->name.end(), name.begin());
+            const auto id = std::to_string(object->id);
+            ImGui::PushID(id.c_str());
+            beginObjectField("Name");
+            if (ImGui::InputText("##Name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
+                static_cast<void>(context.transformEditor->RenameObject(context.scene, object->id, name.data()));
+            ImGui::PopID();
+        }
         else ImGui::TextWrapped("%s", object->name.c_str());
+        const bool emptyGroup = object->modelPath == EmptyGroupReference;
         ImGui::Text("Object ID: %llu", static_cast<unsigned long long>(object->id));
+        if (context.transformEditor)
+        {
+            const auto ids = context.selection.SelectedObjectIds();
+            const bool mixed = std::ranges::any_of(ids, [&](auto id) {
+                const auto* selected = context.scene.FindObject(id);
+                return selected && selected->parentId != object->parentId;
+            });
+            const auto* parent = object->parentId ? context.scene.FindObject(*object->parentId) : nullptr;
+            bool parentRequested = false;
+            std::optional<SandboxObjectId> requestedParent;
+            beginObjectField("Parent");
+            if (ImGui::BeginCombo("##Parent", mixed ? "(Mixed)" : parent ? parent->name.c_str() : "(Scene root)"))
+            {
+                if (ImGui::Selectable("(Scene root)", !mixed && !parent)) parentRequested = true;
+                for (const auto& candidate : context.scene.Objects())
+                {
+                    if (!IsSceneParentCandidate(context.scene, ids, candidate.id)) continue;
+                    const auto id = std::to_string(candidate.id);
+                    ImGui::PushID(id.c_str());
+                    if (ImGui::Selectable(candidate.name.c_str(), !mixed && object->parentId == candidate.id))
+                    {
+                        parentRequested = true;
+                        requestedParent = candidate.id;
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+            if (parentRequested)
+            {
+                m_ParentEditError = context.transformEditor->ReparentObjects(context.scene, ids, requestedParent);
+                if (m_ParentEditError.empty()) return; // The scene batch can replace object storage.
+            }
+            if (!m_ParentEditError.empty()) ImGui::TextWrapped("%s", m_ParentEditError.c_str());
+        }
         const auto status = GetModelLinkStatus(*object, context.materials.asset != nullptr);
         if (status != ModelLinkStatus::Local)
         {
@@ -297,6 +363,12 @@ namespace ForgeSim::Sandbox
             ImGui::BeginDisabled(!context.revealSource || status == ModelLinkStatus::Missing);
             if (ImGui::Button("Reveal in Asset Browser")) context.revealSource(object->modelPath);
             ImGui::EndDisabled();
+            if (count == 1 && status == ModelLinkStatus::Detached && object->sourceRevision &&
+                !object->unresolvedSourceOverrides && context.requestObjectAssetExport)
+            {
+                if (ImGui::Button("Save Visible Model as Asset")) context.requestObjectAssetExport(object->id);
+                ImGui::SetItemTooltip("Save the visible model nodes and their edits as a reusable model asset.");
+            }
             DrawSourceOverrideWarning(*object);
             const auto& removed = object->nodeOverrides.SuppressedNodes();
             if (!removed.empty() && context.materials.asset && context.requestNodeRestore &&
@@ -363,6 +435,9 @@ namespace ForgeSim::Sandbox
                 ImGui::TextWrapped("Changing pivots preserves placement. Position locates each pivot.");
             }
         }
+        const bool hierarchyMultiSelection = !CanTransformObjectSelection(context.scene, context.selection);
+        if (hierarchyMultiSelection) ImGui::TextWrapped("Use the viewport Move gizmo to translate this selection together.");
+        ImGui::BeginDisabled(hierarchyMultiSelection);
         if (EditorSectionHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
         {
             const auto apply = [&](const Transform& before, const Transform& after, GizmoOperation operation)
@@ -403,7 +478,9 @@ namespace ForgeSim::Sandbox
             if (InspectorUI::DragFloat3("##Scale", "Scale", &after.scale.x, 0.01f))
                 apply(before, after, GizmoOperation::Scale);
         }
+        ImGui::EndDisabled();
         if (!ImGui::IsAnyItemActive()) FinishObjectEdit(context.transformEditor);
+        if (emptyGroup) return;
         if (EditorSectionHeader("Dimensions"))
         {
             ImGui::TextUnformatted("1 world unit = 1 meter");

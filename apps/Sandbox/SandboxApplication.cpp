@@ -26,6 +26,7 @@
 #include "EnvironmentImageImport.hpp"
 #include "ImportHeightImage.hpp"
 #include "SceneDocumentIO.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include "SceneFilePanel.hpp"
 #include "SceneHierarchyPanel.hpp"
 #include "SceneInspectorPanel.hpp"
@@ -61,6 +62,9 @@
 #include <ForgeSim/Core/RuntimeDiagnostics.hpp>
 #include <ForgeSim/Core/Log.hpp>
 #include <ForgeSim/Core/Timer.hpp>
+#include <ForgeSim/Assets/GltfLoader.hpp>
+#include <ForgeSim/Assets/ModelAssetImport.hpp>
+#include <glm/gtc/type_ptr.hpp>
 #include <ForgeSim/Platform/FileDialogs.hpp>
 #include <ForgeSim/Platform/InputState.hpp>
 #include <ForgeSim/Renderer/PerspectiveCamera.hpp>
@@ -240,6 +244,7 @@ namespace ForgeSim::Sandbox
 		
 		SandboxScene& scene = m_EditorSession->Scene();
 
+        RefreshSceneObjectTransforms(scene.Objects());
 		m_Window.Show();
 
 		const Renderer::AxisAlignedBoundingBox bounds =
@@ -431,6 +436,7 @@ namespace ForgeSim::Sandbox
 		std::string sceneFileMessage;
         ModelImportPanel modelImportPanel;
         std::optional<ModelNodeSelection> pendingNodeDeletion;
+        std::optional<SceneSelection> pendingSubtreeDeletion;
         SceneSaveTransferPanel sceneSaveTransferPanel;
         bool resumePendingAfterTransfer = false;
 
@@ -473,7 +479,15 @@ namespace ForgeSim::Sandbox
         std::vector<SpotLight> visibleSpotLights;
         const auto refreshNodeBounds=[&]
         {
+            RefreshSceneObjectTransforms(scene.Objects());
             m_Renderer.RefreshObjectBounds(scene.Objects());
+        };
+        const auto isVisibleInHierarchy = [&](SandboxObjectId id)
+        {
+            auto* object = scene.FindObject(id);
+            while (object && scene.IsObjectVisible(object->id))
+                object = object->parentId ? scene.FindObject(*object->parentId) : nullptr;
+            return object == nullptr;
         };
 		bool viewportNavigationActive = false;
 
@@ -625,7 +639,9 @@ namespace ForgeSim::Sandbox
 						input.GetMouseButtonState(
 							Platform::MouseButton::Right).held,
                     .inspectModel = [this](const std::string& reference)
-                    { return m_Renderer.InspectModelHierarchy(reference); }
+                    { return m_Renderer.InspectModelHierarchy(reference); },
+                    .renameObject = [&](SandboxObjectId id, std::string name)
+                    { static_cast<void>(transformEditor.RenameObject(scene, id, std::move(name))); }
 				});
 
 			const auto windowExtent = m_Window.GetWindowExtent();
@@ -658,7 +674,8 @@ namespace ForgeSim::Sandbox
                 droppedModel = sceneViewportPanel.AcceptModelDrop(m_EditorSession->ProjectRoot(),
                     !changePending && !transformEditor.IsActive() &&
                     !input.GetMouseButtonState(Platform::MouseButton::Right).held &&
-                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createLight);
+                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createEmptyGroup && !fileRequest.createLight &&
+                    !hierarchyPanel.CreateEmptyRequested() && !hierarchyPanel.ParentDrop());
 			}
 
             screenshotTools.HandleShortcuts(changePending || transformEditor.IsActive() ||
@@ -681,11 +698,11 @@ namespace ForgeSim::Sandbox
                 {
                     const auto* owner = scene.FindObject(node->objectId);
                     const auto* query = owner ? m_Renderer.InspectObjectNodes(*owner) : nullptr;
-                    return owner && query ? query->WorldBounds(node->nodeIndex,owner->transform.ModelMatrix(),owner->nodeOverrides) : std::nullopt;
+                    return owner && query ? query->WorldBounds(node->nodeIndex,owner->WorldMatrix(),owner->nodeOverrides) : std::nullopt;
                 }
                 return SelectionFocusBounds(scene.Objects(),
                     SceneLightingView{scene.MainDirectionalLight(),scene.PointLights(),scene.SpotLights()},
-                    selection,m_Renderer.ObjectLocalBounds());
+                    selection,m_Renderer.ObjectLocalBounds(),isVisibleInHierarchy);
             };
             const auto selectedLightPosition = [&]() -> std::optional<glm::vec3>
             {
@@ -990,7 +1007,7 @@ namespace ForgeSim::Sandbox
             if (!scene.RenderingSettings().viewport.showTransformGizmo) gizmoSelection.Clear();
             // Hidden members still participate when another selected object has a visible gizmo.
             const bool anyVisibleObject = std::any_of(selection.SelectedObjectIds().begin(),
-                selection.SelectedObjectIds().end(), [&](auto id) { return scene.IsObjectVisible(id); });
+                selection.SelectedObjectIds().end(), [&](auto id) { return isVisibleInHierarchy(id); });
             if (!selection.SelectedObjectIds().empty() && !anyVisibleObject) gizmoSelection.Clear();
             if (const auto id = selection.SelectedLightId(); id && !scene.IsLightVisible(*id))
                 gizmoSelection.Clear();
@@ -1027,6 +1044,24 @@ namespace ForgeSim::Sandbox
             {
                 sceneEntitiesChanged = transformEditor.DuplicateSelection(scene, selection);
                 if (sceneEntitiesChanged) sceneFileMessage = "Selection duplicated at the same position. Use Move to separate the copy.";
+            }
+            else if (const auto& drop = hierarchyPanel.ParentDrop(); drop && !changePending)
+            {
+                const std::span<const SandboxObjectId> ids = selection.IsObjectSelected(drop->childId)
+                    ? selection.SelectedObjectIds() : std::span{&drop->childId, 1};
+                const auto error = transformEditor.ReparentObjects(scene, ids, drop->parentId);
+                sceneEntitiesChanged = error.empty();
+                if (sceneEntitiesChanged && !selection.IsObjectSelected(drop->childId))
+                    selection.SelectObject(drop->childId);
+                sceneFileMessage = error.empty() ? (drop->parentId ? "Object parent set." : "Object moved to scene root.") : error;
+            }
+            else if ((fileRequest.createEmptyGroup || hierarchyPanel.CreateEmptyRequested()) && !changePending && !rightMouseDown &&
+                !sceneFilePanel.ConsoleWantsKeyboard())
+            {
+                const auto parent = hierarchyPanel.EmptyChildParent();
+                const auto position = parent ? glm::vec3{0.0f} : camera.Position() + camera.ForwardDirection() * 3.0f;
+                sceneEntitiesChanged = transformEditor.CreateEmptyGroup(scene, selection, position, parent);
+                if (sceneEntitiesChanged) sceneFileMessage = "Empty group created.";
             }
             else if (fileRequest.createCube && !changePending && !rightMouseDown &&
                 !sceneFilePanel.ConsoleWantsKeyboard())
@@ -1075,6 +1110,8 @@ namespace ForgeSim::Sandbox
                     else
                         pendingNodeDeletion = node;
                 }
+                else if (SelectionIncludesSceneParent(scene, selection))
+                    pendingSubtreeDeletion = selection;
                 else
                 {
                     sceneEntitiesChanged = transformEditor.DeleteSelection(scene, selection);
@@ -1097,9 +1134,10 @@ namespace ForgeSim::Sandbox
 
             // Feed the same visible subset to picking and all render passes,
             // including object bounds, highlights, and shadows.
+            RefreshSceneObjectTransforms(scene.Objects());
             visibleObjects.clear();
             for (const auto& object : scene.Objects())
-                if (scene.IsObjectVisible(object.id)) visibleObjects.push_back(object);
+                if (isVisibleInHierarchy(object.id)) visibleObjects.push_back(object);
 
             // Evaluate after navigation and entity edits, using the same view,
             // projection and logical height as rendering this frame.
@@ -1117,7 +1155,7 @@ namespace ForgeSim::Sandbox
                 for (const auto& light : scene.SpotLights()) addLightTarget(light);
             }
 
-			selectionController.Update(
+			const auto pickedOwner = selectionController.Update(
 				input,
 				viewport.cursorPixels,
 				viewport.framebufferExtent,
@@ -1132,8 +1170,10 @@ namespace ForgeSim::Sandbox
                 {
                     const auto* asset = m_Renderer.InspectObjectHierarchy(object);
                     const auto* query = m_Renderer.InspectObjectNodes(object);
-                    return asset && query ? query->Pick(*asset, ray, object.transform.ModelMatrix(),object.nodeOverrides) : std::nullopt;
+                    return asset && query ? query->Pick(*asset, ray, object.WorldMatrix(),object.nodeOverrides) : std::nullopt;
                 });
+
+            if (pickedOwner) hierarchyPanel.RevealObject(*pickedOwner);
 
             selectionOrbit.ObserveSelection(selection);
 
@@ -1428,6 +1468,9 @@ namespace ForgeSim::Sandbox
             std::optional<SandboxObjectId> detachAfterFrame;
             std::optional<ModelNodeSelection> deleteNodeAfterFrame;
             std::optional<ModelNodeSelection> restoreNodeAfterFrame;
+            std::optional<std::pair<ModelNodeSelection, std::string>> extractNodeAfterFrame;
+            std::optional<ModelNodeSelection> exportNodeAfterFrame;
+            std::optional<SandboxObjectId> exportObjectAfterFrame;
 			inspectorPanel.Draw(
 				SceneInspectorPanelContext{
 					.scene = scene,
@@ -1477,7 +1520,11 @@ namespace ForgeSim::Sandbox
                     },
                     .detachModel = [&](SandboxObjectId id) { detachAfterFrame = id; },
                     .requestNodeDeletion = [&](const ModelNodeSelection& node) { pendingNodeDeletion = node; },
-                    .requestNodeRestore = [&](const ModelNodeSelection& node) { restoreNodeAfterFrame = node; }
+                    .requestNodeRestore = [&](const ModelNodeSelection& node) { restoreNodeAfterFrame = node; },
+                    .requestNodeExtraction = [&](const ModelNodeSelection& node, const std::string& name)
+                    { extractNodeAfterFrame.emplace(node, name); },
+                    .requestNodeAssetExport = [&](const ModelNodeSelection& node) { exportNodeAfterFrame = node; },
+                    .requestObjectAssetExport = [&](SandboxObjectId id) { exportObjectAfterFrame = id; }
 				});
             if (pendingNodeDeletion && !ImGui::IsPopupOpen("Delete model node?"))
                 ImGui::OpenPopup("Delete model node?");
@@ -1503,6 +1550,27 @@ namespace ForgeSim::Sandbox
                 ImGui::EndPopup();
             }
             else if (!ImGui::IsPopupOpen("Delete model node?")) pendingNodeDeletion.reset();
+
+            std::optional<SceneSelection> deleteSubtreeAfterFrame;
+            if (pendingSubtreeDeletion && !ImGui::IsPopupOpen("Delete scene hierarchy?"))
+                ImGui::OpenPopup("Delete scene hierarchy?");
+            if (ImGui::BeginPopupModal("Delete scene hierarchy?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+            {
+                ImGui::TextUnformatted("Delete the selected objects and all their descendants?");
+                if (ImGui::Button("Delete hierarchy"))
+                {
+                    deleteSubtreeAfterFrame = std::exchange(pendingSubtreeDeletion, std::nullopt);
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                {
+                    pendingSubtreeDeletion.reset();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            }
+            else if (!ImGui::IsPopupOpen("Delete scene hierarchy?")) pendingSubtreeDeletion.reset();
 
 			bool openAfterFrame = false;
             std::optional<std::filesystem::path> importAfterFrame = droppedModel;
@@ -2060,6 +2128,96 @@ namespace ForgeSim::Sandbox
 					std::chrono::steady_clock::now() - *startupStart).count();
 				Core::LogInfo("Startup through first editor buffer swap: " + std::to_string(elapsed) + " ms");
 			}
+
+            if (deleteSubtreeAfterFrame && transformEditor.DeleteSelection(scene, *deleteSubtreeAfterFrame))
+            {
+                selection = std::move(*deleteSubtreeAfterFrame);
+                refreshNodeBounds();
+                inspectorPanel.Reset();
+                lightPickTargets.clear();
+                sceneFileMessage = "Scene hierarchy deleted. Undo restores it.";
+            }
+
+            if (exportNodeAfterFrame || exportObjectAfterFrame)
+            {
+                std::optional<std::filesystem::path> createdDirectory;
+                try
+                {
+                    const auto& root = m_EditorSession->ProjectRoot();
+                    if (IsApplicationAssetRoot(root, BundledAssetDirectory().parent_path()))
+                        throw std::runtime_error("Save the scene to a writable project before exporting.");
+                    const auto* target = exportNodeAfterFrame ? &*exportNodeAfterFrame : nullptr;
+                    const auto* object = scene.FindObject(target ? target->objectId : *exportObjectAfterFrame);
+                    if (!object || (target && object->modelPath != target->modelReference) || !object->detachedModel ||
+                        !object->sourceRevision || object->unresolvedSourceOverrides)
+                        throw std::runtime_error("Select a verified detached model or one of its nodes.");
+                    if (std::ranges::any_of(object->displacement, [](const auto& entry) { return entry.second.enabled; }))
+                        throw std::runtime_error("Disable material displacement before exporting this model.");
+
+                    const auto modelPath = root / std::filesystem::path{
+                        std::u8string{object->modelPath.begin(), object->modelPath.end()}};
+                    Assets::GltfImportOptions options;
+                    options.texturePolicy = m_Renderer.TexturePolicy();
+                    const auto source = Assets::LoadGltfScene(modelPath, options);
+                    if (source.sourceRevision != object->sourceRevision)
+                        throw std::runtime_error("The detached asset changed on disk. Reopen the scene before exporting.");
+                    const ModelNodeQuery query{source};
+                    const auto exportBounds = target ? query.WorldBounds(target->nodeIndex, glm::mat4{1}, object->nodeOverrides)
+                        : query.ModelBounds(object->nodeOverrides);
+                    if (!exportBounds) throw std::runtime_error("Select a model or node with visible geometry.");
+
+                    const auto evaluated = query.Evaluate(object->nodeOverrides);
+                    std::vector<Assets::ModelSubtreeNode> visible;
+                    std::vector<std::size_t> roots;
+                    for (std::size_t index = 0; index < source.nodes.size(); ++index)
+                    {
+                        const auto* nodeInfo = query.Find(index);
+                        if (!nodeInfo || (target && !query.Contains(target->nodeIndex, index)) ||
+                            query.IsSuppressed(index, object->nodeOverrides))
+                            continue;
+                        const bool isRoot = target ? index == target->nodeIndex : !nodeInfo->parent;
+                        if (isRoot) roots.push_back(index);
+                        const auto matrix = isRoot ? evaluated[index] :
+                            nodeInfo->localTransform * NodeOverrideMatrix(object->nodeOverrides, index);
+                        auto& node = visible.emplace_back(Assets::ModelSubtreeNode{.index = index, .transform = {}});
+                        std::copy_n(glm::value_ptr(matrix), node.transform.size(), node.transform.begin());
+                    }
+                    auto name = target ? source.nodes.at(target->nodeIndex).name : object->name;
+                    if (target && name.empty()) name = "Node " + std::to_string(target->nodeIndex);
+                    auto receipt = Assets::SaveModelNodes(modelPath, root, roots, visible, name);
+                    createdDirectory = std::move(receipt.createdDirectory);
+                    static_cast<void>(Assets::LoadGltfScene(root / receipt.relativeModel, options));
+                    createdDirectory.reset();
+                    sceneFilePanel.RefreshAssets();
+                    sceneFilePanel.RevealAsset(root / receipt.relativeModel);
+                    sceneFileMessage = "Model asset saved to " + AssetBrowserText(receipt.relativeModel);
+                }
+                catch (const std::exception& error)
+                {
+                    if (createdDirectory)
+                    {
+                        std::error_code ignored;
+                        std::filesystem::remove_all(*createdDirectory, ignored);
+                    }
+                    sceneFileMessage = std::string{"Could not save model asset: "} + error.what();
+                    Core::LogError(sceneFileMessage);
+                }
+                static_cast<void>(timer.Restart());
+            }
+
+            if (extractNodeAfterFrame)
+            {
+                const auto& [target, name] = *extractNodeAfterFrame;
+                const auto* object = scene.FindObject(target.objectId);
+                const auto* query = object ? m_Renderer.InspectObjectNodes(*object) : nullptr;
+                if (query && transformEditor.ExtractNode(scene, selection, target, *query, name))
+                {
+                    refreshNodeBounds();
+                    inspectorPanel.Reset();
+                    sceneFileMessage = "Model subtree copied to a scene object. Undo removes the copy.";
+                }
+                else sceneFileMessage = "Extraction requires a visible mesh subtree with mesh-free ancestors.";
+            }
 
             if (deleteNodeAfterFrame || restoreNodeAfterFrame)
             {

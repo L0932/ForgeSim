@@ -37,6 +37,9 @@ namespace ForgeSim::Sandbox
         std::function<void(SandboxObjectId)> detachModel;
         std::function<void(const ModelNodeSelection&)> requestNodeDeletion;
         std::function<void(const ModelNodeSelection&)> requestNodeRestore;
+        std::function<void(const ModelNodeSelection&, const std::string&)> requestNodeExtraction;
+        std::function<void(const ModelNodeSelection&)> requestNodeAssetExport;
+        std::function<void(SandboxObjectId)> requestObjectAssetExport;
 	};
 
 	class SceneInspectorPanel final
@@ -50,6 +53,7 @@ namespace ForgeSim::Sandbox
 		void DrawObject(const SceneInspectorPanelContext& context);
         void DrawNode(const SceneInspectorPanelContext& context);
         std::string m_NodeEditError;
+        std::string m_ParentEditError;
         std::optional<ObjectBatchEdit> m_ObjectEdit;
         std::vector<SandboxObjectId> m_EditTargets;
         void FinishObjectEdit(SceneTransformEditor* editor);

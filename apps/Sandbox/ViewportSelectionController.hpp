@@ -20,7 +20,8 @@ namespace ForgeSim::Sandbox
 	class ViewportSelectionController final
 	{
 	public:
-		void Update(
+        // Returns the owner to reveal when a click selects an object or one of its nodes.
+		std::optional<SandboxObjectId> Update(
 			const Platform::InputState& input,
 			glm::vec2 viewportCursorPixels,
 			Platform::FramebufferExtent framebufferExtent,

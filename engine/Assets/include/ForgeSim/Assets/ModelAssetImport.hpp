@@ -1,9 +1,11 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace ForgeSim::Assets
@@ -40,6 +42,18 @@ namespace ForgeSim::Assets
         const std::filesystem::path& model,
         const std::filesystem::path& projectRoot,
         ModelCopyMode mode = ModelCopyMode::ReuseProjectAsset);
+
+    struct ModelSubtreeNode
+    {
+        std::size_t index;
+        std::array<float, 16> transform;
+    };
+
+    // Export static model nodes with their model-local transforms.
+    // Root transforms may include their former ancestors.
+    [[nodiscard]] ModelAssetCopy SaveModelNodes(
+        const std::filesystem::path& model, const std::filesystem::path& projectRoot,
+        std::span<const std::size_t> roots, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.

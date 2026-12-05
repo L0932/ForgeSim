@@ -66,7 +66,9 @@ namespace
             !scene.IsObjectVisible(copyId), "Copy preserves model reference, bounds, transform and visibility");
         scene.FindObject(copyId)->transform.position.x += 5;
         Require(scene.FindObject(originalId)->transform.position == original.transform.position, "Copy transform is independent");
-        Require(history.Undo(scene, &selection) && !scene.FindObject(copyId) && selection.Empty(), "Undo removes copy");
+        Require(history.Undo(scene, &selection), "Undo cube duplication");
+        Require(!scene.FindObject(copyId), "Undo removes copy");
+        Require(selection.IsObjectSelected(originalId), "Undo reselects source cube");
         Require(history.Redo(scene, &selection) && selection.IsObjectSelected(copyId), "Redo restores same copy ID and selection");
         for (auto kind : {SceneLightKind::Point, SceneLightKind::Spot})
         {

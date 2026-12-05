@@ -2,6 +2,7 @@
 #include "SceneDocument.hpp"
 #include "SceneCameraValidation.hpp"
 #include "SceneDocumentValidation.hpp"
+#include "SceneHierarchyTransforms.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -42,9 +43,12 @@ namespace ForgeSim::Sandbox
                     .displacement = object.displacement,
                     .sourceRevision = object.sourceRevision,
                     .detachedModel = object.detachedModel,
-                    .sourceBindingRevision = object.sourceBindingRevision
+                    .sourceBindingRevision = object.sourceBindingRevision,
+                    .parentId = object.parentId
                 });
         }
+
+        RefreshSceneObjectTransforms(Objects());
 
         m_DirectionalLight = document.hasDirectionalLight ? document.directionalLight :
             DirectionalLight{.id = InvalidSceneLightId, .enabled = false};
@@ -100,7 +104,8 @@ namespace ForgeSim::Sandbox
                         ? object.unresolvedSourceOverrides->displacement : object.displacement,
                     .sourceRevision = object.sourceRevision,
                     .detachedModel = object.detachedModel,
-                    .sourceBindingRevision = object.sourceBindingRevision
+                    .sourceBindingRevision = object.sourceBindingRevision,
+                    .parentId = object.parentId
                 });
         }
 
