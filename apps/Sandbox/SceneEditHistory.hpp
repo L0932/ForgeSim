@@ -146,7 +146,8 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] std::string ReparentObject(SandboxScene& scene, SandboxObjectId id,
             std::optional<SandboxObjectId> parentId);
         [[nodiscard]] bool RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name);
-        [[nodiscard]] bool CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position);
+        [[nodiscard]] bool CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position,
+            std::optional<SandboxObjectId> parentId = std::nullopt);
         [[nodiscard]] bool CreateCube(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position);
         [[nodiscard]] bool CreateLight(SandboxScene& scene, SceneSelection& selection,
             SceneLightKind type, const glm::vec3& position, const glm::vec3& direction, float range);
@@ -157,7 +158,7 @@ namespace ForgeSim::Sandbox
 
 	private:
         bool CreateBuiltinObject(SandboxScene& scene, SceneSelection& selection,
-            const glm::vec3& position, std::string name, std::string_view reference, float extent);
+            const glm::vec3& position, std::string name, std::string_view reference, float extent, std::optional<SandboxObjectId> parentId = std::nullopt);
 		std::vector<SceneEdit> m_Edits;
 
 		// Entries before this index are applied.

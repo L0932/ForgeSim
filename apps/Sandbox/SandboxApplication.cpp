@@ -1058,8 +1058,9 @@ namespace ForgeSim::Sandbox
             else if ((fileRequest.createEmptyGroup || hierarchyPanel.CreateEmptyRequested()) && !changePending && !rightMouseDown &&
                 !sceneFilePanel.ConsoleWantsKeyboard())
             {
-                const auto position = camera.Position() + camera.ForwardDirection() * 3.0f;
-                sceneEntitiesChanged = transformEditor.CreateEmptyGroup(scene, selection, position);
+                const auto parent = hierarchyPanel.EmptyChildParent();
+                const auto position = parent ? glm::vec3{0.0f} : camera.Position() + camera.ForwardDirection() * 3.0f;
+                sceneEntitiesChanged = transformEditor.CreateEmptyGroup(scene, selection, position, parent);
                 if (sceneEntitiesChanged) sceneFileMessage = "Empty group created.";
             }
             else if (fileRequest.createCube && !changePending && !rightMouseDown &&

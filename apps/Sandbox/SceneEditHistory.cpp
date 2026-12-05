@@ -423,9 +423,10 @@ namespace ForgeSim::Sandbox
         return CreateBuiltinObject(scene, selection, position, "Cube", BuiltinCubeReference, 0.5f);
     }
 
-    bool SceneEditHistory::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)
+    bool SceneEditHistory::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position,
+        std::optional<SandboxObjectId> parentId)
     {
-        return CreateBuiltinObject(scene, selection, position, "Group", EmptyGroupReference, 0.0f);
+        return CreateBuiltinObject(scene, selection, position, "Group", EmptyGroupReference, 0.0f, parentId);
     }
 
     std::string SceneEditHistory::ReparentObject(SandboxScene& scene, SandboxObjectId id,
@@ -481,14 +482,25 @@ namespace ForgeSim::Sandbox
     }
 
     bool SceneEditHistory::CreateBuiltinObject(SandboxScene& scene, SceneSelection& selection,
-        const glm::vec3& position, std::string name, std::string_view reference, float extent)
+        const glm::vec3& position, std::string name, std::string_view reference, float extent,
+        std::optional<SandboxObjectId> parentId)
     {
+        if (parentId && !scene.FindObject(*parentId)) return false;
         if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) return false;
         SandboxScene prepared = scene;
         const auto id = prepared.AddModelObject(std::move(name), std::string{reference});
         auto object = *prepared.FindObject(id);
         object.transform.position = position;
+        object.parentId = parentId;
         object.localBounds = Renderer::AxisAlignedBoundingBox{glm::vec3{-extent}, glm::vec3{extent}};
+        if (parentId)
+        {
+            ObjectBatchEdit batch;
+            batch.beforeSelection = selection;
+            batch.afterSelection.emplace().SelectObject(id);
+            batch.edits.emplace_back(ObjectCreationEdit{std::move(object), scene.Objects().size(), true});
+            return ApplyObjectBatch(scene, std::move(batch), &selection);
+        }
         SceneEdit edit = ObjectCreationEdit{object, scene.Objects().size(), true};
         m_Edits.reserve(m_Position + 1);
         if (!ApplySceneEdit(scene, edit, true, &selection)) return false;

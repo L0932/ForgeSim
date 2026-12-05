@@ -89,7 +89,7 @@ namespace ForgeSim::Sandbox
             ImGui::EndDragDropTarget();
         }
 
-        enum class ObjectMenuAction { None, Rename, Duplicate, Delete };
+        enum class ObjectMenuAction { None, Rename, Duplicate, Delete, CreateEmptyChild };
 
         struct HierarchyRowAction
         {
@@ -133,6 +133,7 @@ namespace ForgeSim::Sandbox
             if (object && parentDrop && ImGui::BeginPopupContextItem("##ObjectActions"))
             {
                 if (ImGui::MenuItem("Rename", "F2", false, canRename)) menu = ObjectMenuAction::Rename;
+                if (ImGui::MenuItem("Create Empty Child")) menu = ObjectMenuAction::CreateEmptyChild;
                 ImGui::Separator();
                 if (ImGui::MenuItem(multipleSelected ? "Duplicate Selection" : "Duplicate", "Ctrl+D"))
                     menu = ObjectMenuAction::Duplicate;
@@ -186,6 +187,7 @@ namespace ForgeSim::Sandbox
         m_DeleteSelectionRequested = false;
         m_DuplicateSelectionRequested = false;
         m_CreateEmptyRequested = false;
+        m_EmptyChildParent.reset();
         m_ParentDrop.reset();
         if (!ImGui::Begin("Hierarchy"))
         {
@@ -379,7 +381,8 @@ namespace ForgeSim::Sandbox
                             context.selection.SelectedObjectIds().size() > 1);
                     if (action.menu != ObjectMenuAction::None)
                     {
-                        if (action.menu == ObjectMenuAction::Rename || !context.selection.IsObjectSelected(object.id))
+                        if (action.menu != ObjectMenuAction::CreateEmptyChild &&
+                            (action.menu == ObjectMenuAction::Rename || !context.selection.IsObjectSelected(object.id)))
                             context.selection.SelectObject(object.id);
                         switch (action.menu)
                         {
@@ -392,6 +395,11 @@ namespace ForgeSim::Sandbox
                             break;
                         case ObjectMenuAction::Delete:
                             m_DeleteSelectionRequested = true;
+                            break;
+                        case ObjectMenuAction::CreateEmptyChild:
+                            m_CreateEmptyRequested = true;
+                            m_EmptyChildParent = object.id;
+                            m_CollapsedParents.erase(object.id);
                             break;
                         case ObjectMenuAction::None:
                             break;

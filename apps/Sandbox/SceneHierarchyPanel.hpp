@@ -37,6 +37,7 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] bool DeleteSelectionRequested() const noexcept { return m_DeleteSelectionRequested; }
         [[nodiscard]] bool OrbitSelectionRequested() const noexcept { return m_OrbitSelectionRequested; }
         [[nodiscard]] bool ToggleSelectionHighlightRequested() const noexcept { return m_ToggleSelectionHighlightRequested; }
+        [[nodiscard]] std::optional<SandboxObjectId> EmptyChildParent() const noexcept { return m_EmptyChildParent; }
         [[nodiscard]] bool CreateEmptyRequested() const noexcept { return m_CreateEmptyRequested; }
         [[nodiscard]] const std::optional<SceneParentDrop>& ParentDrop() const noexcept { return m_ParentDrop; }
         [[nodiscard]] bool FocusSelectionRequested() const noexcept { return m_FocusSelectionRequested; }
@@ -56,6 +57,7 @@ namespace ForgeSim::Sandbox
         bool m_OrbitSelectionRequested = false;
         bool m_ToggleSelectionHighlightRequested = false;
         bool m_CreateEmptyRequested = false;
+        std::optional<SandboxObjectId> m_EmptyChildParent;
         std::optional<SceneParentDrop> m_ParentDrop;
         std::unordered_set<SandboxObjectId> m_CollapsedParents;
         ImGuiTextFilter m_Filter;

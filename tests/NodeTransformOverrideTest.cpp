@@ -351,6 +351,16 @@ namespace
         Require(editor.Redo(scene, &selection) && selection.IsObjectSelected(id) &&
             editor.Redo(scene, &selection) && scene.FindObject(id)->name == "Room furniture",
             "Redo restores the same group ID, selection, and name");
+
+        Require(editor.CreateEmptyGroup(scene, selection, {0, 0, 0}, id), "Create a child group");
+        const auto child = *selection.SelectedObjectId();
+        Require(scene.FindObject(child)->parentId == id &&
+            Near(glm::vec3{scene.FindObject(child)->WorldMatrix()[3]}, {2, 3, 4}),
+            "Child group starts at the parent origin");
+        Require(editor.Undo(scene, &selection) && !scene.FindObject(child) && selection.IsObjectSelected(id),
+            "Undo removes the child and restores the previous selection");
+        Require(editor.Redo(scene, &selection) && selection.IsObjectSelected(child) &&
+            scene.FindObject(child)->parentId == id, "Redo restores the child and parent link");
     }
 
     void HistoryAndPersistence()

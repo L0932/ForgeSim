@@ -797,10 +797,11 @@ namespace ForgeSim::Sandbox
         return m_History.RenameObject(scene, id, std::move(name));
     }
 
-    bool SceneTransformEditor::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)
+    bool SceneTransformEditor::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position,
+        std::optional<SandboxObjectId> parentId)
     {
         if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
-        return m_History.CreateEmptyGroup(scene, selection, position);
+        return m_History.CreateEmptyGroup(scene, selection, position, parentId);
     }
 
     bool SceneTransformEditor::CreateCube(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)
