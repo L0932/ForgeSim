@@ -21,9 +21,19 @@ namespace ForgeSim::Sandbox
             return std::string(typeName) + " " + std::to_string(id) +
                 (enabled ? "" : " (disabled)");
         }
+        struct NavigationRow
+        {
+            SandboxObjectId objectId;
+            std::optional<std::size_t> nodeIndex;
+            std::optional<std::size_t> parentRow;
+            ImGuiID treeId;
+            bool sceneBranch;
+            float localY;
+        };
+
         void DrawAssetNode(const Assets::SceneAsset& asset, std::size_t index,
             std::vector<bool>& ancestors, std::size_t depth, const SandboxObject& object, SceneSelection& selection,
-            bool& focusRequested)
+            bool& focusRequested, std::vector<NavigationRow>& navigationRows, std::size_t parentRow)
         {
             if (object.nodeOverrides.IsSuppressed(index)) return;
             if (index >= asset.nodes.size()) { ImGui::TextDisabled("Invalid node reference"); return; }
@@ -32,11 +42,18 @@ namespace ForgeSim::Sandbox
             ImGui::PushID(static_cast<int>(index));
             const auto name = node.name.empty() ? "Node " + std::to_string(index) : node.name;
             ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow;
-            if (node.childIndices.empty()) flags |= ImGuiTreeNodeFlags_Leaf;
+            const bool hasChildren = std::ranges::any_of(node.childIndices, [&](std::size_t child) {
+                return child < asset.nodes.size() && !ancestors[child] && child != index && depth + 1 < 128 &&
+                    !object.nodeOverrides.IsSuppressed(child);
+            });
+            if (!hasChildren) flags |= ImGuiTreeNodeFlags_Leaf;
             if (selection.IsNodeSelected(object.id, index)) flags |= ImGuiTreeNodeFlags_Selected;
             const auto label = name + (node.meshIndex ? " [Mesh " + std::to_string(*node.meshIndex) + "]" : " [Node]") +
                 (object.nodeOverrides.contains(index) && !IsIdentityNodeAdjustment(object.nodeOverrides.at(index))
                     ? " [Transform override]" : "");
+            const auto rowIndex = navigationRows.size();
+            navigationRows.push_back({object.id, index, parentRow, hasChildren ? ImGui::GetID("##AssetNode") : 0,
+                false, ImGui::GetCursorScreenPos().y - ImGui::GetWindowPos().y});
             const bool expanded = ImGui::TreeNodeEx("##AssetNode", flags, "%s", label.c_str());
             const bool labelClicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen();
             if (labelClicked) selection.SelectNode(object.id, index, object.modelPath);
@@ -68,7 +85,7 @@ namespace ForgeSim::Sandbox
             if (expanded)
             {
                 ancestors[index] = true;
-                for (const auto child : node.childIndices) DrawAssetNode(asset, child, ancestors, depth + 1, object, selection, focusRequested);
+                for (const auto child : node.childIndices) DrawAssetNode(asset, child, ancestors, depth + 1, object, selection, focusRequested, navigationRows, rowIndex);
                 ancestors[index] = false;
                 ImGui::TreePop();
             }
@@ -90,7 +107,7 @@ namespace ForgeSim::Sandbox
             ImGui::EndDragDropTarget();
         }
 
-        enum class ObjectMenuAction { None, Rename, Duplicate, Delete, CreateEmptyChild, ExpandBranch, CollapseBranch };
+        enum class ObjectMenuAction { None, Rename, Duplicate, Delete, CreateEmptyChild };
 
         struct HierarchyRowAction
         {
@@ -102,7 +119,7 @@ namespace ForgeSim::Sandbox
 
         HierarchyRowAction DrawVisibilityRow(const std::string& label, const std::string& buttonId,
             bool selected, bool visible, ModelLinkStatus status = ModelLinkStatus::Local,
-            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr, bool canRename = false, bool multipleSelected = false, bool canChangeBranch = false)
+            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr, bool canRename = false, bool multipleSelected = false)
         {
             const auto& style = ImGui::GetStyle();
             const float buttonSize = ImGui::GetFrameHeight();
@@ -135,11 +152,6 @@ namespace ForgeSim::Sandbox
             {
                 if (ImGui::MenuItem("Rename", "F2", false, canRename)) menu = ObjectMenuAction::Rename;
                 if (ImGui::MenuItem("Create Empty Child")) menu = ObjectMenuAction::CreateEmptyChild;
-                if (canChangeBranch)
-                {
-                    if (ImGui::MenuItem("Expand Branch")) menu = ObjectMenuAction::ExpandBranch;
-                    if (ImGui::MenuItem("Collapse Branch")) menu = ObjectMenuAction::CollapseBranch;
-                }
                 ImGui::Separator();
                 if (ImGui::MenuItem(multipleSelected ? "Duplicate Selection" : "Duplicate", "Ctrl+D"))
                     menu = ObjectMenuAction::Duplicate;
@@ -253,7 +265,6 @@ namespace ForgeSim::Sandbox
         for (const auto& object : context.scene.Objects())
             children[object.parentId.value_or(0)].push_back(&object);
         std::vector<ObjectRow> rows, pending;
-        std::optional<std::pair<SandboxObjectId, bool>> branchChange;
         const auto addChildren = [&](SandboxObjectId parent, unsigned depth)
         {
             const auto found = children.find(parent);
@@ -275,63 +286,8 @@ namespace ForgeSim::Sandbox
             if (filtering || !m_CollapsedParents.contains(row.object->id))
                 addChildren(row.object->id, row.depth + 1);
         }
-        std::optional<SandboxObjectId> keyboardSelection;
-        if (!context.interactionDisabled && !rows.empty() && ImGui::IsWindowFocused() &&
-            !ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() && !ImGui::GetDragDropPayload())
-        {
-            const auto selected = context.selection.SelectedObjectId();
-            const auto current = std::ranges::find_if(rows, [&](const ObjectRow& row) {
-                return selected == row.object->id;
-            });
-            if (ImGui::Shortcut(ImGuiKey_UpArrow, ImGuiInputFlags_Repeat))
-            {
-                if (current == rows.end()) keyboardSelection = rows.back().object->id;
-                else if (current != rows.begin()) keyboardSelection = std::prev(current)->object->id;
-            }
-            else if (ImGui::Shortcut(ImGuiKey_DownArrow, ImGuiInputFlags_Repeat))
-            {
-                if (current == rows.end()) keyboardSelection = rows.front().object->id;
-                else if (std::next(current) != rows.end()) keyboardSelection = std::next(current)->object->id;
-            }
-            else if (current != rows.end() && !filtering)
-            {
-                const auto& object = *current->object;
-                const auto descendants = children.find(object.id);
-                const bool left = ImGui::Shortcut(ImGuiKey_LeftArrow);
-                const bool right = ImGui::Shortcut(ImGuiKey_RightArrow);
-                if (left || right)
-                {
-                    if (descendants != children.end())
-                    {
-                        if (left)
-                        {
-                            if (!m_CollapsedParents.insert(object.id).second)
-                                keyboardSelection = object.parentId;
-                        }
-                        else if (m_CollapsedParents.erase(object.id) == 0)
-                            keyboardSelection = descendants->second.front()->id;
-                    }
-                    else
-                    {
-                        const auto* asset = context.inspectModel ? context.inspectModel(object.modelPath) : nullptr;
-                        if (asset && !asset->rootNodeIndices.empty())
-                        {
-                            // Model-only rows use the open state owned by the ImGui tree node.
-                            const auto id = std::to_string(object.id);
-                            ImGui::PushID(id.c_str());
-                            const auto treeId = ImGui::GetID("##ModelHierarchy");
-                            ImGui::PopID();
-                            auto* storage = ImGui::GetStateStorage();
-                            if (left && !storage->GetInt(treeId)) keyboardSelection = object.parentId;
-                            else storage->SetInt(treeId, right ? 1 : 0);
-                        }
-                        else if (left) keyboardSelection = object.parentId;
-                    }
-                }
-            }
-            if (keyboardSelection) context.selection.SelectObject(*keyboardSelection);
-        }
-
+        std::vector<NavigationRow> navigationRows;
+        std::unordered_map<SandboxObjectId, std::size_t> objectNavigationRows;
         if (context.selection.SelectedObjectIds().size() > 1)
             ImGui::Text("%zu objects selected", context.selection.SelectedObjectIds().size());
         if (context.scene.HasHiddenObjects() && ImGui::Button("Show all objects", ImVec2(-1,0)))
@@ -387,7 +343,6 @@ namespace ForgeSim::Sandbox
                 for (const auto& row : rows)
                 {
                     const auto& object = *row.object;
-                    if (keyboardSelection == object.id) ImGui::SetScrollHereY();
                     const auto depth = filtering ? 0u : std::min(row.depth, 16u);
                     const float indent = static_cast<float>(depth) * ImGui::GetTreeNodeToLabelSpacing();
                     if (depth) ImGui::Indent(indent);
@@ -401,8 +356,16 @@ namespace ForgeSim::Sandbox
                     ImGui::PushID(id.c_str());
                     const bool sceneChildren = children.contains(object.id);
                     const bool modelChildren = asset && !asset->rootNodeIndices.empty();
+                    const bool sceneBranch = !filtering && sceneChildren;
+                    const auto rowIndex = navigationRows.size();
+                    const auto parent = objectNavigationRows.find(object.parentId.value_or(0));
+                    navigationRows.push_back({object.id, std::nullopt,
+                        parent == objectNavigationRows.end() ? std::nullopt : std::optional{parent->second},
+                        sceneBranch || modelChildren ? ImGui::GetID("##ModelHierarchy") : 0,
+                        sceneBranch, ImGui::GetCursorScreenPos().y - ImGui::GetWindowPos().y});
+                    objectNavigationRows.emplace(object.id, rowIndex);
                     bool expanded = false;
-                    if ((!filtering && sceneChildren) || modelChildren)
+                    if (sceneBranch || modelChildren)
                     {
                         if (!filtering && sceneChildren)
                             ImGui::SetNextItemOpen(!m_CollapsedParents.contains(object.id), ImGuiCond_Always);
@@ -443,10 +406,8 @@ namespace ForgeSim::Sandbox
                         context.interactionDisabled ? nullptr : &m_ParentDrop,
                         static_cast<bool>(context.renameObject),
                         context.selection.IsObjectSelected(object.id) &&
-                            context.selection.SelectedObjectIds().size() > 1, sceneChildren && !filtering);
-                    if (action.menu == ObjectMenuAction::ExpandBranch || action.menu == ObjectMenuAction::CollapseBranch)
-                        branchChange.emplace(object.id, action.menu == ObjectMenuAction::CollapseBranch);
-                    else if (action.menu != ObjectMenuAction::None)
+                            context.selection.SelectedObjectIds().size() > 1);
+                    if (action.menu != ObjectMenuAction::None)
                     {
                         if (action.menu != ObjectMenuAction::CreateEmptyChild &&
                             (action.menu == ObjectMenuAction::Rename || !context.selection.IsObjectSelected(object.id)))
@@ -468,8 +429,6 @@ namespace ForgeSim::Sandbox
                             m_EmptyChildParent = object.id;
                             m_CollapsedParents.erase(object.id);
                             break;
-                        case ObjectMenuAction::ExpandBranch:
-                        case ObjectMenuAction::CollapseBranch:
                         case ObjectMenuAction::None:
                             break;
                         }
@@ -489,7 +448,7 @@ namespace ForgeSim::Sandbox
                         const float assetIndent = ImGui::GetTreeNodeToLabelSpacing() * 1.5f;
                         ImGui::Indent(assetIndent);
                         std::vector<bool> ancestors(asset->nodes.size(), false);
-                        for (const auto root : asset->rootNodeIndices) DrawAssetNode(*asset, root, ancestors, 0, object, context.selection, m_FocusSelectionRequested);
+                        for (const auto root : asset->rootNodeIndices) DrawAssetNode(*asset, root, ancestors, 0, object, context.selection, m_FocusSelectionRequested, navigationRows, rowIndex);
                         ImGui::Unindent(assetIndent);
                     }
                     ImGui::PopID();
@@ -498,21 +457,54 @@ namespace ForgeSim::Sandbox
                 ImGui::Unindent();
             }
         }
-        if (branchChange)
+        if (!context.interactionDisabled && !navigationRows.empty() && ImGui::IsWindowFocused() &&
+            !ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() && !ImGui::GetDragDropPayload())
         {
-            const auto [root, collapse] = *branchChange;
-            // Apply after drawing so nested rows cannot overwrite the new state.
-            std::vector<SandboxObjectId> branch{root};
-            while (!branch.empty())
+            const auto current = std::ranges::find_if(navigationRows, [&](const NavigationRow& row) {
+                return row.nodeIndex ? context.selection.IsNodeSelected(row.objectId, *row.nodeIndex)
+                    : context.selection.SelectedObjectId() == row.objectId;
+            });
+            const auto end = navigationRows.end();
+            auto destination = end;
+            if (ImGui::Shortcut(ImGuiKey_UpArrow, ImGuiInputFlags_Repeat))
             {
-                const auto id = branch.back();
-                branch.pop_back();
-                const auto descendants = children.find(id);
-                if (descendants == children.end()) continue;
-
-                if (collapse) m_CollapsedParents.insert(id);
-                else m_CollapsedParents.erase(id);
-                for (const auto* child : descendants->second) branch.push_back(child->id);
+                if (current != navigationRows.begin()) destination = std::prev(current);
+            }
+            else if (ImGui::Shortcut(ImGuiKey_DownArrow, ImGuiInputFlags_Repeat))
+                destination = current == end ? navigationRows.begin() : std::next(current);
+            else if (current != end)
+            {
+                const bool left = ImGui::Shortcut(ImGuiKey_LeftArrow);
+                const bool right = ImGui::Shortcut(ImGuiKey_RightArrow);
+                if (left || right)
+                {
+                    auto* storage = ImGui::GetStateStorage();
+                    const bool open = current->treeId != 0 && storage->GetInt(current->treeId) != 0;
+                    if (current->treeId != 0 && ((left && open) || (right && !open)))
+                    {
+                        storage->SetInt(current->treeId, right ? 1 : 0);
+                        if (current->sceneBranch)
+                        {
+                            if (right) m_CollapsedParents.erase(current->objectId);
+                            else m_CollapsedParents.insert(current->objectId);
+                        }
+                    }
+                    else if (left && current->parentRow)
+                        destination = navigationRows.begin() + static_cast<std::ptrdiff_t>(*current->parentRow);
+                    else if (right && open && std::next(current) != end &&
+                        std::next(current)->parentRow == static_cast<std::size_t>(current - navigationRows.begin()))
+                        destination = std::next(current);
+                }
+            }
+            if (destination != end)
+            {
+                if (destination->nodeIndex)
+                {
+                    const auto* owner = context.scene.FindObject(destination->objectId);
+                    if (owner) context.selection.SelectNode(owner->id, *destination->nodeIndex, owner->modelPath);
+                }
+                else context.selection.SelectObject(destination->objectId);
+                ImGui::SetScrollFromPosY(destination->localY, 0.5f);
             }
         }
         if (!filtering || lightMatches > 0)
