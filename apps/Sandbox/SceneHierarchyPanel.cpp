@@ -31,9 +31,23 @@ namespace ForgeSim::Sandbox
             float localY;
         };
 
+        bool FindVisibleNodePath(const Assets::SceneAsset& asset, const SandboxObject& object,
+            std::size_t index, std::size_t target, std::vector<bool>& path, unsigned depth)
+        {
+            if (index >= asset.nodes.size() || depth >= 128 || path[index] ||
+                object.nodeOverrides.IsSuppressed(index)) return false;
+            path[index] = true;
+            if (index == target) return true;
+            for (const auto child : asset.nodes[index].childIndices)
+                if (FindVisibleNodePath(asset, object, child, target, path, depth + 1)) return true;
+            path[index] = false;
+            return false;
+        }
+
         void DrawAssetNode(const Assets::SceneAsset& asset, std::size_t index,
             std::vector<bool>& ancestors, std::size_t depth, const SandboxObject& object, SceneSelection& selection,
-            bool& focusRequested, std::vector<NavigationRow>& navigationRows, std::size_t parentRow)
+            bool& focusRequested, std::vector<NavigationRow>& navigationRows, std::size_t parentRow,
+            const std::vector<bool>& revealPath, std::optional<std::size_t> revealNode)
         {
             if (object.nodeOverrides.IsSuppressed(index)) return;
             if (index >= asset.nodes.size()) { ImGui::TextDisabled("Invalid node reference"); return; }
@@ -54,7 +68,10 @@ namespace ForgeSim::Sandbox
             const auto rowIndex = navigationRows.size();
             navigationRows.push_back({object.id, index, parentRow, hasChildren ? ImGui::GetID("##AssetNode") : 0,
                 false, ImGui::GetCursorScreenPos().y - ImGui::GetWindowPos().y});
+            if (!revealPath.empty() && revealPath[index] && revealNode != index)
+                ImGui::SetNextItemOpen(true);
             const bool expanded = ImGui::TreeNodeEx("##AssetNode", flags, "%s", label.c_str());
+            if (revealNode == index) ImGui::SetScrollHereY();
             const bool labelClicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen();
             if (labelClicked) selection.SelectNode(object.id, index, object.modelPath);
             const auto& io = ImGui::GetIO();
@@ -85,7 +102,7 @@ namespace ForgeSim::Sandbox
             if (expanded)
             {
                 ancestors[index] = true;
-                for (const auto child : node.childIndices) DrawAssetNode(asset, child, ancestors, depth + 1, object, selection, focusRequested, navigationRows, rowIndex);
+                for (const auto child : node.childIndices) DrawAssetNode(asset, child, ancestors, depth + 1, object, selection, focusRequested, navigationRows, rowIndex, revealPath, revealNode);
                 ancestors[index] = false;
                 ImGui::TreePop();
             }
@@ -261,7 +278,9 @@ namespace ForgeSim::Sandbox
         }
         const bool filtering = m_Filter.IsActive();
         const auto reveal = std::exchange(m_RevealObject, std::nullopt);
-        const auto* revealTarget = reveal && context.selection.SelectedObjectId() == reveal
+        const auto nodeToReveal = context.selection.SelectedNode();
+        const bool revealNodeSelected = reveal && nodeToReveal && nodeToReveal->objectId == reveal;
+        const auto* revealTarget = reveal && (context.selection.SelectedObjectId() == reveal || revealNodeSelected)
             ? context.scene.FindObject(*reveal) : nullptr;
         if (revealTarget && !m_Filter.PassFilter(revealTarget->name.c_str())) revealTarget = nullptr;
         if (revealTarget && !filtering)
@@ -377,10 +396,14 @@ namespace ForgeSim::Sandbox
                         sceneBranch || modelChildren ? ImGui::GetID("##ModelHierarchy") : 0,
                         sceneBranch, ImGui::GetCursorScreenPos().y - ImGui::GetWindowPos().y});
                     objectNavigationRows.emplace(object.id, rowIndex);
+                    const auto revealNode = revealTarget == &object && revealNodeSelected && modelChildren &&
+                        nodeToReveal->modelReference == object.modelPath
+                        ? std::optional{nodeToReveal->nodeIndex} : std::nullopt;
                     bool expanded = false;
                     if (sceneBranch || modelChildren)
                     {
-                        if (!filtering && sceneChildren)
+                        if (revealNode) ImGui::SetNextItemOpen(true);
+                        else if (!filtering && sceneChildren)
                             ImGui::SetNextItemOpen(!m_CollapsedParents.contains(object.id), ImGuiCond_Always);
                         expanded = ImGui::TreeNodeEx("##ModelHierarchy", ImGuiTreeNodeFlags_NoTreePushOnOpen |
                             ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick);
@@ -446,7 +469,7 @@ namespace ForgeSim::Sandbox
                             break;
                         }
                     }
-                    if (revealTarget == &object) ImGui::SetScrollHereY();
+                    if (revealTarget == &object && !revealNode) ImGui::SetScrollHereY();
                     if (action.focus) m_FocusSelectionRequested = true;
                     if (action.select)
                         context.selection.ClickObject(object.id, ImGui::GetIO().KeyCtrl, ImGui::GetIO().KeyShift, rangeOrder);
@@ -462,7 +485,16 @@ namespace ForgeSim::Sandbox
                         const float assetIndent = ImGui::GetTreeNodeToLabelSpacing() * 1.5f;
                         ImGui::Indent(assetIndent);
                         std::vector<bool> ancestors(asset->nodes.size(), false);
-                        for (const auto root : asset->rootNodeIndices) DrawAssetNode(*asset, root, ancestors, 0, object, context.selection, m_FocusSelectionRequested, navigationRows, rowIndex);
+                        std::vector<bool> revealPath;
+                        if (revealNode)
+                        {
+                            revealPath.resize(asset->nodes.size());
+                            for (const auto root : asset->rootNodeIndices)
+                                if (FindVisibleNodePath(*asset, object, root, *revealNode, revealPath, 0)) break;
+                        }
+                        for (const auto root : asset->rootNodeIndices)
+                            DrawAssetNode(*asset, root, ancestors, 0, object, context.selection,
+                                m_FocusSelectionRequested, navigationRows, rowIndex, revealPath, revealNode);
                         ImGui::Unindent(assetIndent);
                     }
                     ImGui::PopID();
