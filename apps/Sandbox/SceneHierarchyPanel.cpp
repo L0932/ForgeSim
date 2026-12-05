@@ -89,11 +89,19 @@ namespace ForgeSim::Sandbox
             ImGui::EndDragDropTarget();
         }
 
-        struct HierarchyRowAction { bool select = false; bool toggle = false; bool focus = false; bool rename = false; };
+        enum class ObjectMenuAction { None, Rename, Duplicate, Delete };
+
+        struct HierarchyRowAction
+        {
+            bool select = false;
+            bool toggle = false;
+            bool focus = false;
+            ObjectMenuAction menu = ObjectMenuAction::None;
+        };
 
         HierarchyRowAction DrawVisibilityRow(const std::string& label, const std::string& buttonId,
             bool selected, bool visible, ModelLinkStatus status = ModelLinkStatus::Local,
-            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr, bool canRename = false)
+            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr, bool canRename = false, bool multipleSelected = false)
         {
             const auto& style = ImGui::GetStyle();
             const float buttonSize = ImGui::GetFrameHeight();
@@ -121,10 +129,15 @@ namespace ForgeSim::Sandbox
                 }
                 AcceptSceneParentDrop(object->id, *parentDrop);
             }
-            bool rename = false;
-            if (canRename && ImGui::BeginPopupContextItem("##ObjectActions"))
+            auto menu = ObjectMenuAction::None;
+            if (object && parentDrop && ImGui::BeginPopupContextItem("##ObjectActions"))
             {
-                rename = ImGui::MenuItem("Rename", "F2");
+                if (ImGui::MenuItem("Rename", "F2", false, canRename)) menu = ObjectMenuAction::Rename;
+                ImGui::Separator();
+                if (ImGui::MenuItem(multipleSelected ? "Duplicate Selection" : "Duplicate", "Ctrl+D"))
+                    menu = ObjectMenuAction::Duplicate;
+                if (ImGui::MenuItem(multipleSelected ? "Delete Selection" : "Delete", "Del"))
+                    menu = ObjectMenuAction::Delete;
                 ImGui::EndPopup();
             }
             ImGui::SameLine();
@@ -145,7 +158,7 @@ namespace ForgeSim::Sandbox
             draw->AddCircleFilled(center,radius*.28f,color);
             if (!visible) draw->AddLine({center.x-radius,center.y-radius},
                 {center.x+radius,center.y+radius},color,weight);
-            return {select,toggle,focus,rename};
+            return {select,toggle,focus,menu};
         }
 
     }
@@ -361,12 +374,28 @@ namespace ForgeSim::Sandbox
                     else action = DrawVisibilityRow(label, "##VisibilityObject_" + id,
                         context.selection.IsObjectSelected(object.id), visible, status, &object,
                         context.interactionDisabled ? nullptr : &m_ParentDrop,
-                        !context.interactionDisabled && static_cast<bool>(context.renameObject));
-                    if (action.rename)
+                        static_cast<bool>(context.renameObject),
+                        context.selection.IsObjectSelected(object.id) &&
+                            context.selection.SelectedObjectIds().size() > 1);
+                    if (action.menu != ObjectMenuAction::None)
                     {
-                        context.selection.SelectObject(object.id);
-                        beginRename();
-                        renameRowDrawn = true;
+                        if (action.menu == ObjectMenuAction::Rename || !context.selection.IsObjectSelected(object.id))
+                            context.selection.SelectObject(object.id);
+                        switch (action.menu)
+                        {
+                        case ObjectMenuAction::Rename:
+                            beginRename();
+                            renameRowDrawn = true;
+                            break;
+                        case ObjectMenuAction::Duplicate:
+                            m_DuplicateSelectionRequested = true;
+                            break;
+                        case ObjectMenuAction::Delete:
+                            m_DeleteSelectionRequested = true;
+                            break;
+                        case ObjectMenuAction::None:
+                            break;
+                        }
                     }
                     if (action.focus) m_FocusSelectionRequested = true;
                     if (action.select)

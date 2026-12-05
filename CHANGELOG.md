@@ -11,6 +11,7 @@ contains the detailed implementation record.
 
 - Rename individual scene objects in the Inspector or inline in the Hierarchy,
   including linked and detached models.
+- Duplicate or delete scene objects from the Hierarchy context menu.
 
 - Create, rename, and transform empty scene groups with undo and save support (#153).
 - Set and clear scene object parents from the Inspector with world placement
