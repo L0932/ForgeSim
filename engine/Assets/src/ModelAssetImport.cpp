@@ -225,8 +225,8 @@ namespace ForgeSim::Assets
         return plan;
     }
 
-    ModelAssetCopy CopyModelAssets(const std::filesystem::path& model,
-        const std::filesystem::path& projectRoot, ModelCopyMode mode)
+    static ModelAssetCopy CopyModel(const fs::path& model, const fs::path& projectRoot,
+        ModelCopyMode mode, const fs::path& exportStem = {})
     {
         const auto plan = PlanModelImport(model);
         const auto root = fs::canonical(projectRoot);
@@ -239,8 +239,22 @@ namespace ForgeSim::Assets
             throw std::runtime_error("Project models folder resolves outside the project.");
         for (unsigned suffix = 0; suffix < 10000; ++suffix)
         {
-            auto name = plan.model.stem();
+            auto name = exportStem.empty() ? plan.model.stem() : exportStem;
             if (suffix != 0) name += fs::path{"_" + std::to_string(suffix)};
+            auto filename = plan.model.filename();
+            if (!exportStem.empty())
+            {
+                filename = name;
+                filename += plan.model.extension();
+                const auto utf8 = filename.generic_u8string();
+                const auto key = Lower(std::string{utf8.begin(), utf8.end()});
+                if (std::ranges::any_of(plan.files, [&](const auto& file) {
+                    if (file.relativePath == plan.model.filename()) return false;
+                    const auto relative = file.relativePath.generic_u8string();
+                    const auto dependency = Lower(std::string{relative.begin(), relative.end()});
+                    return dependency == key || dependency.starts_with(key + "/");
+                })) continue;
+            }
             const auto destination = models / name;
             // Reserve a fresh directory; never copy into an existing asset set.
             if (!fs::create_directory(destination))
@@ -256,13 +270,13 @@ namespace ForgeSim::Assets
             {
                 for (const auto& file : plan.files)
                 {
-                    const auto target = destination / file.relativePath;
+                    const auto target = destination / (file.relativePath == plan.model.filename() ? filename : file.relativePath);
                     fs::create_directories(target.parent_path());
                     fs::copy_file(file.source, target, fs::copy_options::none);
                 }
                 // Verify the copied document still resolves all supported dependencies.
-                (void)PlanModelImport(destination / plan.model.filename());
-                return {(destination / plan.model.filename()).lexically_relative(root), destination};
+                (void)PlanModelImport(destination / filename);
+                return {(destination / filename).lexically_relative(root), destination};
             }
             catch (...)
             {
@@ -274,10 +288,33 @@ namespace ForgeSim::Assets
         throw std::runtime_error("Cannot find an unused model import folder.");
     }
 
-    ModelAssetCopy SaveModelSubtree(const fs::path& model, const fs::path& projectRoot,
-        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes)
+    ModelAssetCopy CopyModelAssets(const fs::path& model, const fs::path& projectRoot, ModelCopyMode mode)
     {
-        auto copy = CopyModelAssets(model, projectRoot, ModelCopyMode::IndependentCopy);
+        return CopyModel(model, projectRoot, mode);
+    }
+
+    static fs::path ExportStem(std::string_view name)
+    {
+        std::string stem{name};
+        for (auto& c : stem)
+            if (static_cast<unsigned char>(c) < 32 || std::string_view{":/\\?#<>|\"*"}.find(c) != std::string_view::npos)
+                c = '_';
+        const auto first = stem.find_first_not_of(" .");
+        if (first == std::string::npos) return "Extracted Model";
+        stem = stem.substr(first, stem.find_last_not_of(" .") - first + 1);
+
+        // Validate the name with its extension, including Windows device names.
+        std::string escaped;
+        for (const char c : stem) escaped += c == '%' ? "%25" : std::string(1, c);
+        try { static_cast<void>(DecodeUri(escaped + ".gltf")); }
+        catch (const std::runtime_error&) { stem.insert(0, "_"); }
+        return fs::path{std::u8string{stem.begin(), stem.end()}};
+    }
+
+    ModelAssetCopy SaveModelSubtree(const fs::path& model, const fs::path& projectRoot,
+        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name)
+    {
+        auto copy = CopyModel(model, projectRoot, ModelCopyMode::IndependentCopy, ExportStem(name));
         const auto outputPath = projectRoot / copy.relativeModel;
         try
         {

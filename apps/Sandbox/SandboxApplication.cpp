@@ -2169,7 +2169,9 @@ namespace ForgeSim::Sandbox
                         auto& node = visible.emplace_back(Assets::ModelSubtreeNode{.index = index, .transform = {}});
                         std::copy_n(glm::value_ptr(matrix), node.transform.size(), node.transform.begin());
                     }
-                    auto receipt = Assets::SaveModelSubtree(modelPath, root, target.nodeIndex, visible);
+                    const auto& nodeName = source.nodes.at(target.nodeIndex).name;
+                    const auto name = nodeName.empty() ? "Node " + std::to_string(target.nodeIndex) : nodeName;
+                    auto receipt = Assets::SaveModelSubtree(modelPath, root, target.nodeIndex, visible, name);
                     createdDirectory = std::move(receipt.createdDirectory);
                     static_cast<void>(Assets::LoadGltfScene(root / receipt.relativeModel, options));
                     createdDirectory.reset();

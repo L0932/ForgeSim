@@ -36,7 +36,8 @@ contains the detailed implementation record.
   Save As transfers (#152).
 
 - Extract a detached model subtree as a separate scene object.
-- Save a detached model subtree as a reusable model asset in the Asset Browser.
+- Save a detached model subtree as a reusable model asset in the Asset Browser
+  using the selected node name.
 
 - Keep verified overrides through glTF JSON formatting and exporter metadata
   changes while continuing to reject changed node and material bindings (#152).

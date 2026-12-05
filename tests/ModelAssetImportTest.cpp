@@ -104,8 +104,16 @@ int main()
                 asset.nodes[1].localTransform.matrix == visible[0].transform,
                 "Exported asset must load with only the chosen subtree and its transform.");
         };
-        const auto savedPart = SaveModelSubtree(part, project, 1, visible);
+        const auto savedPart = SaveModelSubtree(part, project, 1, visible, "RubberWood_low");
+        Require(savedPart.relativeModel == fs::path{"models/RubberWood_low/RubberWood_low.gltf"},
+            "Export must use the selected node name for the folder and file.");
         checkSubtree(project / savedPart.relativeModel);
+        const auto repeatedPart = SaveModelSubtree(part, project, 1, visible, "RubberWood_low");
+        Require(repeatedPart.relativeModel == fs::path{"models/RubberWood_low_1/RubberWood_low_1.gltf"},
+            "Repeated export must suffix both names without overwriting.");
+        const auto portablePart = SaveModelSubtree(part, project, 1, visible, " Stand/Top. ");
+        Require(portablePart.relativeModel == fs::path{"models/Stand_Top/Stand_Top.gltf"},
+            "Export must produce a portable filename from the node name.");
         Require(LoadGltfScene(part).rootNodeIndices.size() == 2, "Export modified the source.");
         Require(fs::exists(*savedPart.createdDirectory / "triangle.bin"), "Export omitted external data.");
 
@@ -121,9 +129,9 @@ int main()
         partGlb += triangle;
         const auto glbPart = source / "StandBinary.glb";
         Write(glbPart, partGlb);
-        checkSubtree(project / SaveModelSubtree(glbPart, project, 1, visible).relativeModel);
-        Reject([&] { static_cast<void>(SaveModelSubtree(part, project, 2, visible)); });
-        Require(!fs::exists(project / "models/Stand_1"), "Failed export left behind a copied model.");
+        checkSubtree(project / SaveModelSubtree(glbPart, project, 1, visible, "Binary Stand").relativeModel);
+        Reject([&] { static_cast<void>(SaveModelSubtree(part, project, 2, visible, "Failed Stand")); });
+        Require(!fs::exists(project / "models/Failed Stand"), "Failed export left behind a copied model.");
 
         const auto invalid = source / "Bad.gltf";
         const auto badProject = temp / "untouched";

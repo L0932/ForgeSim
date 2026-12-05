@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace ForgeSim::Assets
@@ -52,7 +53,7 @@ namespace ForgeSim::Assets
     // The root transform may include its former ancestors.
     [[nodiscard]] ModelAssetCopy SaveModelSubtree(
         const std::filesystem::path& model, const std::filesystem::path& projectRoot,
-        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes);
+        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.
