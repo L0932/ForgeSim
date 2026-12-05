@@ -298,8 +298,24 @@ namespace ForgeSim::Sandbox
             if (ImGui::Button("Reveal in Asset Browser")) context.revealSource(object->modelPath);
             ImGui::EndDisabled();
             DrawSourceOverrideWarning(*object);
-            if (!object->nodeOverrides.SuppressedNodes().empty())
-                ImGui::Text("Removed subtrees: %zu", object->nodeOverrides.SuppressedNodes().size());
+            const auto& removed = object->nodeOverrides.SuppressedNodes();
+            if (!removed.empty() && context.materials.asset && context.requestNodeRestore &&
+                EditorSectionHeader("Removed nodes", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                const auto& nodes = context.materials.asset->nodes;
+                for (const auto index : removed)
+                {
+                    if (index >= nodes.size()) continue;
+                    const auto scope = std::to_string(index);
+                    ImGui::PushID(scope.c_str());
+                    if (ImGui::SmallButton("Restore"))
+                        context.requestNodeRestore({object->id, index, object->modelPath});
+                    ImGui::SameLine();
+                    const auto label = nodes[index].name.empty() ? "Node " + scope : nodes[index].name;
+                    ImGui::TextWrapped("%s", label.c_str());
+                    ImGui::PopID();
+                }
+            }
             if (context.detachModel && count == 1 &&
                 (status == ModelLinkStatus::Linked || status == ModelLinkStatus::Overridden))
             {

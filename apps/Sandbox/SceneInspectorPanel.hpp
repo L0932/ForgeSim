@@ -36,6 +36,7 @@ namespace ForgeSim::Sandbox
         std::function<void(const std::string&)> revealSource;
         std::function<void(SandboxObjectId)> detachModel;
         std::function<void(const ModelNodeSelection&)> requestNodeDeletion;
+        std::function<void(const ModelNodeSelection&)> requestNodeRestore;
 	};
 
 	class SceneInspectorPanel final

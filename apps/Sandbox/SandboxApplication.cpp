@@ -1427,6 +1427,7 @@ namespace ForgeSim::Sandbox
 
             std::optional<SandboxObjectId> detachAfterFrame;
             std::optional<ModelNodeSelection> deleteNodeAfterFrame;
+            std::optional<ModelNodeSelection> restoreNodeAfterFrame;
 			inspectorPanel.Draw(
 				SceneInspectorPanelContext{
 					.scene = scene,
@@ -1475,7 +1476,8 @@ namespace ForgeSim::Sandbox
                             std::filesystem::path{std::u8string{reference.begin(), reference.end()}});
                     },
                     .detachModel = [&](SandboxObjectId id) { detachAfterFrame = id; },
-                    .requestNodeDeletion = [&](const ModelNodeSelection& node) { pendingNodeDeletion = node; }
+                    .requestNodeDeletion = [&](const ModelNodeSelection& node) { pendingNodeDeletion = node; },
+                    .requestNodeRestore = [&](const ModelNodeSelection& node) { restoreNodeAfterFrame = node; }
 				});
             if (pendingNodeDeletion && !ImGui::IsPopupOpen("Delete model node?"))
                 ImGui::OpenPopup("Delete model node?");
@@ -2059,18 +2061,22 @@ namespace ForgeSim::Sandbox
 				Core::LogInfo("Startup through first editor buffer swap: " + std::to_string(elapsed) + " ms");
 			}
 
-            if (deleteNodeAfterFrame)
+            if (deleteNodeAfterFrame || restoreNodeAfterFrame)
             {
-                const auto* object = scene.FindObject(deleteNodeAfterFrame->objectId);
+                const bool suppress = deleteNodeAfterFrame.has_value();
+                const auto& target = suppress ? *deleteNodeAfterFrame : *restoreNodeAfterFrame;
+                const auto* object = scene.FindObject(target.objectId);
                 const auto* query = object ? m_Renderer.InspectObjectNodes(*object) : nullptr;
-                if (query && query->Find(deleteNodeAfterFrame->nodeIndex) &&
-                    transformEditor.SuppressSelectedNode(scene, selection, *deleteNodeAfterFrame))
+                if (query && query->Find(target.nodeIndex) &&
+                    transformEditor.SetNodeSuppressed(scene, selection, target, suppress))
                 {
                     refreshNodeBounds();
                     inspectorPanel.Reset();
-                    sceneFileMessage = "Model node removed from this instance. Undo restores it.";
+                    sceneFileMessage = suppress ? "Model node removed from this instance. Undo restores it."
+                        : "Model node removal reverted.";
                 }
-                else sceneFileMessage = "The selected model node could not be removed.";
+                else sceneFileMessage = suppress ? "The selected model node could not be removed."
+                    : "The selected model node could not be restored.";
             }
 
             if (detachAfterFrame)

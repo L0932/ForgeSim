@@ -40,6 +40,13 @@ namespace ForgeSim::Sandbox
             m_Suppressed.insert(at, index);
             return true;
         }
+        bool Restore(std::size_t index)
+        {
+            const auto at = std::lower_bound(m_Suppressed.begin(), m_Suppressed.end(), index);
+            if (at == m_Suppressed.end() || *at != index) return false;
+            m_Suppressed.erase(at);
+            return true;
+        }
         [[nodiscard]] iterator find(std::size_t key) noexcept
         {
             const auto found = LowerBound(key);

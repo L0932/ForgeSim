@@ -37,8 +37,8 @@ namespace ForgeSim::Sandbox
 	public:
 		void BeginFrame();
 
-        [[nodiscard]] bool SuppressSelectedNode(SandboxScene& scene, SceneSelection& selection,
-            const ModelNodeSelection& target);
+        [[nodiscard]] bool SetNodeSuppressed(SandboxScene& scene, SceneSelection& selection,
+            const ModelNodeSelection& target, bool suppressed);
         void RecordObjectEdits(ObjectBatchEdit batch);
         [[nodiscard]] bool SetNodeOverride(SandboxObject& object, std::size_t nodeIndex,
             const std::optional<Transform>& value);

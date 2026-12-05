@@ -242,7 +242,7 @@ namespace
         selection.SelectNode(id, 1, object.modelPath);
         SceneTransformEditor editor;
         const auto target = *selection.SelectedNode();
-        Require(editor.SuppressSelectedNode(scene, selection, target) &&
+        Require(editor.SetNodeSuppressed(scene, selection, target, true) &&
             selection.IsObjectSelected(id), "Suppress a node and select its instance");
         const auto& suppressed = *scene.FindObject(id);
         Require(suppressed.modelPath == target.modelReference && !suppressed.detachedModel &&
@@ -267,6 +267,11 @@ namespace
             selection.IsNodeSelected(id, 1), "One undo restores the selected node");
         Require(editor.Redo(scene, &selection) && scene.FindObject(id)->nodeOverrides.IsSuppressed(1),
             "Redo reapplies node suppression");
+        Require(editor.SetNodeSuppressed(scene, selection, target, false) &&
+            !scene.FindObject(id)->nodeOverrides.IsSuppressed(1) &&
+            scene.FindObject(id)->nodeOverrides.contains(1), "Restoring one node preserves its transform override");
+        Require(editor.Undo(scene, &selection) && scene.FindObject(id)->nodeOverrides.IsSuppressed(1),
+            "Undo restores the individual removal override");
     }
 
     void HistoryAndPersistence()

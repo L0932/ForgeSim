@@ -226,21 +226,24 @@ namespace ForgeSim::Sandbox
         return true;
     }
 
-    bool SceneTransformEditor::SuppressSelectedNode(SandboxScene& scene, SceneSelection& selection,
-        const ModelNodeSelection& target)
+    bool SceneTransformEditor::SetNodeSuppressed(SandboxScene& scene, SceneSelection& selection,
+        const ModelNodeSelection& target, bool suppressed)
     {
         if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
         const auto* object = scene.FindObject(target.objectId);
         if (!object || object->modelPath != target.modelReference || !object->sourceRevision ||
             object->unresolvedSourceOverrides) return false;
         auto updated = *object;
-        if (!updated.nodeOverrides.Suppress(target.nodeIndex)) return false;
+        const bool changed = suppressed ? updated.nodeOverrides.Suppress(target.nodeIndex)
+            : updated.nodeOverrides.Restore(target.nodeIndex);
+        if (!changed) return false;
 
         const auto index = static_cast<std::size_t>(object - scene.Objects().data());
         const bool visible = scene.IsObjectVisible(object->id);
         ObjectBatchEdit batch;
         batch.beforeSelection = selection;
-        batch.afterSelection.emplace().SelectObject(object->id);
+        if (suppressed) batch.afterSelection.emplace().SelectObject(object->id);
+        else batch.afterSelection = selection;
         batch.edits.emplace_back(ObjectRemovalEdit{*object, index, visible});
         batch.edits.emplace_back(ObjectCreationEdit{std::move(updated), index, visible});
         return m_History.ApplyObjectBatch(scene, std::move(batch), &selection);
