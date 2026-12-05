@@ -288,16 +288,40 @@ namespace ForgeSim::Sandbox
         const auto& targets = m_PendingObjectEdits ? m_DragSelection : context.selection;
         const auto active = targets.SelectedObjectId();
         auto* object = active ? context.scene.FindObject(*active) : nullptr;
-        if (!object || !CanTransformObjectSelection(context.scene, targets)) return;
+        if (!object) return;
+        auto groupContext = context;
+        if (m_PendingObjectEdits) groupContext.operation = m_GroupDragOperation;
+        const auto operation = groupContext.operation;
+        const bool moving = operation == GizmoOperation::Translate;
+        if (!moving && !CanTransformObjectSelection(context.scene, targets)) return;
         const auto before = object->transform;
         auto matrix = before.GizmoMatrix();
-        m_Interaction = DrawGizmo(matrix, context, true);
+        if (moving)
+        {
+            glm::dvec3 sum{0.0};
+            for (const auto id : targets.SelectedObjectIds())
+            {
+                const auto* member = context.scene.FindObject(id);
+                if (!member) return;
+                sum += glm::dvec3{member->parentWorld * glm::vec4{member->transform.position, 1.0f}};
+            }
+            matrix = glm::mat4{1.0f};
+            matrix[3] = glm::vec4{glm::vec3{sum / static_cast<double>(targets.SelectedObjectIds().size())}, 1.0f};
+            groupContext.space = GizmoSpace::World;
+        }
+        const auto initial = matrix;
+        m_Interaction = DrawGizmo(matrix, groupContext, true);
+        if (!m_Interaction.changed) return;
         auto after = before;
-        if (!m_Interaction.changed || !TryApplyGizmoTransform(after, matrix, context.operation)) return;
-        auto latest = BuildObjectTransformEdits(context.scene, targets, before, after, context.operation);
+        std::optional<ObjectBatchEdit> latest;
+        if (moving)
+            latest = BuildObjectGroupMove(context.scene, targets, glm::vec3{matrix[3] - initial[3]});
+        else if (TryApplyGizmoTransform(after, matrix, operation))
+            latest = BuildObjectTransformEdits(context.scene, targets, before, after, operation);
         if (!latest) return;
         if (!m_PendingObjectEdits)
         {
+            m_GroupDragOperation = operation;
             m_DragSelection = targets;
             m_PendingObjectEdits = *latest;
         }

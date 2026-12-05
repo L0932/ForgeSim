@@ -410,8 +410,8 @@ namespace ForgeSim::Sandbox
         if (object->parentId == parentId) return {};
         const auto* parent = parentId ? scene.FindObject(*parentId) : nullptr;
         if (parentId && !parent) return "The requested parent is unavailable.";
-        for (auto* ancestor = parent; ancestor; ancestor = ancestor->parentId ? scene.FindObject(*ancestor->parentId) : nullptr)
-            if (ancestor->id == id) return "An object cannot be parented to itself or one of its descendants.";
+        if (parent && (parent->id == id || HasSceneAncestor(scene, parent->id, id)))
+            return "An object cannot be parented to itself or one of its descendants.";
 
         RefreshSceneObjectTransforms(scene.Objects());
         const glm::mat4 parentWorld = parent ? parent->WorldMatrix() : glm::mat4{1.0f};

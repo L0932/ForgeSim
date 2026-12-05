@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 #include <functional>
+#include <unordered_set>
 #include <ForgeSim/Assets/SceneAsset.hpp>
 
 namespace ForgeSim::Sandbox
@@ -54,6 +55,7 @@ namespace ForgeSim::Sandbox
         bool m_ToggleSelectionHighlightRequested = false;
         bool m_CreateEmptyRequested = false;
         std::optional<SceneParentDrop> m_ParentDrop;
+        std::unordered_set<SandboxObjectId> m_CollapsedParents;
         ImGuiTextFilter m_Filter;
     };
 }

@@ -18,6 +18,7 @@ using namespace ForgeSim::Sandbox;
 namespace
 {
     glm::vec3 gizmoTranslation{0};
+    glm::vec3 gizmoOrigin{0};
     bool gizmoChanged = false;
     bool gizmoActive = false;
 }
@@ -27,6 +28,7 @@ namespace ForgeSim::Sandbox
     GizmoInteraction ViewportTransformGizmo::Draw(const ViewportTransformGizmoContext& context)
     {
         if (!context.enabled) return {};
+        gizmoOrigin = glm::vec3{context.transform[3]};
         if (gizmoChanged) context.transform[3] += glm::vec4{gizmoTranslation, 0.0f};
         return {gizmoChanged, false, gizmoActive};
     }
@@ -175,6 +177,7 @@ namespace
         };
         gizmoTranslation = {1,0,0}; gizmoChanged = true; gizmoActive = true;
         frame();
+        Require(Near(gizmoOrigin, {3, 0, 0}), "Group Move gizmo starts between selected objects");
         f.selection.SelectObject(f.ids[1]); // Original drag targets must stay captured.
         frame();
         gizmoChanged = false; gizmoActive = false;
@@ -201,6 +204,30 @@ namespace
             editor.Undo(f.scene) && f.scene.IsObjectVisible(f.ids[0]) && !f.scene.IsObjectVisible(f.ids[2]),
             "Editor visibility action restores mixed member states with one undo");
     }
+    void MoveObjectsInHierarchy()
+    {
+        Fixture f;
+        auto* parent = f.scene.FindObject(f.ids[0]);
+        auto* child = f.scene.FindObject(f.ids[1]);
+        parent->transform.scale = {2, 1, 1};
+        child->parentId = parent->id;
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        f.selection.SelectObject(child->id);
+        f.selection.AddObject(f.ids[2]);
+        const auto separate = BuildObjectGroupMove(f.scene, f.selection, {4, 0, 0});
+        Require(separate && separate->edits.size() == 2 &&
+            Near(std::get<ObjectTransformEdit>(separate->edits.front()).after.position,
+                child->transform.position + glm::vec3{2, 0, 0}),
+            "A parented object converts world movement to parent-local coordinates");
+
+        f.selection.AddObject(parent->id);
+        const auto together = BuildObjectGroupMove(f.scene, f.selection, {4, 0, 0});
+        Require(together && together->edits.size() == 2 &&
+            std::ranges::none_of(together->edits, [&](const auto& edit) {
+                return std::get<ObjectTransformEdit>(edit).objectId == child->id;
+            }), "A selected descendant follows its selected ancestor once");
+    }
+
     void ViewportGestures()
     {
         Fixture f;
@@ -230,7 +257,7 @@ namespace
 }
 int main()
 {
-    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); ViewportGestures(); }
+    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); MoveObjectsInHierarchy(); ViewportGestures(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
     std::cout << "Object multi-selection tests passed\n";
 }

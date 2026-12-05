@@ -1,4 +1,5 @@
 #include "SceneInspectorPanel.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include "ModelLinkStatus.hpp"
 #include "SceneBounds.hpp"
 #include "EditorSectionHeader.hpp"
@@ -306,7 +307,8 @@ namespace ForgeSim::Sandbox
                     m_ParentEditError = context.transformEditor->ReparentObject(context.scene, object->id, std::nullopt);
                 for (const auto& candidate : context.scene.Objects())
                 {
-                    if (candidate.id == object->id) continue;
+                    if (candidate.id == object->id || HasSceneAncestor(context.scene, candidate.id, object->id))
+                        continue;
                     const auto id = std::to_string(candidate.id);
                     ImGui::PushID(id.c_str());
                     if (ImGui::Selectable(candidate.name.c_str(), object->parentId == candidate.id))
@@ -395,7 +397,7 @@ namespace ForgeSim::Sandbox
             }
         }
         const bool hierarchyMultiSelection = !CanTransformObjectSelection(context.scene, context.selection);
-        if (hierarchyMultiSelection) ImGui::TextWrapped("Select a single object to edit transforms in this hierarchy.");
+        if (hierarchyMultiSelection) ImGui::TextWrapped("Use the viewport Move gizmo to translate this selection together.");
         ImGui::BeginDisabled(hierarchyMultiSelection);
         if (EditorSectionHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
         {

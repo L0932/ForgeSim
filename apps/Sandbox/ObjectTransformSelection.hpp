@@ -2,6 +2,7 @@
 
 #include "SceneEditHistory.hpp"
 #include "GizmoTransform.hpp"
+#include "SceneHierarchyTransforms.hpp"
 #include <cmath>
 #include <glm/gtx/euler_angles.hpp>
 
@@ -14,6 +15,28 @@ namespace ForgeSim::Sandbox
             const auto* object = scene.FindObject(id);
             return object && object->parentId.has_value();
         });
+    }
+
+    [[nodiscard]] inline std::optional<ObjectBatchEdit> BuildObjectGroupMove(
+        const SandboxScene& scene, const SceneSelection& selection, const glm::vec3& worldDelta)
+    {
+        ObjectBatchEdit batch;
+        const auto ids = selection.SelectedObjectIds();
+        for (const auto id : ids)
+        {
+            const auto* object = scene.FindObject(id);
+            if (!object) return std::nullopt;
+            if (std::ranges::any_of(ids, [&](auto ancestor) { return HasSceneAncestor(scene, id, ancestor); }))
+                continue;
+            const float determinant = glm::determinant(object->parentWorld);
+            if (!std::isfinite(determinant) || determinant == 0.0f) return std::nullopt;
+            auto after = object->transform;
+            after.position += glm::vec3{glm::inverse(object->parentWorld) * glm::vec4{worldDelta, 0.0f}};
+            if (!std::isfinite(after.position.x) || !std::isfinite(after.position.y) || !std::isfinite(after.position.z))
+                return std::nullopt;
+            batch.edits.emplace_back(ObjectTransformEdit{id, object->transform, after});
+        }
+        return batch;
     }
 
     // Shared translation, world rotation delta, and local scale ratios.

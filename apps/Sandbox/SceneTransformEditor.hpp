@@ -98,6 +98,7 @@ namespace ForgeSim::Sandbox
         GizmoSpace m_NodeDragSpace = GizmoSpace::World;
         std::string_view m_NodeGizmoMessage;
         std::optional<ObjectBatchEdit> m_PendingObjectEdits;
+        GizmoOperation m_GroupDragOperation = GizmoOperation::Translate;
         SceneSelection m_DragSelection;
 
 		ViewportTransformGizmo m_Gizmo;

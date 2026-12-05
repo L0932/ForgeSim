@@ -234,7 +234,8 @@ namespace ForgeSim::Sandbox
                 rows.push_back(row);
                 rangeOrder.push_back(row.object->id);
             }
-            addChildren(row.object->id, row.depth + 1);
+            if (filtering || !m_CollapsedParents.contains(row.object->id))
+                addChildren(row.object->id, row.depth + 1);
         }
         if (context.selection.SelectedObjectIds().size() > 1)
             ImGui::Text("%zu objects selected", context.selection.SelectedObjectIds().size());
@@ -302,11 +303,20 @@ namespace ForgeSim::Sandbox
                         status == ModelLinkStatus::Local ? std::string{} :
                         "[" + std::string{ModelLinkLabel(status)} + "] ") + object.name + "###Object_" + id;
                     ImGui::PushID(id.c_str());
+                    const bool sceneChildren = children.contains(object.id);
+                    const bool modelChildren = asset && !asset->rootNodeIndices.empty();
                     bool expanded = false;
-                    if (asset && !asset->rootNodeIndices.empty())
+                    if ((!filtering && sceneChildren) || modelChildren)
                     {
+                        if (!filtering && sceneChildren)
+                            ImGui::SetNextItemOpen(!m_CollapsedParents.contains(object.id), ImGuiCond_Always);
                         expanded = ImGui::TreeNodeEx("##ModelHierarchy", ImGuiTreeNodeFlags_NoTreePushOnOpen |
                             ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick);
+                        if (!filtering && sceneChildren)
+                        {
+                            if (expanded) m_CollapsedParents.erase(object.id);
+                            else m_CollapsedParents.insert(object.id);
+                        }
                         ImGui::SameLine();
                     }
                     const auto action = DrawVisibilityRow(label, "##VisibilityObject_" + id,
@@ -320,7 +330,7 @@ namespace ForgeSim::Sandbox
                         if (context.selection.IsObjectSelected(object.id)) m_SelectionVisibilityRequested = !visible;
                         else context.scene.SetObjectVisible(object.id, !visible);
                     }
-                    if (expanded)
+                    if (expanded && modelChildren)
                     {
                         // NoTreePushOnOpen leaves indentation to us. Offset asset
                         // arrows beneath the model label, rather than its arrow.
@@ -382,6 +392,7 @@ namespace ForgeSim::Sandbox
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         ImGui::PopStyleVar(2);
+        if (m_ParentDrop && m_ParentDrop->parentId) m_CollapsedParents.erase(*m_ParentDrop->parentId);
         if (ImGui::BeginPopupContextWindow("##HierarchyActions"))
         {
             if (ImGui::MenuItem("Create Empty", nullptr, false, !context.interactionDisabled))

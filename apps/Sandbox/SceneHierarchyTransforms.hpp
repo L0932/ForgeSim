@@ -9,6 +9,17 @@
 
 namespace ForgeSim::Sandbox
 {
+    template<class Scene, class Id>
+    [[nodiscard]] bool HasSceneAncestor(const Scene& scene, Id object, Id ancestor)
+    {
+        for (auto* current = scene.FindObject(object); current && current->parentId;)
+        {
+            if (*current->parentId == ancestor) return true;
+            current = scene.FindObject(*current->parentId);
+        }
+        return false;
+    }
+
     // Visit each object after its parent. Explicit traversal also bounds stack
     // usage when reading deeply nested or malformed scene files.
     template<class Object, class Visit>
