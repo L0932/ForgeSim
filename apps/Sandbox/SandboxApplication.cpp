@@ -668,7 +668,8 @@ namespace ForgeSim::Sandbox
                 droppedModel = sceneViewportPanel.AcceptModelDrop(m_EditorSession->ProjectRoot(),
                     !changePending && !transformEditor.IsActive() &&
                     !input.GetMouseButtonState(Platform::MouseButton::Right).held &&
-                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createEmptyGroup && !fileRequest.createLight);
+                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createEmptyGroup && !fileRequest.createLight &&
+                    !hierarchyPanel.CreateEmptyRequested() && !hierarchyPanel.ParentDrop());
 			}
 
             screenshotTools.HandleShortcuts(changePending || transformEditor.IsActive() ||
@@ -1038,7 +1039,15 @@ namespace ForgeSim::Sandbox
                 sceneEntitiesChanged = transformEditor.DuplicateSelection(scene, selection);
                 if (sceneEntitiesChanged) sceneFileMessage = "Selection duplicated at the same position. Use Move to separate the copy.";
             }
-            else if (fileRequest.createEmptyGroup && !changePending && !rightMouseDown &&
+            else if (const auto& drop = hierarchyPanel.ParentDrop(); drop && !changePending)
+            {
+                const auto error = transformEditor.ReparentObject(scene, drop->childId, drop->parentId);
+                sceneEntitiesChanged = error.empty();
+                if (sceneEntitiesChanged && !selection.IsObjectSelected(drop->childId))
+                    selection.SelectObject(drop->childId);
+                sceneFileMessage = error.empty() ? (drop->parentId ? "Object parent set." : "Object moved to scene root.") : error;
+            }
+            else if ((fileRequest.createEmptyGroup || hierarchyPanel.CreateEmptyRequested()) && !changePending && !rightMouseDown &&
                 !sceneFilePanel.ConsoleWantsKeyboard())
             {
                 const auto position = camera.Position() + camera.ForwardDirection() * 3.0f;

@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <string>
+#include <cstring>
+#include <unordered_map>
 
 namespace ForgeSim::Sandbox
 {
@@ -70,10 +72,26 @@ namespace ForgeSim::Sandbox
             ImGui::PopID();
         }
 
+        constexpr char SceneObjectPayload[] = "FORGESIM_SCENE_OBJECT";
+
+        void AcceptSceneParentDrop(std::optional<SandboxObjectId> parent, std::optional<SceneParentDrop>& request)
+        {
+            if (!ImGui::BeginDragDropTarget()) return;
+            if (const auto* payload = ImGui::AcceptDragDropPayload(SceneObjectPayload);
+                payload && payload->DataSize == sizeof(SandboxObjectId))
+            {
+                SandboxObjectId child;
+                std::memcpy(&child, payload->Data, sizeof(child));
+                request = SceneParentDrop{child, parent};
+            }
+            ImGui::EndDragDropTarget();
+        }
+
         struct HierarchyRowAction { bool select = false; bool toggle = false; bool focus = false; };
 
         HierarchyRowAction DrawVisibilityRow(const std::string& label, const std::string& buttonId,
-            bool selected, bool visible, ModelLinkStatus status = ModelLinkStatus::Local)
+            bool selected, bool visible, ModelLinkStatus status = ModelLinkStatus::Local,
+            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr)
         {
             const auto& style = ImGui::GetStyle();
             const float buttonSize = ImGui::GetFrameHeight();
@@ -91,6 +109,16 @@ namespace ForgeSim::Sandbox
             ImGui::PopStyleVar();
             if (!visible || linked) ImGui::PopStyleColor();
             if (status != ModelLinkStatus::Local) ImGui::SetItemTooltip("%s", ModelLinkLabel(status));
+            if (object && parentDrop)
+            {
+                if (ImGui::BeginDragDropSource())
+                {
+                    ImGui::SetDragDropPayload(SceneObjectPayload, &object->id, sizeof(object->id));
+                    ImGui::TextUnformatted(object->name.c_str());
+                    ImGui::EndDragDropSource();
+                }
+                AcceptSceneParentDrop(object->id, *parentDrop);
+            }
             ImGui::SameLine();
             const bool toggle = ImGui::Button(buttonId.c_str(), ImVec2(buttonSize,buttonSize));
             ImGui::SetItemTooltip(visible ? "Hide in Scene (saved with the scene)" : "Show in Scene (saved with the scene)");
@@ -136,6 +164,8 @@ namespace ForgeSim::Sandbox
         m_ToggleSelectionHighlightRequested = false;
         m_DeleteSelectionRequested = false;
         m_DuplicateSelectionRequested = false;
+        m_CreateEmptyRequested = false;
+        m_ParentDrop.reset();
         if (!ImGui::Begin("Hierarchy"))
         {
             ImGui::End();
@@ -181,9 +211,31 @@ namespace ForgeSim::Sandbox
                 { return term.b != term.e && term.b[0] == '-'; });
         }
         const bool filtering = m_Filter.IsActive();
-        std::vector<SandboxObjectId> rangeOrder;
+        struct ObjectRow { const SandboxObject* object; unsigned depth; };
+        std::unordered_map<SandboxObjectId, std::vector<const SandboxObject*>> children;
         for (const auto& object : context.scene.Objects())
-            if (m_Filter.PassFilter(object.name.c_str())) rangeOrder.push_back(object.id);
+            children[object.parentId.value_or(0)].push_back(&object);
+        std::vector<ObjectRow> rows, pending;
+        const auto addChildren = [&](SandboxObjectId parent, unsigned depth)
+        {
+            const auto found = children.find(parent);
+            if (found == children.end()) return;
+            for (auto child = found->second.rbegin(); child != found->second.rend(); ++child)
+                pending.push_back({*child, depth});
+        };
+        addChildren(0, 0);
+        std::vector<SandboxObjectId> rangeOrder;
+        while (!pending.empty())
+        {
+            const auto row = pending.back();
+            pending.pop_back();
+            if (m_Filter.PassFilter(row.object->name.c_str()))
+            {
+                rows.push_back(row);
+                rangeOrder.push_back(row.object->id);
+            }
+            addChildren(row.object->id, row.depth + 1);
+        }
         if (context.selection.SelectedObjectIds().size() > 1)
             ImGui::Text("%zu objects selected", context.selection.SelectedObjectIds().size());
         if (context.scene.HasHiddenObjects() && ImGui::Button("Show all objects", ImVec2(-1,0)))
@@ -222,7 +274,9 @@ namespace ForgeSim::Sandbox
             ImGui::TextWrapped("Some selected items are hidden by the filter. Operations still affect the full selection.");
             ImGui::PopStyleColor();
         }
-        if (ImGui::Selectable("None", context.selection.Empty())) context.selection.Clear();
+        if (ImGui::Selectable("Scene root", context.selection.Empty())) context.selection.Clear();
+        if (!context.interactionDisabled) AcceptSceneParentDrop(std::nullopt, m_ParentDrop);
+        ImGui::SetItemTooltip("Drop a scene object here to unparent it.");
 
         if (filtering && objectMatches + lightMatches == 0)
             ImGui::TextWrapped("No matching objects or lights.");
@@ -234,9 +288,12 @@ namespace ForgeSim::Sandbox
             {
                 ImGui::Indent();
                 if (context.scene.Objects().empty()) ImGui::TextDisabled("No objects.");
-                for (const auto& object : context.scene.Objects())
+                for (const auto& row : rows)
                 {
-                    if (!m_Filter.PassFilter(object.name.c_str())) continue;
+                    const auto& object = *row.object;
+                    const auto depth = filtering ? 0u : std::min(row.depth, 16u);
+                    const float indent = static_cast<float>(depth) * ImGui::GetTreeNodeToLabelSpacing();
+                    if (depth) ImGui::Indent(indent);
                     const auto id = std::to_string(object.id);
                     const bool visible = context.scene.IsObjectVisible(object.id);
                     const auto* asset = context.inspectModel ? context.inspectModel(object.modelPath) : nullptr;
@@ -253,7 +310,8 @@ namespace ForgeSim::Sandbox
                         ImGui::SameLine();
                     }
                     const auto action = DrawVisibilityRow(label, "##VisibilityObject_" + id,
-                        context.selection.IsObjectSelected(object.id), visible, status);
+                        context.selection.IsObjectSelected(object.id), visible, status, &object,
+                        context.interactionDisabled ? nullptr : &m_ParentDrop);
                     if (action.focus) m_FocusSelectionRequested = true;
                     if (action.select)
                         context.selection.ClickObject(object.id, ImGui::GetIO().KeyCtrl, ImGui::GetIO().KeyShift, rangeOrder);
@@ -273,6 +331,7 @@ namespace ForgeSim::Sandbox
                         ImGui::Unindent(assetIndent);
                     }
                     ImGui::PopID();
+                    if (depth) ImGui::Unindent(indent);
                 }
                 ImGui::Unindent();
             }
@@ -323,6 +382,12 @@ namespace ForgeSim::Sandbox
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         ImGui::PopStyleVar(2);
+        if (ImGui::BeginPopupContextWindow("##HierarchyActions"))
+        {
+            if (ImGui::MenuItem("Create Empty", nullptr, false, !context.interactionDisabled))
+                m_CreateEmptyRequested = true;
+            ImGui::EndPopup();
+        }
         ImGui::End();
     }
 }

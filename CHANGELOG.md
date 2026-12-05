@@ -12,6 +12,8 @@ contains the detailed implementation record.
 - Create, rename, and transform empty scene groups with undo and save support (#153).
 - Set and clear scene object parents from the Inspector with world placement
   preserved, undo/redo, and scene persistence (#153).
+- Create empty groups from the Hierarchy context menu and drag scene objects
+  onto a parent or the scene root. Display parented objects indented (#153).
 
 - Track imported model source revisions in scene files and retain unresolved
   overrides without applying them when the source revision or targets cannot be
