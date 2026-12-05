@@ -1460,6 +1460,7 @@ namespace ForgeSim::Sandbox
             std::optional<SandboxObjectId> detachAfterFrame;
             std::optional<ModelNodeSelection> deleteNodeAfterFrame;
             std::optional<ModelNodeSelection> restoreNodeAfterFrame;
+            std::optional<std::pair<ModelNodeSelection, std::string>> extractNodeAfterFrame;
 			inspectorPanel.Draw(
 				SceneInspectorPanelContext{
 					.scene = scene,
@@ -1509,7 +1510,9 @@ namespace ForgeSim::Sandbox
                     },
                     .detachModel = [&](SandboxObjectId id) { detachAfterFrame = id; },
                     .requestNodeDeletion = [&](const ModelNodeSelection& node) { pendingNodeDeletion = node; },
-                    .requestNodeRestore = [&](const ModelNodeSelection& node) { restoreNodeAfterFrame = node; }
+                    .requestNodeRestore = [&](const ModelNodeSelection& node) { restoreNodeAfterFrame = node; },
+                    .requestNodeExtraction = [&](const ModelNodeSelection& node, const std::string& name)
+                    { extractNodeAfterFrame.emplace(node, name); }
 				});
             if (pendingNodeDeletion && !ImGui::IsPopupOpen("Delete model node?"))
                 ImGui::OpenPopup("Delete model node?");
@@ -2121,6 +2124,20 @@ namespace ForgeSim::Sandbox
                 inspectorPanel.Reset();
                 lightPickTargets.clear();
                 sceneFileMessage = "Scene hierarchy deleted. Undo restores it.";
+            }
+
+            if (extractNodeAfterFrame)
+            {
+                const auto& [target, name] = *extractNodeAfterFrame;
+                const auto* object = scene.FindObject(target.objectId);
+                const auto* query = object ? m_Renderer.InspectObjectNodes(*object) : nullptr;
+                if (query && transformEditor.ExtractNode(scene, selection, target, *query, name))
+                {
+                    refreshNodeBounds();
+                    inspectorPanel.Reset();
+                    sceneFileMessage = "Model subtree copied to a scene object. Undo removes the copy.";
+                }
+                else sceneFileMessage = "Extraction requires a visible mesh subtree with mesh-free ancestors.";
             }
 
             if (deleteNodeAfterFrame || restoreNodeAfterFrame)

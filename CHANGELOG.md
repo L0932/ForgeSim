@@ -35,8 +35,14 @@ contains the detailed implementation record.
   snapshots in a generated directory and reuse identical model data across
   Save As transfers (#152).
 
+- Extract a detached model subtree as a separate scene object.
+
 - Keep verified overrides through glTF JSON formatting and exporter metadata
   changes while continuing to reject changed node and material bindings (#152).
+
+### Fixed
+
+- Keep imported models pickable after scaling them down.
 
 ## [0.1.0-preview.14] - 2026-12-03
 

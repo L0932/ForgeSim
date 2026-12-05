@@ -153,6 +153,12 @@ namespace ForgeSim::Sandbox
                     !verified ? "Resolve the source override warning before deleting nodes." :
                     "Remove this node and its descendants. Undo restores them.");
         }
+        if (owner->detachedModel && owner->sourceRevision && !owner->unresolvedSourceOverrides &&
+            context.requestNodeExtraction)
+        {
+            if (ImGui::Button("Extract as Game Object")) context.requestNodeExtraction(selected, name);
+            ImGui::SetItemTooltip("Copy this subtree into a separate scene object using the same detached asset.");
+        }
         if (owner->nodeOverrides.contains(selected.nodeIndex) &&
             !IsIdentityNodeAdjustment(owner->nodeOverrides.at(selected.nodeIndex)))
             ImGui::TextUnformatted("Transform override");

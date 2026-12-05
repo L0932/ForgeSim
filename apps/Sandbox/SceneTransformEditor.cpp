@@ -2,6 +2,7 @@
 #include "SceneTransformEditor.hpp"
 #include "GizmoTransform.hpp"
 #include "NodeGizmoTransform.hpp"
+#include "ModelNodeQuery.hpp"
 #include "ObjectTransformSelection.hpp"
 
 #include <type_traits>
@@ -224,6 +225,30 @@ namespace ForgeSim::Sandbox
             .objectId = object.id, .before = object.transform, .after = after});
         object.transform = after;
         return true;
+    }
+
+    bool SceneTransformEditor::ExtractNode(SandboxScene& scene, SceneSelection& selection,
+        const ModelNodeSelection& target, const ModelNodeQuery& query, const std::string& name)
+    {
+        if (m_WasActive || IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
+        const auto* source = scene.FindObject(target.objectId);
+        if (!source || source->modelPath != target.modelReference || !source->detachedModel ||
+            !source->sourceRevision || source->unresolvedSourceOverrides) return false;
+
+        auto extracted = *source;
+        if (!query.IsolateSubtree(target.nodeIndex, extracted.nodeOverrides)) return false;
+        extracted.localBounds = query.ModelBounds(extracted.nodeOverrides);
+        if (!extracted.localBounds) return false;
+
+        SandboxScene prepared = scene;
+        extracted.name = name;
+        extracted.id = prepared.AddModelObject(extracted.name, extracted.modelPath);
+        ObjectBatchEdit batch;
+        batch.beforeSelection = selection;
+        batch.afterSelection.emplace().SelectObject(extracted.id);
+        batch.edits.emplace_back(ObjectCreationEdit{std::move(extracted), scene.Objects().size(),
+            scene.IsObjectVisible(source->id)});
+        return m_History.ApplyObjectBatch(scene, std::move(batch), &selection);
     }
 
     bool SceneTransformEditor::SetNodeSuppressed(SandboxScene& scene, SceneSelection& selection,
