@@ -1,4 +1,7 @@
 #include <ForgeSim/Assets/ModelAssetImport.hpp>
+#include <ForgeSim/Assets/GltfLoader.hpp>
+
+#include <bit>
 
 #include <chrono>
 #include <filesystem>
@@ -84,6 +87,43 @@ int main()
         const auto collision = CopyModelIntoProject(model, project);
         Require(collision == fs::path{"models/Helmet_1/Helmet.gltf"}, "Collision must choose a fresh directory.");
         Require(fs::file_size(project / imported) == json.size(), "Collision overwrote original model.");
+
+        const auto part = source / "Stand.gltf";
+        const std::string partJson = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,2]}],"nodes":[{"children":[1]},{"mesh":0},{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"buffers":[{"uri":"triangle.bin","byteLength":36}],"bufferViews":[{"buffer":0,"byteLength":36}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}]})";
+        std::string triangle;
+        for (float value : {0.f,0.f,0.f, 1.f,0.f,0.f, 0.f,1.f,0.f})
+            Word(triangle, std::bit_cast<unsigned>(value));
+        Write(part, partJson);
+        Write(source / "triangle.bin", triangle);
+        const std::array visible{ModelSubtreeNode{1, {1,0,0,0, 0,1,0,0, 0,0,1,0, 3,0,0,1}}};
+        const auto checkSubtree = [&](const fs::path& path)
+        {
+            const auto asset = LoadGltfScene(path);
+            Require(asset.rootNodeIndices == std::vector<SceneNodeIndex>{1} &&
+                !asset.nodes[2].meshIndex && asset.nodes[0].childIndices.empty() &&
+                asset.nodes[1].localTransform.matrix == visible[0].transform,
+                "Exported asset must load with only the chosen subtree and its transform.");
+        };
+        const auto savedPart = SaveModelSubtree(part, project, 1, visible);
+        checkSubtree(project / savedPart.relativeModel);
+        Require(LoadGltfScene(part).rootNodeIndices.size() == 2, "Export modified the source.");
+        Require(fs::exists(*savedPart.createdDirectory / "triangle.bin"), "Export omitted external data.");
+
+        auto partGlbJson = partJson;
+        partGlbJson.erase(partGlbJson.find(R"("uri":"triangle.bin",)"), std::string_view{R"("uri":"triangle.bin",)"}.size());
+        while (partGlbJson.size() % 4 != 0) partGlbJson += ' ';
+        std::string partGlb;
+        Word(partGlb, 0x46546c67); Word(partGlb, 2);
+        Word(partGlb, static_cast<unsigned>(28 + partGlbJson.size() + triangle.size()));
+        Word(partGlb, static_cast<unsigned>(partGlbJson.size())); Word(partGlb, 0x4e4f534a);
+        partGlb += partGlbJson;
+        Word(partGlb, static_cast<unsigned>(triangle.size())); Word(partGlb, 0x004e4942);
+        partGlb += triangle;
+        const auto glbPart = source / "StandBinary.glb";
+        Write(glbPart, partGlb);
+        checkSubtree(project / SaveModelSubtree(glbPart, project, 1, visible).relativeModel);
+        Reject([&] { static_cast<void>(SaveModelSubtree(part, project, 2, visible)); });
+        Require(!fs::exists(project / "models/Stand_1"), "Failed export left behind a copied model.");
 
         const auto invalid = source / "Bad.gltf";
         const auto badProject = temp / "untouched";

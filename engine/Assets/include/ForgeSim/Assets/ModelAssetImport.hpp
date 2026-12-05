@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -40,6 +41,18 @@ namespace ForgeSim::Assets
         const std::filesystem::path& model,
         const std::filesystem::path& projectRoot,
         ModelCopyMode mode = ModelCopyMode::ReuseProjectAsset);
+
+    struct ModelSubtreeNode
+    {
+        std::size_t index;
+        std::array<float, 16> transform;
+    };
+
+    // Export a static subtree with its visible nodes and model-local transforms.
+    // The root transform may include its former ancestors.
+    [[nodiscard]] ModelAssetCopy SaveModelSubtree(
+        const std::filesystem::path& model, const std::filesystem::path& projectRoot,
+        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.

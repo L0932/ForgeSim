@@ -158,6 +158,8 @@ namespace ForgeSim::Sandbox
         {
             if (ImGui::Button("Extract as Game Object")) context.requestNodeExtraction(selected, name);
             ImGui::SetItemTooltip("Copy this subtree into a separate scene object using the same detached asset.");
+            if (context.requestNodeAssetExport && ImGui::Button("Save Subtree as Model Asset"))
+                context.requestNodeAssetExport(selected);
         }
         if (owner->nodeOverrides.contains(selected.nodeIndex) &&
             !IsIdentityNodeAdjustment(owner->nodeOverrides.at(selected.nodeIndex)))
