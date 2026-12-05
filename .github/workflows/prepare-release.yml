@@ -2,6 +2,9 @@ name: Prepare Release
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [VERSION]
 
 permissions:
   contents: read
@@ -34,6 +37,14 @@ jobs:
         run: |
           $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
           $release = & ./scripts/Get-ReleaseVersion.ps1 -Tag "v$version"
+
+          if ($env:GITHUB_EVENT_NAME -eq "push" -and $release.Tag -cmatch '-preview(?:\.|$)') {
+            $notesPath = "docs/releases/$version.md"
+            if (-not (Test-Path -LiteralPath $notesPath -PathType Leaf) -or
+                [string]::IsNullOrWhiteSpace((Get-Content -LiteralPath $notesPath -Raw))) {
+              throw "Automatic preview publication requires release notes in $notesPath."
+            }
+          }
 
           "version=$($release.Version)" |
             Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
@@ -212,7 +223,7 @@ jobs:
           retention-days: 7
 
   prepare-draft:
-    name: Prepare draft release
+    name: Prepare or publish release
     needs: build-and-test
     if: github.ref == 'refs/heads/main'
     runs-on: windows-2022
@@ -233,13 +244,19 @@ jobs:
       SOURCE_COMMIT: ${{ github.sha }}
 
     steps:
+      - name: Check out release notes
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+
       - name: Download verified packages
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ForgeSim-${{ needs.build-and-test.outputs.version }}-Windows
           path: release-assets
 
-      - name: Create or update draft
+      - name: Upload and publish release
         run: |
           function Invoke-Gh {
             param([string[]] $Arguments)
@@ -256,6 +273,13 @@ jobs:
           $repository = $env:GH_REPO
           $tag = $env:RELEASE_TAG
           $commit = $env:SOURCE_COMMIT
+          $publish = $env:GITHUB_EVENT_NAME -eq "push" -and $tag -cmatch '-preview(?:\.|$)'
+          $notesPath = "docs/releases/$env:RELEASE_VERSION.md"
+          $hasNotes = (Test-Path -LiteralPath $notesPath -PathType Leaf) -and
+            -not [string]::IsNullOrWhiteSpace((Get-Content -LiteralPath $notesPath -Raw))
+          if ($publish -and -not $hasNotes) {
+            throw "Automatic preview publication requires release notes in $notesPath."
+          }
 
           # Verify an existing tag points to the exact commit we built.
           $references = (
@@ -362,33 +386,36 @@ jobs:
           }
 
           if ($null -eq $existingRelease) {
-            $runUrl = (
-              "$env:GITHUB_SERVER_URL/$repository/actions/runs/" +
-              "$env:GITHUB_RUN_ID"
-            )
-
-            @(
-              "Prepared from commit: $commit"
-              ""
-              "Build and automated checks: $runUrl"
-              ""
-              "Before publishing, verify application launch, rendering,"
-              "editor interactions, installation, and package contents."
-              ""
-              "Windows x64. Requires an OpenGL 4.6-capable graphics driver."
-              "This preview is unsigned."
-              ""
-            ) | Set-Content -Path release-notes.md -Encoding utf8
-
             $createArguments = @(
               "release", "create", $tag,
               "--repo", $repository,
               "--draft",
               "--target", $commit,
-              "--title", "ForgeSim $env:RELEASE_VERSION",
-              "--notes-file", "release-notes.md",
-              "--generate-notes"
+              "--title", "ForgeSim $env:RELEASE_VERSION"
             )
+
+            if ($hasNotes) {
+              $createArguments += @("--notes-file", $notesPath)
+            } else {
+              $runUrl = (
+                "$env:GITHUB_SERVER_URL/$repository/actions/runs/" +
+                "$env:GITHUB_RUN_ID"
+              )
+
+              @(
+                "Prepared from commit: $commit"
+                ""
+                "Build and automated checks: $runUrl"
+                ""
+                "Before publishing, verify application launch, rendering,"
+                "editor interactions, installation, and package contents."
+                ""
+                "Windows x64. Requires an OpenGL 4.6-capable graphics driver."
+                "This preview is unsigned."
+                ""
+              ) | Set-Content -Path release-notes.md -Encoding utf8
+              $createArguments += @("--notes-file", "release-notes.md", "--generate-notes")
+            }
 
             if ($tag.Contains("-")) {
               $createArguments += "--prerelease"
@@ -406,12 +433,24 @@ jobs:
 
           Invoke-Gh -Arguments $uploadArguments
 
-          $draftUrl = Invoke-Gh -Arguments @(
+          $releaseState = "Draft release"
+          if ($publish) {
+            Invoke-Gh -Arguments @(
+              "release", "edit", $tag,
+              "--repo", $repository,
+              "--notes-file", $notesPath,
+              "--prerelease",
+              "--draft=false"
+            )
+            $releaseState = "Published preview"
+          }
+
+          $releaseUrl = Invoke-Gh -Arguments @(
             "release", "view", $tag,
             "--repo", $repository,
             "--json", "url",
             "--jq", ".url"
           )
 
-          "Draft release: $draftUrl" |
+          "${releaseState}: $releaseUrl" |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append

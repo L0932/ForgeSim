@@ -55,17 +55,18 @@ contract. Application version changes do not automatically change schemas.
 
 ## Distribution
 
-Release preparation is automated. Public publication remains a deliberate
-maintainer action.
+Merging a preview version bump to main authorizes publication after the
+release checks pass.
 
 Published packages must include required runtime resources, applicable
 third-party notices, and only assets permitted for redistribution.
 
 ## Automated Release Preparation
 
-Start the Prepare Release workflow manually from GitHub Actions on main.
-It reads `VERSION` from the selected commit and adds the `v` prefix to
-derive the release tag.
+Prepare Release runs when a push to main changes `VERSION`. It reads the
+file from that commit and adds the `v` prefix to derive the release tag.
+A preview requires matching notes at `docs/releases/<version>.md`.
+The manual GitHub Actions trigger can still prepare a draft on main.
 
 The workflow:
 
@@ -75,28 +76,26 @@ The workflow:
 4. Creates the portable ZIP and NSIS installer through CPack.
 5. Generates and verifies SHA-256 checksum files.
 6. Uploads the packages as workflow artifacts.
-7. Creates or updates a draft GitHub release with the verified packages and checksums.
+7. Creates or updates a draft and attaches the verified packages and checksums.
+8. Publishes the draft as a prerelease when a push to main triggered the preview build.
 
-A failed build, test, or packaging check prevents draft preparation.
-Only the draft-release job has repository write permission.
+A failed build, test, or packaging check prevents publication. Manual runs
+and versions other than previews stop at a draft. Only the release job has
+repository write permission.
 
 Workflow artifacts expire after 14 days. Files attached to a GitHub
 release are separate from those temporary artifacts.
 
 ## Preparing a Candidate
 
-1. Review the changes intended for the release.
-2. Set `VERSION` and update CHANGELOG.md with the appropriate version section.
-3. Commit and push the intended source and documentation to main.
-4. Open Actions > Prepare Release > Run workflow and select main.
-5. Confirm both workflow jobs succeed.
-6. Open the draft release and review its source commit and assets.
+1. Review the changes and validate the Windows packages locally.
+2. Set `VERSION` and write the matching Markdown file in `docs/releases/`.
+3. Open a PR and review the source and release notes together.
+4. Merge the PR to main when the preview is ready to publish.
+5. Confirm both workflow jobs succeed and review the GitHub prerelease.
 
 The workflow records the exact commit used for the build. Later commits
-on main do not change an already prepared candidate.
-
-Generated release notes are a starting point. Edit the draft to explain
-meaningful changes, known limitations, requirements, and installation.
+on main do not change the published preview.
 
 ## Preview Downloads and Upgrades
 
@@ -110,9 +109,10 @@ program, and accept its prompt to remove the previous installation. The
 portable ZIP can be extracted into its own folder. Projects and user
 settings should be kept outside the portable application folder.
 
-## Manual Validation Before Publication
+## Windows Package Validation
 
-Download the packages attached to the draft release.
+Use local packages before merging an automatic preview, or download the
+packages attached to a manually prepared draft.
 
 - Verify both package checksums after downloading.
 - Extract the portable ZIP into a fresh directory and launch the Sandbox.
@@ -127,9 +127,8 @@ Download the packages attached to the draft release.
 
 Headless tests do not replace interactive and visual validation.
 
-Publish the draft manually only after completing these checks and
-reviewing the final release notes. Preview releases must retain the
-prerelease designation.
+For a manually prepared draft, publish after reviewing the packages and
+notes. Preview releases retain the prerelease designation.
 
 ## Retries and Corrections
 
