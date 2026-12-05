@@ -49,11 +49,11 @@ namespace ForgeSim::Assets
         std::array<float, 16> transform;
     };
 
-    // Export a static subtree with its visible nodes and model-local transforms.
-    // The root transform may include its former ancestors.
-    [[nodiscard]] ModelAssetCopy SaveModelSubtree(
+    // Export static model nodes with their model-local transforms.
+    // Root transforms may include their former ancestors.
+    [[nodiscard]] ModelAssetCopy SaveModelNodes(
         const std::filesystem::path& model, const std::filesystem::path& projectRoot,
-        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name);
+        std::span<const std::size_t> roots, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name);
 
     // Copy into a new models/<name> directory, choosing a suffix on collision.
     // Never overwrites existing assets. Removes its new directory on failure.

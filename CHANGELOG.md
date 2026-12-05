@@ -37,7 +37,8 @@ contains the detailed implementation record.
 
 - Extract a detached model subtree as a separate scene object.
 - Save a detached model subtree as a reusable model asset in the Asset Browser
-  using the selected node name.
+  using the selected node name. Export the visible nodes of a detached object
+  directly from its Inspector using the object name.
 
 - Keep verified overrides through glTF JSON formatting and exporter metadata
   changes while continuing to reject changed node and material bindings (#152).

@@ -351,6 +351,12 @@ namespace ForgeSim::Sandbox
             ImGui::BeginDisabled(!context.revealSource || status == ModelLinkStatus::Missing);
             if (ImGui::Button("Reveal in Asset Browser")) context.revealSource(object->modelPath);
             ImGui::EndDisabled();
+            if (count == 1 && status == ModelLinkStatus::Detached && object->sourceRevision &&
+                !object->unresolvedSourceOverrides && context.requestObjectAssetExport)
+            {
+                if (ImGui::Button("Save Visible Model as Asset")) context.requestObjectAssetExport(object->id);
+                ImGui::SetItemTooltip("Save the visible model nodes and their edits as a reusable model asset.");
+            }
             DrawSourceOverrideWarning(*object);
             const auto& removed = object->nodeOverrides.SuppressedNodes();
             if (!removed.empty() && context.materials.asset && context.requestNodeRestore &&

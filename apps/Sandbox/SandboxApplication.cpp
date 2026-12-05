@@ -1465,6 +1465,7 @@ namespace ForgeSim::Sandbox
             std::optional<ModelNodeSelection> restoreNodeAfterFrame;
             std::optional<std::pair<ModelNodeSelection, std::string>> extractNodeAfterFrame;
             std::optional<ModelNodeSelection> exportNodeAfterFrame;
+            std::optional<SandboxObjectId> exportObjectAfterFrame;
 			inspectorPanel.Draw(
 				SceneInspectorPanelContext{
 					.scene = scene,
@@ -1517,7 +1518,8 @@ namespace ForgeSim::Sandbox
                     .requestNodeRestore = [&](const ModelNodeSelection& node) { restoreNodeAfterFrame = node; },
                     .requestNodeExtraction = [&](const ModelNodeSelection& node, const std::string& name)
                     { extractNodeAfterFrame.emplace(node, name); },
-                    .requestNodeAssetExport = [&](const ModelNodeSelection& node) { exportNodeAfterFrame = node; }
+                    .requestNodeAssetExport = [&](const ModelNodeSelection& node) { exportNodeAfterFrame = node; },
+                    .requestObjectAssetExport = [&](SandboxObjectId id) { exportObjectAfterFrame = id; }
 				});
             if (pendingNodeDeletion && !ImGui::IsPopupOpen("Delete model node?"))
                 ImGui::OpenPopup("Delete model node?");
@@ -2131,7 +2133,7 @@ namespace ForgeSim::Sandbox
                 sceneFileMessage = "Scene hierarchy deleted. Undo restores it.";
             }
 
-            if (exportNodeAfterFrame)
+            if (exportNodeAfterFrame || exportObjectAfterFrame)
             {
                 std::optional<std::filesystem::path> createdDirectory;
                 try
@@ -2139,13 +2141,13 @@ namespace ForgeSim::Sandbox
                     const auto& root = m_EditorSession->ProjectRoot();
                     if (IsApplicationAssetRoot(root, BundledAssetDirectory().parent_path()))
                         throw std::runtime_error("Save the scene to a writable project before exporting.");
-                    const auto& target = *exportNodeAfterFrame;
-                    const auto* object = scene.FindObject(target.objectId);
-                    if (!object || object->modelPath != target.modelReference || !object->detachedModel ||
+                    const auto* target = exportNodeAfterFrame ? &*exportNodeAfterFrame : nullptr;
+                    const auto* object = scene.FindObject(target ? target->objectId : *exportObjectAfterFrame);
+                    if (!object || (target && object->modelPath != target->modelReference) || !object->detachedModel ||
                         !object->sourceRevision || object->unresolvedSourceOverrides)
-                        throw std::runtime_error("Select a node from a verified detached model.");
+                        throw std::runtime_error("Select a verified detached model or one of its nodes.");
                     if (std::ranges::any_of(object->displacement, [](const auto& entry) { return entry.second.enabled; }))
-                        throw std::runtime_error("Disable material displacement before exporting this subtree.");
+                        throw std::runtime_error("Disable material displacement before exporting this model.");
 
                     const auto modelPath = root / std::filesystem::path{
                         std::u8string{object->modelPath.begin(), object->modelPath.end()}};
@@ -2155,29 +2157,35 @@ namespace ForgeSim::Sandbox
                     if (source.sourceRevision != object->sourceRevision)
                         throw std::runtime_error("The detached asset changed on disk. Reopen the scene before exporting.");
                     const ModelNodeQuery query{source};
-                    if (!query.WorldBounds(target.nodeIndex, glm::mat4{1}, object->nodeOverrides))
-                        throw std::runtime_error("Select a visible subtree with geometry.");
+                    const auto exportBounds = target ? query.WorldBounds(target->nodeIndex, glm::mat4{1}, object->nodeOverrides)
+                        : query.ModelBounds(object->nodeOverrides);
+                    if (!exportBounds) throw std::runtime_error("Select a model or node with visible geometry.");
 
                     const auto evaluated = query.Evaluate(object->nodeOverrides);
                     std::vector<Assets::ModelSubtreeNode> visible;
+                    std::vector<std::size_t> roots;
                     for (std::size_t index = 0; index < source.nodes.size(); ++index)
                     {
-                        if (!query.Contains(target.nodeIndex, index) || query.IsSuppressed(index, object->nodeOverrides))
+                        const auto* nodeInfo = query.Find(index);
+                        if (!nodeInfo || (target && !query.Contains(target->nodeIndex, index)) ||
+                            query.IsSuppressed(index, object->nodeOverrides))
                             continue;
-                        const auto matrix = index == target.nodeIndex ? evaluated[index] :
-                            query.Find(index)->localTransform * NodeOverrideMatrix(object->nodeOverrides, index);
+                        const bool isRoot = target ? index == target->nodeIndex : !nodeInfo->parent;
+                        if (isRoot) roots.push_back(index);
+                        const auto matrix = isRoot ? evaluated[index] :
+                            nodeInfo->localTransform * NodeOverrideMatrix(object->nodeOverrides, index);
                         auto& node = visible.emplace_back(Assets::ModelSubtreeNode{.index = index, .transform = {}});
                         std::copy_n(glm::value_ptr(matrix), node.transform.size(), node.transform.begin());
                     }
-                    const auto& nodeName = source.nodes.at(target.nodeIndex).name;
-                    const auto name = nodeName.empty() ? "Node " + std::to_string(target.nodeIndex) : nodeName;
-                    auto receipt = Assets::SaveModelSubtree(modelPath, root, target.nodeIndex, visible, name);
+                    auto name = target ? source.nodes.at(target->nodeIndex).name : object->name;
+                    if (target && name.empty()) name = "Node " + std::to_string(target->nodeIndex);
+                    auto receipt = Assets::SaveModelNodes(modelPath, root, roots, visible, name);
                     createdDirectory = std::move(receipt.createdDirectory);
                     static_cast<void>(Assets::LoadGltfScene(root / receipt.relativeModel, options));
                     createdDirectory.reset();
                     sceneFilePanel.RefreshAssets();
                     sceneFilePanel.RevealAsset(root / receipt.relativeModel);
-                    sceneFileMessage = "Model subtree saved to " + AssetBrowserText(receipt.relativeModel);
+                    sceneFileMessage = "Model asset saved to " + AssetBrowserText(receipt.relativeModel);
                 }
                 catch (const std::exception& error)
                 {
@@ -2186,7 +2194,7 @@ namespace ForgeSim::Sandbox
                         std::error_code ignored;
                         std::filesystem::remove_all(*createdDirectory, ignored);
                     }
-                    sceneFileMessage = std::string{"Could not save subtree: "} + error.what();
+                    sceneFileMessage = std::string{"Could not save model asset: "} + error.what();
                     Core::LogError(sceneFileMessage);
                 }
                 static_cast<void>(timer.Restart());

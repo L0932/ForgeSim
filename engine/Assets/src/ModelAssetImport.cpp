@@ -311,8 +311,8 @@ namespace ForgeSim::Assets
         return fs::path{std::u8string{stem.begin(), stem.end()}};
     }
 
-    ModelAssetCopy SaveModelSubtree(const fs::path& model, const fs::path& projectRoot,
-        std::size_t rootNode, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name)
+    ModelAssetCopy SaveModelNodes(const fs::path& model, const fs::path& projectRoot,
+        std::span<const std::size_t> roots, std::span<const ModelSubtreeNode> visibleNodes, std::string_view name)
     {
         auto copy = CopyModel(model, projectRoot, ModelCopyMode::IndependentCopy, ExportStem(name));
         const auto outputPath = projectRoot / copy.relativeModel;
@@ -325,7 +325,8 @@ namespace ForgeSim::Assets
             const auto taken = [&](std::size_t index) {
                 return std::ranges::any_of(visibleNodes, [index](const auto& node) { return node.index == index; });
             };
-            if (!taken(rootNode)) throw std::runtime_error("The exported root must be visible.");
+            if (roots.empty() || !std::ranges::all_of(roots, taken))
+                throw std::runtime_error("The exported roots must be visible.");
             for (const auto& node : visibleNodes)
             {
                 if (!std::ranges::all_of(node.transform, [](float value) { return std::isfinite(value); }))
@@ -348,7 +349,7 @@ namespace ForgeSim::Assets
             // links. In particular the exported root must have no other parent.
             for (std::size_t index = 0; index < nodes.size(); ++index)
                 if (!taken(index)) nodes[index] = Json::object();
-            document["scenes"] = Json::array({{{"nodes", Json::array({rootNode})}}});
+            document["scenes"] = Json::array({{{"nodes", std::vector<std::size_t>{roots.begin(), roots.end()}}}});
             document["scene"] = 0;
 
             if (Lower(model.extension().string()) == ".glb")
