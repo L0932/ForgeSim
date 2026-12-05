@@ -289,8 +289,10 @@ namespace
         parent->transform.position = {5, 0, 0};
         const auto world = child->WorldMatrix();
         SceneEditHistory history;
-        Require(history.ReparentObject(scene, childId, parentId).empty() &&
-            child->parentId == parentId && child->nodeOverrides.contains(0) &&
+        Require(history.ReparentObject(scene, childId, parentId).empty(), "Reparent succeeds");
+        child = scene.FindObject(childId);
+        parent = scene.FindObject(parentId);
+        Require(child->parentId == parentId && child->nodeOverrides.contains(0) &&
             Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{world[3]}),
             "Reparent keeps world placement and imported-node overrides");
         Require(!history.ReparentObject(scene, parentId, childId).empty(), "Cycle is rejected");
@@ -300,10 +302,14 @@ namespace
         Require(Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{world[3]} + glm::vec3{4,0,0}),
             "Moving the parent moves the child");
         const auto moved = child->WorldMatrix();
-        Require(history.ReparentObject(scene, childId, std::nullopt).empty() &&
-            !child->parentId && Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{moved[3]}),
+        Require(history.ReparentObject(scene, childId, std::nullopt).empty(), "Unparent succeeds");
+        child = scene.FindObject(childId);
+        Require(!child->parentId && Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{moved[3]}),
             "Unparent preserves world placement");
-        Require(history.Undo(scene) && child->parentId == parentId &&
+        Require(history.Undo(scene), "Undo unparent succeeds");
+        child = scene.FindObject(childId);
+        parent = scene.FindObject(parentId);
+        Require(child->parentId == parentId &&
             Near(glm::vec3{child->WorldMatrix()[3]}, glm::vec3{moved[3]}), "Undo restores the parent and local transform");
         SandboxScene reopened(DeserializeSceneDocument(SerializeSceneDocument(scene.ToDocument())));
         Require(reopened.FindObject(childId)->parentId == parentId &&

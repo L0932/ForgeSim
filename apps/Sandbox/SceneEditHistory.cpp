@@ -147,7 +147,6 @@ namespace ForgeSim::Sandbox
             if (!object) return false;
             object->parentId = useAfter ? edit.afterParent : edit.beforeParent;
             object->transform = useAfter ? edit.after : edit.before;
-            RefreshSceneObjectTransforms(scene.Objects());
             return true;
         }
 
@@ -432,13 +431,18 @@ namespace ForgeSim::Sandbox
     std::string SceneEditHistory::ReparentObject(SandboxScene& scene, SandboxObjectId id,
         std::optional<SandboxObjectId> parentId)
     {
-        auto* object = scene.FindObject(id);
-        if (!object) return "The selected object is unavailable.";
-        if (object->parentId == parentId) return {};
+        return ReparentObjects(scene, std::span{&id, 1}, parentId);
+    }
+
+    std::string SceneEditHistory::ReparentObjects(SandboxScene& scene, std::span<const SandboxObjectId> ids,
+        std::optional<SandboxObjectId> parentId)
+    {
         const auto* parent = parentId ? scene.FindObject(*parentId) : nullptr;
         if (parentId && !parent) return "The requested parent is unavailable.";
-        if (parent && (parent->id == id || HasSceneAncestor(scene, parent->id, id)))
+        if (parent && !IsSceneParentCandidate(scene, ids, parent->id))
             return "An object cannot be parented to itself or one of its descendants.";
+        if (std::ranges::any_of(ids, [&](auto id) { return !scene.FindObject(id); }))
+            return "A selected object is unavailable.";
 
         RefreshSceneObjectTransforms(scene.Objects());
         const glm::mat4 parentWorld = parent ? parent->WorldMatrix() : glm::mat4{1.0f};
@@ -446,15 +450,23 @@ namespace ForgeSim::Sandbox
         if (!std::isfinite(determinant) || determinant == 0.0f)
             return "The parent transform is singular.";
 
-        auto after = object->transform;
-        const auto local = glm::inverse(parentWorld) * object->parentWorld * object->transform.GizmoMatrix();
-        if (!after.TrySetFromGizmoMatrix(local))
-            return "This parent would introduce shear or an unsupported transform.";
-
-        RecordApplied(ObjectParentEdit{id, object->parentId, parentId, object->transform, after});
-        object->parentId = parentId;
-        object->transform = after;
-        object->parentWorld = parentWorld;
+        const auto parentInverse = glm::inverse(parentWorld);
+        ObjectBatchEdit batch;
+        std::unordered_set<SandboxObjectId> preparedIds;
+        for (const auto id : ids)
+        {
+            const auto& object = *scene.FindObject(id);
+            if (object.parentId == parentId || !preparedIds.insert(id).second ||
+                std::ranges::any_of(ids, [&](auto selected) { return HasSceneAncestor(scene, id, selected); }))
+                continue;
+            const auto local = parentInverse * object.parentWorld * object.transform.GizmoMatrix();
+            auto after = object.transform;
+            if (!after.TrySetFromGizmoMatrix(local))
+                return "Cannot reparent " + object.name + ": the new local transform would require shear or is unsupported.";
+            batch.edits.emplace_back(ObjectParentEdit{id, object.parentId, parentId, object.transform, after});
+        }
+        if (!batch.edits.empty() && !ApplyObjectBatch(scene, std::move(batch)))
+            return "The parent change could not be applied.";
         return {};
     }
 

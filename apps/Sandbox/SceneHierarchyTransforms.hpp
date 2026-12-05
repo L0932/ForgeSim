@@ -20,6 +20,14 @@ namespace ForgeSim::Sandbox
         return false;
     }
 
+    template<class Scene, class Id>
+    [[nodiscard]] bool IsSceneParentCandidate(const Scene& scene, std::span<const Id> selected, Id parent)
+    {
+        for (const auto id : selected)
+            if (id == parent || HasSceneAncestor(scene, parent, id)) return false;
+        return true;
+    }
+
     // Visit each object after its parent. Explicit traversal also bounds stack
     // usage when reading deeply nested or malformed scene files.
     template<class Object, class Visit>

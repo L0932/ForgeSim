@@ -758,12 +758,12 @@ namespace ForgeSim::Sandbox
         return m_History.DuplicateSelection(scene, selection);
     }
 
-    std::string SceneTransformEditor::ReparentObject(SandboxScene& scene, SandboxObjectId id,
+    std::string SceneTransformEditor::ReparentObjects(SandboxScene& scene, std::span<const SandboxObjectId> ids,
         std::optional<SandboxObjectId> parentId)
     {
         if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit)
             return "Finish the current edit before changing the parent.";
-        return m_History.ReparentObject(scene, id, parentId);
+        return m_History.ReparentObjects(scene, ids, parentId);
     }
 
     bool SceneTransformEditor::RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name)

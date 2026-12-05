@@ -228,6 +228,36 @@ namespace
             }), "A selected descendant follows its selected ancestor once");
     }
 
+    void ReparentMultipleObjects()
+    {
+        Fixture f;
+        const auto first = f.ids[0], second = f.ids[1], child = f.ids[2], target = f.ids[3];
+        f.scene.FindObject(child)->parentId = second;
+        f.scene.FindObject(target)->transform.scale = {2, 1, 1};
+        f.scene.FindObject(second)->transform.rotationRadians.z = glm::radians(45.0f);
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        const std::array ids{first, second, child};
+        SceneEditHistory history;
+        Require(!history.ReparentObjects(f.scene, ids, target).empty() &&
+            !f.scene.FindObject(first)->parentId && !history.CanUndo(),
+            "One invalid move leaves all parents and undo history unchanged");
+
+        f.scene.FindObject(second)->transform.rotationRadians.z = 0.0f;
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        const auto firstWorld = f.scene.FindObject(first)->WorldMatrix();
+        const auto childWorld = f.scene.FindObject(child)->WorldMatrix();
+        Require(history.ReparentObjects(f.scene, ids, target).empty() &&
+            f.scene.FindObject(first)->parentId == target && f.scene.FindObject(second)->parentId == target &&
+            f.scene.FindObject(child)->parentId == second, "Selected subtrees retain their internal parents");
+        Require(Near(glm::vec3{firstWorld[3]}, glm::vec3{f.scene.FindObject(first)->WorldMatrix()[3]}) &&
+            Near(glm::vec3{childWorld[3]}, glm::vec3{f.scene.FindObject(child)->WorldMatrix()[3]}),
+            "Reparenting multiple objects preserves their world positions");
+        Require(history.Undo(f.scene) && !f.scene.FindObject(first)->parentId &&
+            !f.scene.FindObject(second)->parentId && !history.CanUndo(), "One undo restores both original parents");
+        Require(history.Redo(f.scene) && f.scene.FindObject(first)->parentId == target &&
+            f.scene.FindObject(child)->parentId == second, "Redo reapplies hierarchy changes as a batch");
+    }
+
     void SubtreeHistory()
     {
         Fixture f;
@@ -297,7 +327,7 @@ namespace
 }
 int main()
 {
-    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); MoveObjectsInHierarchy(); SubtreeHistory(); ViewportGestures(); }
+    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); MoveObjectsInHierarchy(); ReparentMultipleObjects(); SubtreeHistory(); ViewportGestures(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
     std::cout << "Object multi-selection tests passed\n";
 }

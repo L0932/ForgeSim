@@ -67,7 +67,7 @@ namespace ForgeSim::Sandbox
 		[[nodiscard]] bool Redo(SandboxScene& scene, SceneSelection* selection = nullptr);
 
         [[nodiscard]] bool DuplicateSelection(SandboxScene& scene, SceneSelection& selection);
-        [[nodiscard]] std::string ReparentObject(SandboxScene& scene, SandboxObjectId id,
+        [[nodiscard]] std::string ReparentObjects(SandboxScene& scene, std::span<const SandboxObjectId> ids,
             std::optional<SandboxObjectId> parentId);
         [[nodiscard]] bool RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name);
         [[nodiscard]] bool CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position);

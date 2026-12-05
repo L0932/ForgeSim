@@ -1042,7 +1042,9 @@ namespace ForgeSim::Sandbox
             }
             else if (const auto& drop = hierarchyPanel.ParentDrop(); drop && !changePending)
             {
-                const auto error = transformEditor.ReparentObject(scene, drop->childId, drop->parentId);
+                const std::span<const SandboxObjectId> ids = selection.IsObjectSelected(drop->childId)
+                    ? selection.SelectedObjectIds() : std::span{&drop->childId, 1};
+                const auto error = transformEditor.ReparentObjects(scene, ids, drop->parentId);
                 sceneEntitiesChanged = error.empty();
                 if (sceneEntitiesChanged && !selection.IsObjectSelected(drop->childId))
                     selection.SelectObject(drop->childId);

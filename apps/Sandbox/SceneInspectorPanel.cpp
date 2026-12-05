@@ -298,24 +298,37 @@ namespace ForgeSim::Sandbox
             ImGui::PopID();
         }
         ImGui::Text("Object ID: %llu", static_cast<unsigned long long>(object->id));
-        if (count == 1 && context.transformEditor)
+        if (context.transformEditor)
         {
+            const auto ids = context.selection.SelectedObjectIds();
+            const bool mixed = std::ranges::any_of(ids, [&](auto id) {
+                const auto* selected = context.scene.FindObject(id);
+                return selected && selected->parentId != object->parentId;
+            });
             const auto* parent = object->parentId ? context.scene.FindObject(*object->parentId) : nullptr;
-            if (ImGui::BeginCombo("Parent", parent ? parent->name.c_str() : "(Scene root)"))
+            bool parentRequested = false;
+            std::optional<SandboxObjectId> requestedParent;
+            if (ImGui::BeginCombo("Parent", mixed ? "(Mixed)" : parent ? parent->name.c_str() : "(Scene root)"))
             {
-                if (ImGui::Selectable("(Scene root)", !parent))
-                    m_ParentEditError = context.transformEditor->ReparentObject(context.scene, object->id, std::nullopt);
+                if (ImGui::Selectable("(Scene root)", !mixed && !parent)) parentRequested = true;
                 for (const auto& candidate : context.scene.Objects())
                 {
-                    if (candidate.id == object->id || HasSceneAncestor(context.scene, candidate.id, object->id))
-                        continue;
+                    if (!IsSceneParentCandidate(context.scene, ids, candidate.id)) continue;
                     const auto id = std::to_string(candidate.id);
                     ImGui::PushID(id.c_str());
-                    if (ImGui::Selectable(candidate.name.c_str(), object->parentId == candidate.id))
-                        m_ParentEditError = context.transformEditor->ReparentObject(context.scene, object->id, candidate.id);
+                    if (ImGui::Selectable(candidate.name.c_str(), !mixed && object->parentId == candidate.id))
+                    {
+                        parentRequested = true;
+                        requestedParent = candidate.id;
+                    }
                     ImGui::PopID();
                 }
                 ImGui::EndCombo();
+            }
+            if (parentRequested)
+            {
+                m_ParentEditError = context.transformEditor->ReparentObjects(context.scene, ids, requestedParent);
+                if (m_ParentEditError.empty()) return; // The scene batch can replace object storage.
             }
             if (!m_ParentEditError.empty()) ImGui::TextWrapped("%s", m_ParentEditError.c_str());
         }

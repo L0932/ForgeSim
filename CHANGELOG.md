@@ -11,7 +11,8 @@ contains the detailed implementation record.
 
 - Create, rename, and transform empty scene groups with undo and save support (#153).
 - Set and clear scene object parents from the Inspector with world placement
-  preserved, undo/redo, and scene persistence (#153).
+  preserved, undo/redo, and scene persistence. Reparent multi-object selections
+  as one operation through the Inspector or Hierarchy (#153).
 - Create empty groups from the Hierarchy context menu and drag scene objects
   onto a parent or the scene root. Collapse parent rows, omit cyclic parent
   choices, and move multi-object selections with a centered gizmo (#153).

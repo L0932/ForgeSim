@@ -102,7 +102,7 @@ namespace ForgeSim::Sandbox
     struct SpotLightCreationEdit { SpotLight light; std::size_t index; bool visible; };
 
     struct ObjectVisibilityEdit { SandboxObjectId objectId; bool before; bool after; };
-    using ObjectEdit = std::variant<ObjectTransformEdit, ObjectCreationEdit, ObjectRemovalEdit, ObjectVisibilityEdit>;
+    using ObjectEdit = std::variant<ObjectTransformEdit, ObjectParentEdit, ObjectCreationEdit, ObjectRemovalEdit, ObjectVisibilityEdit>;
     struct ObjectBatchEdit
     {
         std::vector<ObjectEdit> edits;
@@ -117,7 +117,7 @@ namespace ForgeSim::Sandbox
     using SceneTransformEdit = std::variant<ObjectTransformEdit, PointLightPositionEdit,
         SpotLightPoseEdit, DirectionalLightDirectionEdit, DirectionalLightPositionEdit>;
 
-	using SceneEdit = std::variant<ObjectParentEdit, ObjectNameEdit, MaterialDisplacementEdit, NodeTransformOverrideEdit, RevertModelOverridesEdit,
+	using SceneEdit = std::variant<ObjectNameEdit, MaterialDisplacementEdit, NodeTransformOverrideEdit, RevertModelOverridesEdit,
 		ObjectTransformEdit,
 		PointLightPositionEdit,
 		SpotLightPoseEdit,
@@ -141,6 +141,8 @@ namespace ForgeSim::Sandbox
 		[[nodiscard]] bool CanRedo() const noexcept;
 
         [[nodiscard]] bool DuplicateSelection(SandboxScene& scene, SceneSelection& selection);
+        [[nodiscard]] std::string ReparentObjects(SandboxScene& scene, std::span<const SandboxObjectId> ids,
+            std::optional<SandboxObjectId> parentId);
         [[nodiscard]] std::string ReparentObject(SandboxScene& scene, SandboxObjectId id,
             std::optional<SandboxObjectId> parentId);
         [[nodiscard]] bool RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name);
