@@ -20,6 +20,15 @@ if(CPACK_GENERATOR STREQUAL "NSIS")
         "ForgeSim Sandbox ${CPACK_PACKAGE_VERSION}"
     )
 
+    # NSIS requires a four-part numeric version for the Windows resource.
+    # Preserve the complete ForgeSim version in the readable fields.
+    string(APPEND CPACK_NSIS_DEFINES
+        "\nVIProductVersion \"${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}.${CPACK_PACKAGE_VERSION_PATCH}.0\""
+        "\nVIAddVersionKey \"ProductVersion\" \"${CPACK_PACKAGE_VERSION}\""
+        "\nVIAddVersionKey \"FileVersion\" \"${CPACK_PACKAGE_VERSION}\""
+        "\n"
+    )
+
     # Distinguish the installer from the portable archive.
     set(
         CPACK_PACKAGE_FILE_NAME

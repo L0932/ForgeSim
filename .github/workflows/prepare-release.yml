@@ -166,6 +166,13 @@ jobs:
             Write-Host "Verified: $name"
           }
 
+          $installer = Get-Item -LiteralPath (Join-Path $packageDirectory "$baseName-Setup.exe")
+          $versionInfo = $installer.VersionInfo
+          if ($versionInfo.ProductVersion -cne $env:RELEASE_VERSION -or
+              $versionInfo.FileVersion -cne $env:RELEASE_VERSION) {
+            throw "Installer version metadata does not match $env:RELEASE_VERSION."
+          }
+
       - name: Upload release packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
