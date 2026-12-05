@@ -42,6 +42,25 @@ int main()
         const auto focused = SelectionFocusBounds(objects, lights, selection, fallback);
         Require(focused && Near(focused->minimum, {10,3,5}) && Near(focused->maximum, {18,9,21}),
             "Object focus must use selected model bounds and its transform, excluding other instances");
+        std::array<SandboxObject, 4> hierarchy{};
+        for (std::size_t i = 0; i < hierarchy.size(); ++i) hierarchy[i].id = i + 1;
+        hierarchy[0].modelPath = EmptyGroupReference;
+        hierarchy[0].transform.position = {50, 0, 0};
+        hierarchy[1].modelPath = EmptyGroupReference;
+        hierarchy[1].parentId = 1;
+        hierarchy[2].parentId = 2;
+        hierarchy[2].transform.position = {-48, 0, 0};
+        hierarchy[3].parentId = 1;
+        hierarchy[3].transform.position = {1000, 0, 0};
+        RefreshSceneObjectTransforms(std::span<SandboxObject>{hierarchy});
+        const auto group = SelectionFocusBounds(hierarchy, lights, selection, fallback,
+            [](auto id) { return id != 4; });
+        Require(group && Near(group->minimum, {1,-1,-1}) && Near(group->maximum, {3,1,1}),
+            "Group focuses nested visible geometry without its distant pivot or hidden children");
+        const auto noVisibleChildren = SelectionFocusBounds(hierarchy, lights, selection, fallback,
+            [](auto) { return false; });
+        Require(noVisibleChildren && Near(noVisibleChildren->minimum, {50,0,0}) &&
+            Near(noVisibleChildren->maximum, {50,0,0}), "Empty group focus uses its world pivot");
         selection.SelectObject(99);
         Require(!SelectionFocusBounds(objects, lights, selection, fallback), "Stale object selection must be a no-op");
         for (SceneLightId id : {1u,2u,3u})

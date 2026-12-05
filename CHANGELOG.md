@@ -18,6 +18,7 @@ contains the detailed implementation record.
   choices, and move multi-object selections with a centered gizmo (#153).
 - Duplicate scene subtrees with remapped parents and delete them after
   confirmation. Each operation supports undo and redo (#153).
+- Focus a selected group or parent using the bounds of its visible descendants (#153).
 
 - Track imported model source revisions in scene files and retain unresolved
   overrides without applying them when the source revision or targets cannot be

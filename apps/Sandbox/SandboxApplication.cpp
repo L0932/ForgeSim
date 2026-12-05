@@ -697,7 +697,7 @@ namespace ForgeSim::Sandbox
                 }
                 return SelectionFocusBounds(scene.Objects(),
                     SceneLightingView{scene.MainDirectionalLight(),scene.PointLights(),scene.SpotLights()},
-                    selection,m_Renderer.ObjectLocalBounds());
+                    selection,m_Renderer.ObjectLocalBounds(),isVisibleInHierarchy);
             };
             const auto selectedLightPosition = [&]() -> std::optional<glm::vec3>
             {
