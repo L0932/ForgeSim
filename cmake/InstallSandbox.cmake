@@ -32,6 +32,23 @@ install(
     CONFIGURATIONS Release RelWithDebInfo MinSizeRel
 )
 
+# Keep the editor font and its redistribution license with the runtime.
+install(
+    FILES
+        "${PROJECT_SOURCE_DIR}/apps/Sandbox/assets/fonts/Karla-Regular.ttf"
+        "${PROJECT_SOURCE_DIR}/apps/Sandbox/assets/fonts/Karla-OFL.txt"
+    DESTINATION assets/fonts
+    COMPONENT SandboxRuntime
+    CONFIGURATIONS Release RelWithDebInfo MinSizeRel
+)
+
+install(
+    FILES "${PROJECT_SOURCE_DIR}/apps/Sandbox/assets/textures/ForgeSimIcon.png"
+    DESTINATION assets/textures
+    COMPONENT SandboxRuntime
+    CONFIGURATIONS Release RelWithDebInfo MinSizeRel
+)
+
 # Install shaders from source rather than potentially stale build output.
 install(
     DIRECTORY "${PROJECT_SOURCE_DIR}/apps/Sandbox/assets/shaders/"

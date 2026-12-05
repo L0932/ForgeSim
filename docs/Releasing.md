@@ -17,6 +17,25 @@ Examples:
 Application diagnostics and package configuration derive their versions
 from these values rather than duplicate them.
 
+## Local Packaging
+
+A normal local configure uses the development suffix. To build a package
+for a release tag locally, pass its suffix as
+`FORGESIM_VERSION_PRERELEASE` and its complete version without the leading
+`v` as `FORGESIM_EXPECTED_VERSION` when configuring. Use an empty suffix
+for a stable release. The expected version check catches mismatches with
+the numeric project version.
+
+Both settings are cached per build directory. To return a local release
+build directory to development packaging, clear the two entries:
+
+```cmd
+cmake -S . -B out/build/x64-Release -U FORGESIM_VERSION_PRERELEASE -U FORGESIM_EXPECTED_VERSION
+```
+
+Rebuild Release before running CPack again so the executable and package
+metadata use the same development version.
+
 ## Numbering
 
 During initial development, ForgeSim uses 0.MINOR.PATCH.

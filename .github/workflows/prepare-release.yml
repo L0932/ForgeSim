@@ -96,6 +96,29 @@ jobs:
             throw "Portable ZIP packaging failed."
           }
 
+      - name: Verify packaged editor assets
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $baseName = "ForgeSim-$env:RELEASE_VERSION-Windows-AMD64"
+          $zipPath = "out/build/release/packages/$baseName.zip"
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $requiredAssets = @(
+              "assets/fonts/Karla-Regular.ttf"
+              "assets/fonts/Karla-OFL.txt"
+              "assets/textures/ForgeSimIcon.png"
+            )
+            foreach ($asset in $requiredAssets) {
+              $entry = $archive.GetEntry("$baseName/$asset")
+              if ($null -eq $entry -or $entry.Length -eq 0) {
+                throw "Missing or empty package asset: $asset"
+              }
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
       - name: Package Windows installer
         run: |
           $nsisDirectory = "${env:ProgramFiles(x86)}\NSIS"
@@ -164,6 +187,13 @@ jobs:
             )
 
             Write-Host "Verified: $name"
+          }
+
+          $installer = Get-Item -LiteralPath (Join-Path $packageDirectory "$baseName-Setup.exe")
+          $versionInfo = $installer.VersionInfo
+          if ($versionInfo.ProductVersion -cne $env:RELEASE_VERSION -or
+              $versionInfo.FileVersion -cne $env:RELEASE_VERSION) {
+            throw "Installer version metadata does not match $env:RELEASE_VERSION."
           }
 
       - name: Upload release packages
