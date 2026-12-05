@@ -103,6 +103,7 @@ namespace ForgeSim::Sandbox
 
 		for (const SandboxObject& object : objects)
 		{						
+            if (object.modelPath == EmptyGroupReference) continue;
 			const auto hitDistance =
 				IntersectRayTransformedBox(
 					pickingRay,

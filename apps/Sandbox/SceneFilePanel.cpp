@@ -79,6 +79,7 @@ namespace ForgeSim::Sandbox
         if (ImGui::BeginMenu("GameObject"))
         {
             ImGui::BeginDisabled(!actionsAllowed);
+            if (ImGui::MenuItem("Create Empty Group")) m_CreateEmptyGroupRequest = true;
             if (ImGui::BeginMenu("3D Object"))
             {
                 if (ImGui::MenuItem("Cube")) m_CreateCubeRequest = true;
@@ -253,12 +254,14 @@ namespace ForgeSim::Sandbox
         const SceneFileAction menuAction =
             std::exchange(m_MenuAction, SceneFileAction::None);
 
+        const bool createEmptyGroup = std::exchange(m_CreateEmptyGroupRequest, false);
         const bool createCube = std::exchange(m_CreateCubeRequest, false);
         const auto createLight = std::exchange(m_CreateLightRequest, std::nullopt);
         if (actionsAllowed)
         {
             request.createLight = createLight;
             request.createCube = createCube;
+            request.createEmptyGroup = createEmptyGroup;
             request.action = menuAction;
             if (menuAction == SceneFileAction::OpenSample)
                 request.path = m_SampleFilename;

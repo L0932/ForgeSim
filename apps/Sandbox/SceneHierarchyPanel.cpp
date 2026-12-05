@@ -241,7 +241,8 @@ namespace ForgeSim::Sandbox
                     const bool visible = context.scene.IsObjectVisible(object.id);
                     const auto* asset = context.inspectModel ? context.inspectModel(object.modelPath) : nullptr;
                     const auto status = GetModelLinkStatus(object, asset != nullptr);
-                    const auto label = (status == ModelLinkStatus::Local ? std::string{} :
+                    const auto label = (object.modelPath == EmptyGroupReference ? std::string{"[Group] "} :
+                        status == ModelLinkStatus::Local ? std::string{} :
                         "[" + std::string{ModelLinkLabel(status)} + "] ") + object.name + "###Object_" + id;
                     ImGui::PushID(id.c_str());
                     bool expanded = false;

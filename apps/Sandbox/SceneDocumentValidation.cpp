@@ -215,6 +215,9 @@ namespace ForgeSim::Sandbox
                 catch (const std::exception& error)
                 { return Error{property + ".displacement[" + std::to_string(material) + "]", error.what()}; }
             }
+            if (object.modelPath == EmptyGroupReference && (object.detachedModel || object.sourceRevision ||
+                object.sourceBindingRevision || !object.nodeOverrides.empty() || !object.displacement.empty()))
+                return Error{property + ".modelPath", "An empty group cannot contain model source or override data."};
             if (object.detachedModel && object.modelPath == BuiltinCubeReference)
                 return Error{property + ".detachedModel", "Detached models require an independent project asset."};
             if (!IsValidSceneAssetPath(object.modelPath))

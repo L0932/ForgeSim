@@ -9,6 +9,8 @@ contains the detailed implementation record.
 
 ### Added
 
+- Create, rename, and transform empty scene groups with undo and save support (#153).
+
 - Track imported model source revisions in scene files and retain unresolved
   overrides without applying them when the source revision or targets cannot be
   verified (#152).

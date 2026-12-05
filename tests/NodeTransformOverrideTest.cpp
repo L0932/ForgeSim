@@ -274,6 +274,29 @@ namespace
             "Undo restores the individual removal override");
     }
 
+    void EmptyGroupHistory()
+    {
+        SandboxScene scene{SceneDocument{}};
+        SceneSelection selection;
+        SceneTransformEditor editor;
+        Require(editor.CreateEmptyGroup(scene, selection, {2, 3, 4}), "Create an empty group");
+        const auto id = *selection.SelectedObjectId();
+        const auto* group = scene.FindObject(id);
+        Require(group && group->modelPath == EmptyGroupReference && Near(group->transform.position, {2, 3, 4}),
+            "Group is selected and stores an independent transform without a model asset");
+        Require(!editor.RenameObject(scene, id, "   ") && editor.RenameObject(scene, id, "Room furniture"),
+            "Group accepts a nonempty name");
+        SandboxScene reopened(DeserializeSceneDocument(SerializeSceneDocument(scene.ToDocument())));
+        Require(reopened.FindObject(id)->name == "Room furniture" &&
+            reopened.FindObject(id)->modelPath == EmptyGroupReference, "Group name and type survive reopen");
+        Require(editor.Undo(scene, &selection) && scene.FindObject(id)->name == "Group",
+            "Undo restores the previous group name");
+        Require(editor.Undo(scene, &selection) && !scene.FindObject(id), "Undo removes the created group");
+        Require(editor.Redo(scene, &selection) && selection.IsObjectSelected(id) &&
+            editor.Redo(scene, &selection) && scene.FindObject(id)->name == "Room furniture",
+            "Redo restores the same group ID, selection, and name");
+    }
+
     void HistoryAndPersistence()
     {
         SandboxScene scene;auto& object=scene.Objects().front();object.modelPath="assets/model.glb";
@@ -315,7 +338,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();SuppressNodeHistory();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();SuppressNodeHistory();EmptyGroupHistory();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

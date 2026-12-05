@@ -86,7 +86,7 @@ namespace ForgeSim::Sandbox
         };
         for (const auto& object : document.objects)
         {
-            if (object.modelPath != BuiltinCubeReference)
+            if (object.modelPath != BuiltinCubeReference && object.modelPath != EmptyGroupReference)
             {
                 const auto reference = ReferencePath(object.modelPath);
                 if (models.insert(object.modelPath).second)
@@ -250,7 +250,8 @@ namespace ForgeSim::Sandbox
         for (auto& object : staged.m_Document.objects)
         {
             if (object.detachedModel) object.modelPath = snapshots.at(object.modelPath);
-            else if (object.modelPath != BuiltinCubeReference) object.modelPath = rewrite(object.modelPath);
+            else if (object.modelPath != BuiltinCubeReference && object.modelPath != EmptyGroupReference)
+                object.modelPath = rewrite(object.modelPath);
             for (auto& [materialIndex, height] : object.displacement)
             {
                 (void)materialIndex;

@@ -285,6 +285,17 @@ namespace ForgeSim::Sandbox
             ImGui::TextWrapped("Transforms apply a shared delta to all selected objects. Rotation and scale use individual pivots. Values and materials below describe the active object.");
         }
         else ImGui::TextWrapped("%s", object->name.c_str());
+        const bool emptyGroup = object->modelPath == EmptyGroupReference;
+        if (emptyGroup && count == 1 && context.transformEditor)
+        {
+            auto name = std::vector<char>(std::max<std::size_t>(256, object->name.size() + 1), '\0');
+            std::copy(object->name.begin(), object->name.end(), name.begin());
+            const auto id = std::to_string(object->id);
+            ImGui::PushID(id.c_str());
+            if (ImGui::InputText("Group name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
+                static_cast<void>(context.transformEditor->RenameObject(context.scene, object->id, name.data()));
+            ImGui::PopID();
+        }
         ImGui::Text("Object ID: %llu", static_cast<unsigned long long>(object->id));
         const auto status = GetModelLinkStatus(*object, context.materials.asset != nullptr);
         if (status != ModelLinkStatus::Local)
@@ -404,6 +415,7 @@ namespace ForgeSim::Sandbox
                 apply(before, after, GizmoOperation::Scale);
         }
         if (!ImGui::IsAnyItemActive()) FinishObjectEdit(context.transformEditor);
+        if (emptyGroup) return;
         if (EditorSectionHeader("Dimensions"))
         {
             ImGui::TextUnformatted("1 world unit = 1 meter");

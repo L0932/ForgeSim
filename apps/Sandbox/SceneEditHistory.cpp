@@ -137,6 +137,14 @@ namespace ForgeSim::Sandbox
 			return true;
 		}
 
+        bool ApplyEdit(SandboxScene& scene, const ObjectNameEdit& edit, bool useAfter)
+        {
+            auto* object = scene.FindObject(edit.objectId);
+            if (!object) return false;
+            object->name = useAfter ? edit.after : edit.before;
+            return true;
+        }
+
         bool ApplyEdit(SandboxScene& scene, const MaterialDisplacementEdit& edit, bool useAfter)
         {
             auto* object = scene.FindObject(edit.objectId);
@@ -366,12 +374,33 @@ namespace ForgeSim::Sandbox
 
     bool SceneEditHistory::CreateCube(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)
     {
+        return CreateBuiltinObject(scene, selection, position, "Cube", BuiltinCubeReference, 0.5f);
+    }
+
+    bool SceneEditHistory::CreateEmptyGroup(SandboxScene& scene, SceneSelection& selection, const glm::vec3& position)
+    {
+        return CreateBuiltinObject(scene, selection, position, "Group", EmptyGroupReference, 0.0f);
+    }
+
+    bool SceneEditHistory::RenameObject(SandboxScene& scene, SandboxObjectId id, std::string name)
+    {
+        auto* object = scene.FindObject(id);
+        if (!object || name.find_first_not_of(" \t\r\n") == std::string::npos || name == object->name)
+            return false;
+        RecordApplied(ObjectNameEdit{id, object->name, name});
+        object->name.swap(name);
+        return true;
+    }
+
+    bool SceneEditHistory::CreateBuiltinObject(SandboxScene& scene, SceneSelection& selection,
+        const glm::vec3& position, std::string name, std::string_view reference, float extent)
+    {
         if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) return false;
         SandboxScene prepared = scene;
-        const auto id = prepared.AddModelObject("Cube", std::string{BuiltinCubeReference});
+        const auto id = prepared.AddModelObject(std::move(name), std::string{reference});
         auto object = *prepared.FindObject(id);
         object.transform.position = position;
-        object.localBounds = Renderer::AxisAlignedBoundingBox{glm::vec3{-0.5f}, glm::vec3{0.5f}};
+        object.localBounds = Renderer::AxisAlignedBoundingBox{glm::vec3{-extent}, glm::vec3{extent}};
         SceneEdit edit = ObjectCreationEdit{object, scene.Objects().size(), true};
         m_Edits.reserve(m_Position + 1);
         if (!ApplySceneEdit(scene, edit, true, &selection)) return false;

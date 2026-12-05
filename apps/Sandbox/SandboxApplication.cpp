@@ -658,7 +658,7 @@ namespace ForgeSim::Sandbox
                 droppedModel = sceneViewportPanel.AcceptModelDrop(m_EditorSession->ProjectRoot(),
                     !changePending && !transformEditor.IsActive() &&
                     !input.GetMouseButtonState(Platform::MouseButton::Right).held &&
-                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createLight);
+                    fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createEmptyGroup && !fileRequest.createLight);
 			}
 
             screenshotTools.HandleShortcuts(changePending || transformEditor.IsActive() ||
@@ -1027,6 +1027,13 @@ namespace ForgeSim::Sandbox
             {
                 sceneEntitiesChanged = transformEditor.DuplicateSelection(scene, selection);
                 if (sceneEntitiesChanged) sceneFileMessage = "Selection duplicated at the same position. Use Move to separate the copy.";
+            }
+            else if (fileRequest.createEmptyGroup && !changePending && !rightMouseDown &&
+                !sceneFilePanel.ConsoleWantsKeyboard())
+            {
+                const auto position = camera.Position() + camera.ForwardDirection() * 3.0f;
+                sceneEntitiesChanged = transformEditor.CreateEmptyGroup(scene, selection, position);
+                if (sceneEntitiesChanged) sceneFileMessage = "Empty group created.";
             }
             else if (fileRequest.createCube && !changePending && !rightMouseDown &&
                 !sceneFilePanel.ConsoleWantsKeyboard())
