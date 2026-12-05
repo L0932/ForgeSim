@@ -14,13 +14,11 @@ namespace ForgeSim::Sandbox
         const ModelNodeQuery& nodes)
     {
         if (!asset.sourceRevision || object.unresolvedSourceOverrides) return false;
-        if (object.nodeOverrides.empty() && object.displacement.empty())
-        {
-            object.sourceRevision = asset.sourceRevision;
-            return false;
-        }
-
-        const bool verified = object.sourceRevision == asset.sourceRevision &&
+        const bool hasOverrides = !object.nodeOverrides.empty() || !object.displacement.empty();
+        const bool compatible = object.sourceRevision == asset.sourceRevision ||
+            (object.sourceRevision && object.sourceBindingRevision &&
+                object.sourceBindingRevision == asset.sourceBindingRevision);
+        const bool verified = compatible &&
             std::ranges::all_of(object.nodeOverrides, [&](const auto& entry) {
                 return nodes.Find(entry.first) != nullptr;
             }) &&
@@ -28,7 +26,12 @@ namespace ForgeSim::Sandbox
                 return entry.first < asset.materials.size() &&
                     (!entry.second.imageIndex || *entry.second.imageIndex < asset.textureResources.imageSources.size());
             });
-        if (verified) return false;
+        if (!hasOverrides || verified)
+        {
+            object.sourceRevision = asset.sourceRevision;
+            object.sourceBindingRevision = asset.sourceBindingRevision;
+            return false;
+        }
 
         object.unresolvedSourceOverrides.emplace(UnresolvedSourceOverrides{
             std::exchange(object.nodeOverrides, {}), std::exchange(object.displacement, {})});

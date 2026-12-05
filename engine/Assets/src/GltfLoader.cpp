@@ -16,6 +16,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1621,12 +1622,43 @@ namespace ForgeSim::Assets
         // Hash bytes from the same parsed document and loaded buffers used for
         // import. JSON describes index bindings and each buffer has a declared size.
         auto revision = HashBytes({reinterpret_cast<const std::uint8_t*>(data->json), data->json_size});
+        std::optional<std::uint64_t> bindingRevision;
+        // Preserve array order. Only normalize formatting and fields that
+        // cannot participate in node, material, image or geometry bindings.
+        {
+            using Json = nlohmann::json;
+            std::vector<std::set<std::string>> keys;
+            bool duplicateKey = false;
+            const auto checkKeys = [&](int, Json::parse_event_t event, Json& value)
+            {
+                if (event == Json::parse_event_t::object_start) keys.emplace_back();
+                if (event == Json::parse_event_t::key &&
+                    !keys.back().insert(value.get_ref<const std::string&>()).second)
+                    duplicateKey = true;
+                if (event == Json::parse_event_t::object_end) keys.pop_back();
+                return true;
+            };
+            auto canonical = Json::parse(data->json, data->json + data->json_size, checkKeys, false);
+            // Different parsers can interpret repeated properties differently.
+            if (!duplicateKey && canonical.is_object())
+            {
+                if (auto metadata = canonical.find("asset"); metadata != canonical.end() && metadata->is_object())
+                {
+                    metadata->erase("generator");
+                    metadata->erase("copyright");
+                }
+                const auto text = canonical.dump();
+                bindingRevision = HashBytes({reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+            }
+        }
         for (cgltf_size index = 0; index < data->buffers_count; ++index)
         {
             const auto& buffer = data->buffers[index];
             if (!buffer.data && buffer.size != 0)
                 throw std::runtime_error("glTF source buffer is unavailable: " + path.string());
-            revision = HashBytes({static_cast<const std::uint8_t*>(buffer.data), buffer.size}, revision);
+            const std::span<const std::uint8_t> bytes{static_cast<const std::uint8_t*>(buffer.data), buffer.size};
+            revision = HashBytes(bytes, revision);
+            if (bindingRevision) *bindingRevision = HashBytes(bytes, *bindingRevision);
         }
         if (data->extras.data)
         {
@@ -1898,6 +1930,7 @@ namespace ForgeSim::Assets
                 for (std::size_t byte = 0; byte < materialBytes.size(); ++byte)
                     materialBytes[byte] = static_cast<std::uint8_t>(material >> (byte * 8));
                 revision = HashBytes(materialBytes, revision);
+                if (bindingRevision) *bindingRevision = HashBytes(materialBytes, *bindingRevision);
 
 				destinationMesh.primitives.push_back(
 					std::move(destinationPrimitive));
@@ -2056,6 +2089,7 @@ namespace ForgeSim::Assets
 		}
 
         sceneAsset.sourceRevision = revision;
+        sceneAsset.sourceBindingRevision = bindingRevision;
 		return sceneAsset;
 	}
 }

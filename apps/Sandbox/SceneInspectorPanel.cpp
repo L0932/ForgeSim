@@ -139,6 +139,18 @@ namespace ForgeSim::Sandbox
         else ImGui::TextUnformatted("Parent: model instance");
         ImGui::TextWrapped("Adjust this node and its descendants in this model instance. The imported asset stays unchanged.");
         DrawSourceOverrideWarning(*owner);
+        if (context.requestNodeDeletion)
+        {
+            const bool onlyRoot = !record->parent && asset->rootNodeIndices.size() == 1;
+            const bool verified = owner->sourceRevision && !owner->unresolvedSourceOverrides;
+            ImGui::BeginDisabled(onlyRoot || !verified);
+            if (ImGui::Button("Delete node")) context.requestNodeDeletion(selected);
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip(onlyRoot ? "Select the model instance to delete its only root." :
+                    !verified ? "Resolve the source override warning before deleting nodes." :
+                    "Remove this node and its descendants. Undo restores them.");
+        }
         if (owner->nodeOverrides.contains(selected.nodeIndex) &&
             !IsIdentityNodeAdjustment(owner->nodeOverrides.at(selected.nodeIndex)))
             ImGui::TextUnformatted("Transform override");
@@ -308,7 +320,7 @@ namespace ForgeSim::Sandbox
             {
                 if (ImGui::Button(object->detachedModel ? "Revert all model overrides" : "Revert all source overrides"))
                     static_cast<void>(context.transformEditor->RevertModelOverrides(
-                        *object, *context.materials.asset->sourceRevision));
+                        *object, *context.materials.asset->sourceRevision, context.materials.asset->sourceBindingRevision));
                 ImGui::SetItemTooltip("Restore source node transforms and material displacement for this instance. Undo restores the stored overrides.");
             }
         }

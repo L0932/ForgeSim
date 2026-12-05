@@ -81,5 +81,8 @@ namespace ForgeSim::Assets
 
         // Revision of the glTF document, buffers and imported material bindings.
         std::optional<std::uint64_t> sourceRevision = std::nullopt;
+        // Ignores JSON formatting and exporter metadata. Index-bearing arrays,
+        // buffer payloads and imported material bindings remain significant.
+        std::optional<std::uint64_t> sourceBindingRevision = std::nullopt;
 	};
 }

@@ -41,6 +41,8 @@ namespace ForgeSim::Sandbox
         std::optional<std::uint64_t> beforeRevision;
         std::uint64_t currentRevision;
         bool wasUnresolved;
+        std::optional<std::uint64_t> beforeBindingRevision;
+        std::optional<std::uint64_t> currentBindingRevision;
     };
 
 	struct PointLightPositionEdit

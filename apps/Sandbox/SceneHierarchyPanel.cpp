@@ -306,10 +306,13 @@ namespace ForgeSim::Sandbox
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("Duplicate at the same position (Ctrl+D), then use Move. One directional light is supported; it cannot be duplicated.");
         ImGui::EndDisabled();
-        ImGui::BeginDisabled(!CanDeleteSceneSelection(context.scene, context.selection));
+        const auto& selectedNode = context.selection.SelectedNode();
+        const auto* owner = selectedNode ? context.scene.FindObject(selectedNode->objectId) : nullptr;
+        const bool canDeleteNode = owner && owner->sourceRevision && !owner->unresolvedSourceOverrides;
+        ImGui::BeginDisabled(!canDeleteNode && !CanDeleteSceneSelection(context.scene, context.selection));
         if (ImGui::Button("Delete selection", ImVec2(-1, 0)))
             m_DeleteSelectionRequested = true;
-        ImGui::SetItemTooltip("Remove the selected model instance or light (Delete). Undo restores it.");
+        ImGui::SetItemTooltip("Remove the selected model node, model instance, or light (Delete). Undo restores it.");
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         ImGui::PopStyleVar(2);

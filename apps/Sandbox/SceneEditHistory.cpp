@@ -163,6 +163,7 @@ namespace ForgeSim::Sandbox
                 object->displacement.clear();
                 object->unresolvedSourceOverrides.reset();
                 object->sourceRevision = edit.currentRevision;
+                object->sourceBindingRevision = edit.currentBindingRevision;
                 return true;
             }
 
@@ -175,6 +176,7 @@ namespace ForgeSim::Sandbox
                 object->displacement = std::move(before.displacement);
             }
             object->sourceRevision = edit.beforeRevision;
+            object->sourceBindingRevision = edit.beforeBindingRevision;
             return true;
         }
 

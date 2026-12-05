@@ -291,7 +291,8 @@ namespace ForgeSim::Sandbox
         }
     }
 
-    bool SceneTransformEditor::RevertModelOverrides(SandboxObject& object, std::uint64_t currentRevision)
+    bool SceneTransformEditor::RevertModelOverrides(SandboxObject& object, std::uint64_t currentRevision,
+        std::optional<std::uint64_t> bindingRevision)
     {
         if (IsActive() || m_PendingEdit || m_PendingObjectEdits || m_PendingNodeEdit) return false;
         if (!object.unresolvedSourceOverrides && object.nodeOverrides.empty() && object.displacement.empty())
@@ -301,11 +302,13 @@ namespace ForgeSim::Sandbox
             object.id, object.modelPath,
             object.unresolvedSourceOverrides ? *object.unresolvedSourceOverrides :
                 UnresolvedSourceOverrides{object.nodeOverrides, object.displacement},
-            object.sourceRevision, currentRevision, object.unresolvedSourceOverrides.has_value()});
+            object.sourceRevision, currentRevision, object.unresolvedSourceOverrides.has_value(),
+            object.sourceBindingRevision, bindingRevision});
         object.nodeOverrides.clear();
         object.displacement.clear();
         object.unresolvedSourceOverrides.reset();
         object.sourceRevision = currentRevision;
+        object.sourceBindingRevision = bindingRevision;
         return true;
     }
 

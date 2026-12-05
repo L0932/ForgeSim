@@ -430,6 +430,7 @@ namespace ForgeSim::Sandbox
         screenshotTools.Initialize();
 		std::string sceneFileMessage;
         ModelImportPanel modelImportPanel;
+        std::optional<ModelNodeSelection> pendingNodeDeletion;
         SceneSaveTransferPanel sceneSaveTransferPanel;
         bool resumePendingAfterTransfer = false;
 
@@ -1063,8 +1064,22 @@ namespace ForgeSim::Sandbox
             else if (!changePending && !sceneFilePanel.ConsoleWantsKeyboard() && !rightMouseDown &&
                 (viewport.deleteSelectionRequested || hierarchyPanel.DeleteSelectionRequested()))
             {
-                sceneEntitiesChanged = transformEditor.DeleteSelection(scene, selection);
-                if (sceneEntitiesChanged) sceneFileMessage = "Selection deleted. Undo restores it.";
+                if (const auto& node = selection.SelectedNode())
+                {
+                    const auto* owner = scene.FindObject(node->objectId);
+                    const auto* asset = owner ? m_Renderer.InspectModelHierarchy(owner->modelPath) : nullptr;
+                    if (!owner || !asset || !owner->sourceRevision || owner->unresolvedSourceOverrides)
+                        sceneFileMessage = "Resolve the model source before deleting its nodes.";
+                    else if (asset->rootNodeIndices.size() == 1 && asset->rootNodeIndices.front() == node->nodeIndex)
+                        sceneFileMessage = "Select the model instance to delete its only root.";
+                    else
+                        pendingNodeDeletion = node;
+                }
+                else
+                {
+                    sceneEntitiesChanged = transformEditor.DeleteSelection(scene, selection);
+                    if (sceneEntitiesChanged) sceneFileMessage = "Selection deleted. Undo restores it.";
+                }
             }
             if (sceneEntitiesChanged)
             {
@@ -1411,6 +1426,7 @@ namespace ForgeSim::Sandbox
             captureSavedOrbitRequested = false;
 
             std::optional<SandboxObjectId> detachAfterFrame;
+            std::optional<ModelNodeSelection> deleteNodeAfterFrame;
 			inspectorPanel.Draw(
 				SceneInspectorPanelContext{
 					.scene = scene,
@@ -1458,8 +1474,37 @@ namespace ForgeSim::Sandbox
                         sceneFilePanel.RevealAsset(m_EditorSession->ProjectRoot() /
                             std::filesystem::path{std::u8string{reference.begin(), reference.end()}});
                     },
-                    .detachModel = [&](SandboxObjectId id) { detachAfterFrame = id; }
+                    .detachModel = [&](SandboxObjectId id) { detachAfterFrame = id; },
+                    .requestNodeDeletion = [&](const ModelNodeSelection& node) { pendingNodeDeletion = node; }
 				});
+            if (pendingNodeDeletion && !ImGui::IsPopupOpen("Delete model node?"))
+                ImGui::OpenPopup("Delete model node?");
+            if (ImGui::BeginPopupModal("Delete model node?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+            {
+                const auto* owner = pendingNodeDeletion ? scene.FindObject(pendingNodeDeletion->objectId) : nullptr;
+                const bool needsDetach = owner && !owner->detachedModel;
+                ImGui::TextUnformatted(needsDetach
+                    ? "Detach this instance and remove the selected node and its descendants?"
+                    : "Remove the selected node and its descendants from this instance?");
+                ImGui::TextUnformatted("Other instances keep their current geometry. Undo restores the node.");
+                if (needsDetach) ImGui::TextUnformatted("This instance stops following the original model.");
+                ImGui::BeginDisabled(!owner);
+                if (ImGui::Button(needsDetach ? "Detach and delete" : "Delete node"))
+                {
+                    deleteNodeAfterFrame = pendingNodeDeletion;
+                    pendingNodeDeletion.reset();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                {
+                    pendingNodeDeletion.reset();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            }
+            else if (!ImGui::IsPopupOpen("Delete model node?")) pendingNodeDeletion.reset();
 
 			bool openAfterFrame = false;
             std::optional<std::filesystem::path> importAfterFrame = droppedModel;
@@ -2018,7 +2063,7 @@ namespace ForgeSim::Sandbox
 				Core::LogInfo("Startup through first editor buffer swap: " + std::to_string(elapsed) + " ms");
 			}
 
-            if (detachAfterFrame)
+            if (detachAfterFrame || deleteNodeAfterFrame)
             {
                 std::optional<std::filesystem::path> copiedDirectory;
                 try
@@ -2026,10 +2071,12 @@ namespace ForgeSim::Sandbox
                     const auto& root = m_EditorSession->ProjectRoot();
                     if (IsApplicationAssetRoot(root, BundledAssetDirectory().parent_path()))
                         throw std::runtime_error("Save the scene to a writable project before detaching a model.");
-                    const auto* original = scene.FindObject(*detachAfterFrame);
-                    if (!original || original->detachedModel || original->unresolvedSourceOverrides ||
-                        !original->sourceRevision)
-                        throw std::runtime_error("Select a linked model with a verified source.");
+                    const auto id = deleteNodeAfterFrame ? deleteNodeAfterFrame->objectId : *detachAfterFrame;
+                    const auto* original = scene.FindObject(id);
+                    if (!original || (!deleteNodeAfterFrame && original->detachedModel) ||
+                        original->unresolvedSourceOverrides || !original->sourceRevision ||
+                        (deleteNodeAfterFrame && deleteNodeAfterFrame->modelReference != original->modelPath))
+                        throw std::runtime_error("Select a model with a verified source.");
                     const auto pathFromReference = [](const std::string& reference)
                     {
                         return std::filesystem::path{std::u8string{reference.begin(), reference.end()}};
@@ -2056,6 +2103,35 @@ namespace ForgeSim::Sandbox
                         height.heightAsset = AssetBrowserText(target.lexically_relative(root));
                     }
 
+                    SceneSelection afterSelection = selection;
+                    if (deleteNodeAfterFrame)
+                    {
+                        const auto node = deleteNodeAfterFrame->nodeIndex;
+                        const auto path = root / copy.relativeModel;
+                        Assets::GltfImportOptions options;
+                        options.texturePolicy = m_Renderer.TexturePolicy();
+                        options.parallelImageDecode = true;
+                        options.onProgress = [this](const Assets::GltfLoadProgress& progress)
+                        { PresentLoadingFrame(m_Window, m_DebugUI, progress); };
+                        {
+                            const auto verified = Assets::LoadGltfScene(path, options);
+                            if (verified.sourceRevision != original->sourceRevision)
+                                throw std::runtime_error("The source changed on disk. Reopen the scene before deleting nodes.");
+                            const ModelNodeQuery query{verified};
+                            const auto* record = query.Find(node);
+                            if (!record) throw std::runtime_error("The selected node is unavailable.");
+                            std::vector<std::size_t> removedOverrides;
+                            for (const auto& entry : detached.nodeOverrides)
+                                if (query.Contains(node, entry.first)) removedOverrides.push_back(entry.first);
+                            for (const auto index : removedOverrides) detached.nodeOverrides.erase(index);
+                            Assets::RemoveModelNodeFromCopy(path, node, record->parent, verified.rootNodeIndices);
+                        }
+                        const auto edited = Assets::LoadGltfScene(path, options);
+                        detached.sourceRevision = edited.sourceRevision;
+                        detached.sourceBindingRevision = edited.sourceBindingRevision;
+                        afterSelection.SelectObject(id);
+                    }
+                    const auto preparedRevision = detached.sourceRevision;
                     const auto index = static_cast<std::size_t>(original - scene.Objects().data());
                     const bool visible = scene.IsObjectVisible(original->id);
                     const auto drawProgress = [this](const Assets::GltfLoadProgress& progress)
@@ -2064,20 +2140,22 @@ namespace ForgeSim::Sandbox
                         ResolveSceneEnvironment(scene.RenderingSettings(), root, BundledAssetDirectory() / "environments"),
                         drawProgress, std::nullopt, true, [&]
                         {
-                            if (detached.sourceRevision != original->sourceRevision || detached.unresolvedSourceOverrides)
+                            if (detached.sourceRevision != preparedRevision || detached.unresolvedSourceOverrides)
                                 throw std::runtime_error("The source changed on disk. Reopen the scene before detaching.");
                             ObjectBatchEdit edit;
                             edit.beforeSelection = selection;
-                            edit.afterSelection = selection;
+                            edit.afterSelection = afterSelection;
                             edit.edits.emplace_back(ObjectRemovalEdit{*original, index, visible});
                             edit.edits.emplace_back(ObjectCreationEdit{detached, index, visible});
                             transformEditor.RecordObjectEdits(std::move(edit));
                         }, scene.RenderingSettings().backgroundFaceSize);
                     *m_EditorSession = std::move(replacement);
                     copiedDirectory.reset();
+                    selection = std::move(afterSelection);
                     sceneFilePanel.RefreshAssets();
                     inspectorPanel.Reset();
-                    sceneFileMessage = "Model detached. Save the scene to keep the independent copy.";
+                    sceneFileMessage = deleteNodeAfterFrame ? "Model node deleted. Undo restores it."
+                        : "Model detached. Save the scene to keep the independent copy.";
                 }
                 catch (const std::exception& error)
                 {
@@ -2087,7 +2165,8 @@ namespace ForgeSim::Sandbox
                         std::filesystem::remove_all(*copiedDirectory, cleanupError);
                         if (cleanupError) Core::LogError("Could not remove failed detached model copy.");
                     }
-                    sceneFileMessage = std::string{"Could not detach model: "} + error.what();
+                    sceneFileMessage = std::string{deleteNodeAfterFrame ? "Could not delete model node: "
+                        : "Could not detach model: "} + error.what();
                     Core::LogError(sceneFileMessage);
                 }
                 static_cast<void>(timer.Restart());

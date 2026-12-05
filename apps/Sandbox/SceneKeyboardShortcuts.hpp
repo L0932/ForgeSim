@@ -31,6 +31,6 @@ namespace ForgeSim::Sandbox
     { return SceneShortcutPressed(ImGuiKey_F, blocked, true, false, viewportHovered); }
     [[nodiscard]] inline bool FocusSelectionShortcutPressed(bool blocked = false, bool viewportHovered = false)
     { return SceneShortcutPressed(ImGuiKey_F, blocked, false, false, viewportHovered); }
-    [[nodiscard]] inline bool DeleteSelectionShortcutPressed(bool blocked = false)
-    { return SceneShortcutPressed(ImGuiKey_Delete, blocked); }
+    [[nodiscard]] inline bool DeleteSelectionShortcutPressed(bool blocked = false, bool viewportHovered = false)
+    { return SceneShortcutPressed(ImGuiKey_Delete, blocked, false, false, viewportHovered); }
 }

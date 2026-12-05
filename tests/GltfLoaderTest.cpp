@@ -38,13 +38,28 @@ namespace
                 << R"(,0,0]}],"scenes":[{"nodes":[0,1]}],"scene":0})";
         };
         write(1, 2);
-        const auto initial = LoadGltfScene(original).sourceRevision;
+        const auto initial = LoadGltfScene(original);
         fs::copy_file(original, relocated);
-        if (!initial || LoadGltfScene(relocated).sourceRevision != initial)
+        if (!initial.sourceRevision || !initial.sourceBindingRevision ||
+            LoadGltfScene(relocated).sourceRevision != initial.sourceRevision)
             throw std::runtime_error("Relocating identical glTF bytes must preserve the source revision.");
+        {
+            std::ofstream out(relocated);
+            out << R"({
+                "scene": 0, "scenes": [{"nodes": [0,1]}],
+                "nodes": [{"translation":[1,0,0],"name":"Part"}, {"name":"Part","translation":[2,0,0]}],
+                "asset": {"generator": "A different exporter", "version":"2.0", "copyright":"Test"}
+            })";
+        }
+        const auto reformatted = LoadGltfScene(relocated);
+        if (reformatted.sourceRevision == initial.sourceRevision ||
+            reformatted.sourceBindingRevision != initial.sourceBindingRevision)
+            throw std::runtime_error("Formatting and exporter metadata must preserve source bindings.");
         write(2, 1);
-        if (LoadGltfScene(original).sourceRevision == initial)
-            throw std::runtime_error("Swapping same-named source nodes must change the revision.");
+        const auto reordered = LoadGltfScene(original);
+        if (reordered.sourceRevision == initial.sourceRevision ||
+            reordered.sourceBindingRevision == initial.sourceBindingRevision)
+            throw std::runtime_error("Swapping same-named source nodes must change both revisions.");
     }
 }
 

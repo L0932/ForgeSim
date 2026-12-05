@@ -14,7 +14,7 @@
 
 namespace ForgeSim::Sandbox
 {
-    inline constexpr std::uint32_t CurrentSceneDocumentVersion = 8;
+    inline constexpr std::uint32_t CurrentSceneDocumentVersion = 9;
 
     struct SceneObjectData
     {
@@ -31,6 +31,7 @@ namespace ForgeSim::Sandbox
         MaterialDisplacements displacement{};
         std::optional<std::uint64_t> sourceRevision = std::nullopt;
         bool detachedModel = false;
+        std::optional<std::uint64_t> sourceBindingRevision = std::nullopt;
     };
 
     struct SceneDocument

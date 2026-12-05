@@ -90,6 +90,7 @@ namespace
     {
         auto asset = Asset();
         asset.sourceRevision = 9876543210123456789ull;
+        asset.sourceBindingRevision = 8886543210123456789ull;
         const ModelNodeQuery nodes{asset};
         SandboxScene scene;
         auto& object = scene.Objects().front();
@@ -105,8 +106,19 @@ namespace
         Require(!ValidateSourceOverrides(object, asset, nodes) && object.nodeOverrides.contains(1),
             "Matching revision retains the override");
 
+        Require(saved.objects.front().sourceBindingRevision == asset.sourceBindingRevision,
+            "Scene saves the compatibility revision");
+        auto reformatted = asset;
+        ++*reformatted.sourceRevision;
+        SandboxScene compatible(saved);
+        auto& compatibleObject = compatible.Objects().front();
+        Require(!ValidateSourceOverrides(compatibleObject, reformatted, nodes) &&
+            compatibleObject.nodeOverrides.contains(1) && compatibleObject.sourceRevision == reformatted.sourceRevision,
+            "A compatible source reload keeps overrides and advances the exact revision");
+
         auto replaced = asset;
         ++*replaced.sourceRevision;
+        ++*replaced.sourceBindingRevision;
         std::swap(replaced.nodes[1], replaced.nodes[2]);
         const ModelNodeQuery reordered{replaced};
         Require(ValidateSourceOverrides(object, replaced, reordered) && object.nodeOverrides.empty(),
@@ -125,6 +137,7 @@ namespace
         auto old = nlohmann::json::parse(SerializeSceneDocument(saved));
         old["version"] = 6;
         old["objects"][0].erase("sourceRevision");
+        old["objects"][0].erase("sourceBindingRevision");
         SandboxScene legacy(DeserializeSceneDocument(old.dump()));
         auto& unverified = legacy.Objects().front();
         Require(ValidateSourceOverrides(unverified, asset, nodes) && unverified.nodeOverrides.empty() &&
@@ -211,6 +224,43 @@ namespace
             scene.FindObject(id)->modelPath == detached.modelPath, "Redo restores the same project copy");
     }
 
+    void DetachAndDeleteHistory()
+    {
+        SandboxScene scene;
+        auto& object = scene.Objects().front();
+        object.modelPath = "models/Helmet.gltf";
+        object.sourceRevision = 42;
+        Transform adjustment;
+        adjustment.scale = {2, 2, 2};
+        object.nodeOverrides[1] = adjustment;
+        const auto id = object.id;
+
+        SceneSelection selection;
+        selection.SelectNode(id, 1, object.modelPath);
+        auto detached = object;
+        detached.modelPath = "models/EditedHelmet.gltf";
+        detached.detachedModel = true;
+        detached.sourceRevision = 43;
+        detached.nodeOverrides.erase(1);
+        SceneSelection after;
+        after.SelectObject(id);
+        ObjectBatchEdit edit;
+        edit.beforeSelection = selection;
+        edit.afterSelection = after;
+        edit.edits.emplace_back(ObjectRemovalEdit{object, 0, true});
+        edit.edits.emplace_back(ObjectCreationEdit{detached, 0, true});
+        SceneEditHistory history;
+        Require(history.ApplyObjectBatch(scene, std::move(edit), &selection) &&
+            scene.FindObject(id)->detachedModel && selection.IsObjectSelected(id),
+            "Detach and delete commit together with a valid selection");
+        Require(history.Undo(scene, &selection) && !scene.FindObject(id)->detachedModel &&
+            scene.FindObject(id)->nodeOverrides.contains(1) && selection.IsNodeSelected(id, 1),
+            "One undo restores the link, removed node edit, and selected node");
+        Require(history.Redo(scene, &selection) && scene.FindObject(id)->sourceRevision == 43 &&
+            scene.FindObject(id)->nodeOverrides.empty() && selection.IsObjectSelected(id),
+            "One redo restores the edited model and its selection");
+    }
+
     void HistoryAndPersistence()
     {
         SandboxScene scene;auto& object=scene.Objects().front();object.modelPath="assets/model.glb";
@@ -252,7 +302,7 @@ namespace
 }
 int main()
 {
-    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();HistoryAndPersistence();}
+    try {StorageAndMoves();Geometry();SourceRevisionValidation();RevertSourceOverrides();DetachedModelReplacement();DetachAndDeleteHistory();HistoryAndPersistence();}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
     std::cout<<"Node overrides: hierarchy, bounds, picking, instance isolation, history and persistence passed\n";
 }

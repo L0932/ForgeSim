@@ -146,6 +146,8 @@ namespace ForgeSim::Sandbox
             };
             if (object.sourceRevision)
                 result["sourceRevision"] = *object.sourceRevision;
+            if (object.sourceBindingRevision)
+                result["sourceBindingRevision"] = *object.sourceBindingRevision;
             if (object.detachedModel)
                 result["detachedModel"] = true;
             return result;
@@ -597,6 +599,8 @@ namespace ForgeSim::Sandbox
             }
             if (const auto detached = value.find("detachedModel"); detached != value.end())
                 result.detachedModel = ReadBool(*detached, property + ".detachedModel");
+            if (const auto binding = value.find("sourceBindingRevision"); binding != value.end())
+                result.sourceBindingRevision = ReadUnsigned(*binding, property + ".sourceBindingRevision");
             if (const auto revision = value.find("sourceRevision"); revision != value.end())
                 result.sourceRevision = ReadUnsigned(*revision, property + ".sourceRevision");
             if (value.contains("nodeOverrides"))
