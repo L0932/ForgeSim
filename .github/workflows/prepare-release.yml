@@ -2,11 +2,6 @@ name: Prepare Release
 
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Candidate release tag, for example v0.1.0-preview.3"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -20,6 +15,7 @@ jobs:
     name: Validate Windows release
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     runs-on: windows-2022
     timeout-minutes: 30
 
@@ -35,32 +31,26 @@ jobs:
 
       - name: Validate release version
         id: version
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          $release = & ./scripts/Get-ReleaseVersion.ps1 -Tag $env:RELEASE_TAG
+          $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
+          $release = & ./scripts/Get-ReleaseVersion.ps1 -Tag "v$version"
 
           "version=$($release.Version)" |
             Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-          "prerelease=$($release.Prerelease)" |
+          "tag=$($release.Tag)" |
             Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
           Write-Host "Candidate version: $($release.Version)"
           Write-Host "Source commit: $env:GITHUB_SHA"
 
       - name: Configure
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          RELEASE_PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
           cmake -S . -B out/build/release `
             -G "Visual Studio 17 2022" `
             -A x64 `
             -DFORGESIM_BUILD_SANDBOX=ON `
-            -DFORGESIM_BUILD_TESTS=ON `
-            "-DFORGESIM_VERSION_PRERELEASE=$env:RELEASE_PRERELEASE" `
-            "-DFORGESIM_EXPECTED_VERSION=$env:RELEASE_VERSION"
+            -DFORGESIM_BUILD_TESTS=ON
 
           if ($LASTEXITCODE -ne 0) {
             throw "Release configuration failed."
@@ -238,7 +228,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_TAG: ${{ needs.build-and-test.outputs.tag }}
       RELEASE_VERSION: ${{ needs.build-and-test.outputs.version }}
       SOURCE_COMMIT: ${{ github.sha }}
 
@@ -327,7 +317,7 @@ jobs:
             }
           }
 
-          # Upload only the four expected release files.
+          # Require the versioned packages and their checksums first.
           $baseName = "ForgeSim-$env:RELEASE_VERSION-Windows-AMD64"
           $assetNames = @(
             "$baseName.zip"
@@ -347,6 +337,29 @@ jobs:
               $path
             }
           )
+
+          if ($tag -cmatch '-preview(?:\.|$)') {
+            $previewDownloads = [ordered]@{
+              "$baseName.zip" = "ForgeSim-Preview-Windows-x64.zip"
+              "$baseName-Setup.exe" = "ForgeSim-Preview-Windows-x64-Setup.exe"
+            }
+
+            foreach ($name in $previewDownloads.Keys) {
+              $source = Join-Path "release-assets" $name
+              $downloadName = $previewDownloads[$name]
+              $destination = Join-Path "release-assets" $downloadName
+              Copy-Item -LiteralPath $source -Destination $destination
+
+              $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+              [System.IO.File]::WriteAllText(
+                "$destination.sha256",
+                "$hash  $downloadName`n",
+                [System.Text.UTF8Encoding]::new($false)
+              )
+
+              $assetPaths += @($destination, "$destination.sha256")
+            }
+          }
 
           if ($null -eq $existingRelease) {
             $runUrl = (

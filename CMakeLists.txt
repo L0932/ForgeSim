@@ -1,60 +1,26 @@
 cmake_minimum_required(VERSION 3.24)
 
-# set project name
+set(FORGESIM_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${FORGESIM_VERSION_FILE}")
+file(READ "${FORGESIM_VERSION_FILE}" FORGESIM_VERSION_STRING)
+string(STRIP "${FORGESIM_VERSION_STRING}" FORGESIM_VERSION_STRING)
+
+set(FORGESIM_VERSION_NUMBER_PART "(0|[1-9][0-9]*)")
+set(FORGESIM_VERSION_PATTERN
+    "^(${FORGESIM_VERSION_NUMBER_PART}\\.${FORGESIM_VERSION_NUMBER_PART}\\.${FORGESIM_VERSION_NUMBER_PART})(-([0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*))?$")
+if(NOT FORGESIM_VERSION_STRING MATCHES "${FORGESIM_VERSION_PATTERN}")
+    message(FATAL_ERROR "VERSION must contain a version such as 0.1.0-preview.15.")
+endif()
+set(FORGESIM_VERSION_BASE "${CMAKE_MATCH_1}")
+set(FORGESIM_VERSION_PRERELEASE "${CMAKE_MATCH_6}")
+
 project(
     ForgeSim
-    VERSION 0.1.0
+    VERSION "${FORGESIM_VERSION_BASE}"
     DESCRIPTION "A modular real-time simulation framework and editor"
     LANGUAGES C CXX
 )
-
-set(
-    FORGESIM_VERSION_PRERELEASE
-    "dev"
-    CACHE STRING
-    "Prerelease identifier; empty for a stable release"
-)
-
-if(NOT FORGESIM_VERSION_PRERELEASE STREQUAL "")
-    if(NOT FORGESIM_VERSION_PRERELEASE MATCHES
-        "^[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*$")
-        message(
-            FATAL_ERROR
-            "FORGESIM_VERSION_PRERELEASE must contain "
-            "dot-separated letters, digits, or hyphens."
-        )
-    endif()
-endif()
-
-set(FORGESIM_VERSION_STRING "${PROJECT_VERSION}")
-
-if(NOT FORGESIM_VERSION_PRERELEASE STREQUAL "")
-    string(
-        APPEND FORGESIM_VERSION_STRING
-        "-${FORGESIM_VERSION_PRERELEASE}"
-    )
-endif()
-
-# Optional release guard supplied by release automation.
-set(
-    FORGESIM_EXPECTED_VERSION
-    ""
-    CACHE STRING
-    "Expected complete application version; empty disables the release guard"
-)
-
-if(NOT FORGESIM_EXPECTED_VERSION STREQUAL "")
-    if(NOT FORGESIM_VERSION_STRING STREQUAL FORGESIM_EXPECTED_VERSION)
-        message(
-            FATAL_ERROR
-            "Release version mismatch.\n"
-            "Expected: ${FORGESIM_EXPECTED_VERSION}\n"
-            "Configured: ${FORGESIM_VERSION_STRING}\n"
-            "Check project(VERSION ...) and "
-            "FORGESIM_VERSION_PRERELEASE."
-        )
-    endif()
-endif()
 
 message(STATUS "ForgeSim version: ${FORGESIM_VERSION_STRING}")
 
