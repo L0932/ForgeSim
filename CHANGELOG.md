@@ -13,6 +13,8 @@ contains the detailed implementation record.
   including linked and detached models.
 - Duplicate or delete scene objects from the Hierarchy context menu, or create
   an empty group directly under an object.
+- Navigate scene object rows with the arrow keys and expand or collapse an
+  entire scene hierarchy branch from its context menu.
 
 - Create, rename, and transform empty scene groups with undo and save support (#153).
 - Set and clear scene object parents from the Inspector with world placement
