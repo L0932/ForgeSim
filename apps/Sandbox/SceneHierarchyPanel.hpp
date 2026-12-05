@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <functional>
 #include <unordered_set>
+#include <vector>
 #include <ForgeSim/Assets/SceneAsset.hpp>
 
 namespace ForgeSim::Sandbox
@@ -18,6 +19,7 @@ namespace ForgeSim::Sandbox
         bool interactionDisabled = false;
         // Borrow only during Draw; scene replacements invalidate asset pointers.
         std::function<const Assets::SceneAsset*(const std::string&)> inspectModel;
+        std::function<void(SandboxObjectId, std::string)> renameObject;
     };
 
     struct SceneParentDrop
@@ -57,5 +59,8 @@ namespace ForgeSim::Sandbox
         std::optional<SceneParentDrop> m_ParentDrop;
         std::unordered_set<SandboxObjectId> m_CollapsedParents;
         ImGuiTextFilter m_Filter;
+        std::optional<SandboxObjectId> m_RenamingObject;
+        std::vector<char> m_RenameBuffer;
+        bool m_FocusRename = false;
     };
 }

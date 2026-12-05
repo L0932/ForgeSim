@@ -5,6 +5,8 @@
 #include "EditorSectionHeader.hpp"
 
 #include <algorithm>
+#include <cfloat>
+#include <utility>
 #include <string>
 #include <cstring>
 #include <unordered_map>
@@ -87,11 +89,11 @@ namespace ForgeSim::Sandbox
             ImGui::EndDragDropTarget();
         }
 
-        struct HierarchyRowAction { bool select = false; bool toggle = false; bool focus = false; };
+        struct HierarchyRowAction { bool select = false; bool toggle = false; bool focus = false; bool rename = false; };
 
         HierarchyRowAction DrawVisibilityRow(const std::string& label, const std::string& buttonId,
             bool selected, bool visible, ModelLinkStatus status = ModelLinkStatus::Local,
-            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr)
+            const SandboxObject* object = nullptr, std::optional<SceneParentDrop>* parentDrop = nullptr, bool canRename = false)
         {
             const auto& style = ImGui::GetStyle();
             const float buttonSize = ImGui::GetFrameHeight();
@@ -119,6 +121,12 @@ namespace ForgeSim::Sandbox
                 }
                 AcceptSceneParentDrop(object->id, *parentDrop);
             }
+            bool rename = false;
+            if (canRename && ImGui::BeginPopupContextItem("##ObjectActions"))
+            {
+                rename = ImGui::MenuItem("Rename", "F2");
+                ImGui::EndPopup();
+            }
             ImGui::SameLine();
             const bool toggle = ImGui::Button(buttonId.c_str(), ImVec2(buttonSize,buttonSize));
             ImGui::SetItemTooltip(visible ? "Hide in Scene (saved with the scene)" : "Show in Scene (saved with the scene)");
@@ -137,7 +145,7 @@ namespace ForgeSim::Sandbox
             draw->AddCircleFilled(center,radius*.28f,color);
             if (!visible) draw->AddLine({center.x-radius,center.y-radius},
                 {center.x+radius,center.y+radius},color,weight);
-            return {select,toggle,focus};
+            return {select,toggle,focus,rename};
         }
 
     }
@@ -171,6 +179,14 @@ namespace ForgeSim::Sandbox
             ImGui::End();
             return;
         }
+        if (context.interactionDisabled || context.selection.SelectedObjectIds().size() != 1 ||
+            context.selection.SelectedObjectId() != m_RenamingObject)
+            m_RenamingObject.reset();
+        const bool renameShortcut = !context.interactionDisabled && context.renameObject &&
+            !ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() &&
+            ImGui::IsWindowFocused() && ImGui::Shortcut(ImGuiKey_F2) &&
+            context.selection.SelectedObjectIds().size() == 1;
+        bool renameRowDrawn = false;
         m_FocusSelectionRequested = FocusSelectionShortcutPressed(context.interactionDisabled);
         m_OrbitSelectionRequested = OrbitSelectionShortcutPressed(context.interactionDisabled);
         m_ToggleSelectionHighlightRequested = ToggleSelectionHighlightShortcutPressed(context.interactionDisabled);
@@ -319,9 +335,39 @@ namespace ForgeSim::Sandbox
                         }
                         ImGui::SameLine();
                     }
-                    const auto action = DrawVisibilityRow(label, "##VisibilityObject_" + id,
+                    const auto beginRename = [&] {
+                        m_RenamingObject = object.id;
+                        m_RenameBuffer.assign(std::max<std::size_t>(256, object.name.size() + 1), '\0');
+                        std::copy(object.name.begin(), object.name.end(), m_RenameBuffer.begin());
+                        m_FocusRename = true;
+                    };
+                    if (renameShortcut && context.selection.IsObjectSelected(object.id)) beginRename();
+                    HierarchyRowAction action;
+                    if (m_RenamingObject == object.id)
+                    {
+                        renameRowDrawn = true;
+                        const bool requestFocus = std::exchange(m_FocusRename, false);
+                        if (requestFocus) ImGui::SetKeyboardFocusHere();
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        if (ImGui::InputText("##RenameObject", m_RenameBuffer.data(), m_RenameBuffer.size(),
+                                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
+                        {
+                            context.renameObject(object.id, m_RenameBuffer.data());
+                            m_RenamingObject.reset();
+                        }
+                        else if (!requestFocus && (ImGui::IsItemDeactivated() || !ImGui::IsItemActive()))
+                            m_RenamingObject.reset();
+                    }
+                    else action = DrawVisibilityRow(label, "##VisibilityObject_" + id,
                         context.selection.IsObjectSelected(object.id), visible, status, &object,
-                        context.interactionDisabled ? nullptr : &m_ParentDrop);
+                        context.interactionDisabled ? nullptr : &m_ParentDrop,
+                        !context.interactionDisabled && static_cast<bool>(context.renameObject));
+                    if (action.rename)
+                    {
+                        context.selection.SelectObject(object.id);
+                        beginRename();
+                        renameRowDrawn = true;
+                    }
                     if (action.focus) m_FocusSelectionRequested = true;
                     if (action.select)
                         context.selection.ClickObject(object.id, ImGui::GetIO().KeyCtrl, ImGui::GetIO().KeyShift, rangeOrder);
@@ -392,7 +438,9 @@ namespace ForgeSim::Sandbox
         ImGui::EndDisabled();
         ImGui::PopStyleVar(2);
         if (m_ParentDrop && m_ParentDrop->parentId) m_CollapsedParents.erase(*m_ParentDrop->parentId);
-        if (ImGui::BeginPopupContextWindow("##HierarchyActions"))
+        if (!renameRowDrawn) m_RenamingObject.reset();
+        if (ImGui::BeginPopupContextWindow("##HierarchyActions",
+                ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
         {
             if (ImGui::MenuItem("Create Empty", nullptr, false, !context.interactionDisabled))
                 m_CreateEmptyRequested = true;

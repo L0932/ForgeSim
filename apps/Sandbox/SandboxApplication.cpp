@@ -639,7 +639,9 @@ namespace ForgeSim::Sandbox
 						input.GetMouseButtonState(
 							Platform::MouseButton::Right).held,
                     .inspectModel = [this](const std::string& reference)
-                    { return m_Renderer.InspectModelHierarchy(reference); }
+                    { return m_Renderer.InspectModelHierarchy(reference); },
+                    .renameObject = [&](SandboxObjectId id, std::string name)
+                    { static_cast<void>(transformEditor.RenameObject(scene, id, std::move(name))); }
 				});
 
 			const auto windowExtent = m_Window.GetWindowExtent();

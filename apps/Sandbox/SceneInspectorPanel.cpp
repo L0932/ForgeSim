@@ -11,6 +11,7 @@
 #include "ObjectTransformSelection.hpp"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <limits>
 
@@ -287,6 +288,15 @@ namespace ForgeSim::Sandbox
 
         const auto objectBounds = object->localBounds.value_or(context.modelBounds);
         const auto count = context.selection.SelectedObjectIds().size();
+        const auto beginObjectField = [](const char* label)
+        {
+            const float fieldX = ImGui::GetCursorPosX() + ImGui::CalcTextSize("Parent").x +
+                ImGui::GetStyle().ItemSpacing.x;
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(label);
+            ImGui::SameLine(fieldX);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+        };
         if (count > 1)
         {
             ImGui::Text("%zu objects selected", count);
@@ -299,7 +309,8 @@ namespace ForgeSim::Sandbox
             std::copy(object->name.begin(), object->name.end(), name.begin());
             const auto id = std::to_string(object->id);
             ImGui::PushID(id.c_str());
-            if (ImGui::InputText("Name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
+            beginObjectField("Name");
+            if (ImGui::InputText("##Name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
                 static_cast<void>(context.transformEditor->RenameObject(context.scene, object->id, name.data()));
             ImGui::PopID();
         }
@@ -316,7 +327,8 @@ namespace ForgeSim::Sandbox
             const auto* parent = object->parentId ? context.scene.FindObject(*object->parentId) : nullptr;
             bool parentRequested = false;
             std::optional<SandboxObjectId> requestedParent;
-            if (ImGui::BeginCombo("Parent", mixed ? "(Mixed)" : parent ? parent->name.c_str() : "(Scene root)"))
+            beginObjectField("Parent");
+            if (ImGui::BeginCombo("##Parent", mixed ? "(Mixed)" : parent ? parent->name.c_str() : "(Scene root)"))
             {
                 if (ImGui::Selectable("(Scene root)", !mixed && !parent)) parentRequested = true;
                 for (const auto& candidate : context.scene.Objects())
