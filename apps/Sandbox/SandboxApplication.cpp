@@ -1155,6 +1155,7 @@ namespace ForgeSim::Sandbox
                 for (const auto& light : scene.SpotLights()) addLightTarget(light);
             }
 
+			const auto objectBeforePick = selection.SelectedObjectId();
 			selectionController.Update(
 				input,
 				viewport.cursorPixels,
@@ -1172,6 +1173,10 @@ namespace ForgeSim::Sandbox
                     const auto* query = m_Renderer.InspectObjectNodes(object);
                     return asset && query ? query->Pick(*asset, ray, object.WorldMatrix(),object.nodeOverrides) : std::nullopt;
                 });
+
+            if (const auto objectAfterPick = selection.SelectedObjectId();
+                objectAfterPick && objectAfterPick != objectBeforePick)
+                hierarchyPanel.RevealObject(*objectAfterPick);
 
             selectionOrbit.ObserveSelection(selection);
 

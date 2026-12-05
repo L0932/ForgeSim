@@ -14,6 +14,7 @@ contains the detailed implementation record.
 - Duplicate or delete scene objects from the Hierarchy context menu, or create
   an empty group directly under an object.
 - Navigate scene objects and imported nodes with the arrow keys.
+- Reveal objects selected in the viewport in the Hierarchy.
 
 - Create, rename, and transform empty scene groups with undo and save support (#153).
 - Set and clear scene object parents from the Inspector with world placement

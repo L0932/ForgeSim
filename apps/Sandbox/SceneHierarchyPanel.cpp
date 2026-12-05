@@ -260,6 +260,19 @@ namespace ForgeSim::Sandbox
                 { return term.b != term.e && term.b[0] == '-'; });
         }
         const bool filtering = m_Filter.IsActive();
+        const auto reveal = std::exchange(m_RevealObject, std::nullopt);
+        const auto* revealTarget = reveal && context.selection.SelectedObjectId() == reveal
+            ? context.scene.FindObject(*reveal) : nullptr;
+        if (revealTarget && !m_Filter.PassFilter(revealTarget->name.c_str())) revealTarget = nullptr;
+        if (revealTarget && !filtering)
+        {
+            for (auto parent = revealTarget->parentId; parent;)
+            {
+                m_CollapsedParents.erase(*parent);
+                const auto* ancestor = context.scene.FindObject(*parent);
+                parent = ancestor ? ancestor->parentId : std::nullopt;
+            }
+        }
         struct ObjectRow { const SandboxObject* object; unsigned depth; };
         std::unordered_map<SandboxObjectId, std::vector<const SandboxObject*>> children;
         for (const auto& object : context.scene.Objects())
@@ -335,7 +348,7 @@ namespace ForgeSim::Sandbox
 
         if (!filtering || objectMatches > 0)
         {
-            if (changed && filtering) ImGui::SetNextItemOpen(true);
+            if (revealTarget || (changed && filtering)) ImGui::SetNextItemOpen(true);
             if (EditorSectionHeader("Objects", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 ImGui::Indent();
@@ -433,6 +446,7 @@ namespace ForgeSim::Sandbox
                             break;
                         }
                     }
+                    if (revealTarget == &object) ImGui::SetScrollHereY();
                     if (action.focus) m_FocusSelectionRequested = true;
                     if (action.select)
                         context.selection.ClickObject(object.id, ImGui::GetIO().KeyCtrl, ImGui::GetIO().KeyShift, rangeOrder);

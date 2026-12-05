@@ -32,6 +32,7 @@ namespace ForgeSim::Sandbox
     {
     public:
         void Draw(const SceneHierarchyPanelContext& context);
+        void RevealObject(SandboxObjectId id) noexcept { m_RevealObject = id; }
         [[nodiscard]] std::optional<bool> SelectionVisibilityRequested() const noexcept { return m_SelectionVisibilityRequested; }
         [[nodiscard]] bool DuplicateSelectionRequested() const noexcept { return m_DuplicateSelectionRequested; }
         [[nodiscard]] bool DeleteSelectionRequested() const noexcept { return m_DeleteSelectionRequested; }
@@ -62,6 +63,7 @@ namespace ForgeSim::Sandbox
         std::unordered_set<SandboxObjectId> m_CollapsedParents;
         ImGuiTextFilter m_Filter;
         std::optional<SandboxObjectId> m_RenamingObject;
+        std::optional<SandboxObjectId> m_RevealObject;
         std::vector<char> m_RenameBuffer;
         bool m_FocusRename = false;
     };
