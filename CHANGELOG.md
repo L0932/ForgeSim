@@ -15,6 +15,8 @@ contains the detailed implementation record.
 - Create empty groups from the Hierarchy context menu and drag scene objects
   onto a parent or the scene root. Collapse parent rows, omit cyclic parent
   choices, and move multi-object selections with a centered gizmo (#153).
+- Duplicate scene subtrees with remapped parents and delete them after
+  confirmation. Each operation supports undo and redo (#153).
 
 - Track imported model source revisions in scene files and retain unresolved
   overrides without applying them when the source revision or targets cannot be

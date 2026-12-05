@@ -110,6 +110,7 @@ namespace ForgeSim::Sandbox
         std::optional<SceneSelection> afterSelection;
     };
 
+    [[nodiscard]] bool SelectionIncludesSceneParent(const SandboxScene& scene, const SceneSelection& selection);
     [[nodiscard]] bool CanDuplicateSceneSelection(const SandboxScene& scene, const SceneSelection& selection);
     [[nodiscard]] bool CanDeleteSceneSelection(const SandboxScene& scene, const SceneSelection& selection);
 

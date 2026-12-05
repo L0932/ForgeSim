@@ -433,6 +433,7 @@ namespace ForgeSim::Sandbox
 		std::string sceneFileMessage;
         ModelImportPanel modelImportPanel;
         std::optional<ModelNodeSelection> pendingNodeDeletion;
+        std::optional<SceneSelection> pendingSubtreeDeletion;
         SceneSaveTransferPanel sceneSaveTransferPanel;
         bool resumePendingAfterTransfer = false;
 
@@ -1101,6 +1102,8 @@ namespace ForgeSim::Sandbox
                     else
                         pendingNodeDeletion = node;
                 }
+                else if (SelectionIncludesSceneParent(scene, selection))
+                    pendingSubtreeDeletion = selection;
                 else
                 {
                     sceneEntitiesChanged = transformEditor.DeleteSelection(scene, selection);
@@ -1530,6 +1533,27 @@ namespace ForgeSim::Sandbox
                 ImGui::EndPopup();
             }
             else if (!ImGui::IsPopupOpen("Delete model node?")) pendingNodeDeletion.reset();
+
+            std::optional<SceneSelection> deleteSubtreeAfterFrame;
+            if (pendingSubtreeDeletion && !ImGui::IsPopupOpen("Delete scene hierarchy?"))
+                ImGui::OpenPopup("Delete scene hierarchy?");
+            if (ImGui::BeginPopupModal("Delete scene hierarchy?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+            {
+                ImGui::TextUnformatted("Delete the selected objects and all their descendants?");
+                if (ImGui::Button("Delete hierarchy"))
+                {
+                    deleteSubtreeAfterFrame = std::exchange(pendingSubtreeDeletion, std::nullopt);
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                {
+                    pendingSubtreeDeletion.reset();
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            }
+            else if (!ImGui::IsPopupOpen("Delete scene hierarchy?")) pendingSubtreeDeletion.reset();
 
 			bool openAfterFrame = false;
             std::optional<std::filesystem::path> importAfterFrame = droppedModel;
@@ -2087,6 +2111,15 @@ namespace ForgeSim::Sandbox
 					std::chrono::steady_clock::now() - *startupStart).count();
 				Core::LogInfo("Startup through first editor buffer swap: " + std::to_string(elapsed) + " ms");
 			}
+
+            if (deleteSubtreeAfterFrame && transformEditor.DeleteSelection(scene, *deleteSubtreeAfterFrame))
+            {
+                selection = std::move(*deleteSubtreeAfterFrame);
+                refreshNodeBounds();
+                inspectorPanel.Reset();
+                lightPickTargets.clear();
+                sceneFileMessage = "Scene hierarchy deleted. Undo restores it.";
+            }
 
             if (deleteNodeAfterFrame || restoreNodeAfterFrame)
             {

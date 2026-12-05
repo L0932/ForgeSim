@@ -12,6 +12,8 @@
 #include <utility>
 #include <type_traits>
 #include <optional>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace ForgeSim::Sandbox
 {
@@ -261,6 +263,7 @@ namespace ForgeSim::Sandbox
                 for (auto it = batch.edits.rbegin(); it != batch.edits.rend(); ++it)
                     if (!apply(*it)) return false;
             }
+            RefreshSceneObjectTransforms(prepared.Objects());
             scene = std::move(prepared);
             return true;
         }
@@ -305,12 +308,18 @@ namespace ForgeSim::Sandbox
 		}
 	}
 
+    bool SelectionIncludesSceneParent(const SandboxScene& scene, const SceneSelection& selection)
+    {
+        return std::ranges::any_of(scene.Objects(), [&](const auto& object) {
+            return object.parentId && selection.IsObjectSelected(*object.parentId);
+        });
+    }
+
     bool CanDeleteSceneSelection(const SandboxScene& scene, const SceneSelection& selection)
     {
         if (selection.SelectedObjectId())
             return std::ranges::all_of(selection.SelectedObjectIds(), [&](SandboxObjectId id) {
-                return scene.FindObject(id) && std::ranges::none_of(scene.Objects(),
-                    [id](const auto& object) { return object.parentId == id; });
+                return scene.FindObject(id) != nullptr;
             });
         if (const auto id = selection.SelectedLightId())
         {
@@ -325,8 +334,7 @@ namespace ForgeSim::Sandbox
     {
         if (selection.SelectedObjectId())
             return std::ranges::all_of(selection.SelectedObjectIds(), [&](SandboxObjectId id) {
-                return scene.FindObject(id) && std::ranges::none_of(scene.Objects(),
-                    [id](const auto& object) { return object.parentId == id; });
+                return scene.FindObject(id) != nullptr;
             });
         if (const auto id = selection.SelectedLightId())
         {
@@ -336,39 +344,58 @@ namespace ForgeSim::Sandbox
         return false;
     }
 
+    namespace
+    {
+        std::unordered_set<SandboxObjectId> SelectedSubtrees(const SandboxScene& scene, const SceneSelection& selection)
+        {
+            const auto ids = selection.SelectedObjectIds();
+            std::unordered_set<SandboxObjectId> included(ids.begin(), ids.end());
+            VisitSceneParents(scene.Objects(), [&](const auto& object, const auto* parent)
+            {
+                if (parent && included.contains(parent->id)) included.insert(object.id);
+            });
+            return included;
+        }
+    }
+
     bool SceneEditHistory::DuplicateSelection(SandboxScene& scene, SceneSelection& selection)
     {
         if (!CanDuplicateSceneSelection(scene, selection)) return false;
-        if (selection.SelectedObjectIds().size() > 1)
+        if (selection.SelectedObjectId())
         {
             SandboxScene prepared = scene;
             ObjectBatchEdit batch;
             batch.beforeSelection = selection;
-            SceneSelection copies;
-            for (const auto id : selection.SelectedObjectIds())
+            const auto included = SelectedSubtrees(scene, selection);
+            std::unordered_map<SandboxObjectId, SandboxObjectId> copies;
+            const auto duplicate = [&](const SandboxObject& source)
             {
-                const auto* source = scene.FindObject(id);
-                if (!source) return false;
-                auto copy = *source;
-                copy.name = NextCopyName(prepared, copy.name);
+                auto copy = source;
+                if (!source.parentId || !included.contains(*source.parentId))
+                    copy.name = NextCopyName(prepared, copy.name);
                 copy.id = prepared.AddModelObject(copy.name, copy.modelPath);
-                const auto index = prepared.Objects().size() - 1;
-                batch.edits.emplace_back(ObjectCreationEdit{copy, index, scene.IsObjectVisible(id)});
-                copies.AddObject(copy.id);
+                copies.emplace(source.id, copy.id);
+                batch.edits.emplace_back(ObjectCreationEdit{std::move(copy), prepared.Objects().size() - 1,
+                    scene.IsObjectVisible(source.id)});
+            };
+            for (const auto id : selection.SelectedObjectIds()) duplicate(*scene.FindObject(id));
+            for (const auto& source : scene.Objects())
+                if (included.contains(source.id) && !copies.contains(source.id)) duplicate(source);
+            for (auto& edit : batch.edits)
+            {
+                auto& copy = std::get<ObjectCreationEdit>(edit).object;
+                if (!copy.parentId) continue;
+                if (const auto parent = copies.find(*copy.parentId); parent != copies.end())
+                    copy.parentId = parent->second;
             }
-            batch.afterSelection = std::move(copies);
+            SceneSelection copiedSelection;
+            for (const auto id : selection.SelectedObjectIds()) copiedSelection.AddObject(copies.at(id));
+            batch.afterSelection = std::move(copiedSelection);
             return ApplyObjectBatch(scene, std::move(batch), &selection);
         }
         SandboxScene prepared = scene;
         std::optional<SceneEdit> edit;
-        if (const auto id = selection.SelectedObjectId())
-        {
-            auto copy = *scene.FindObject(*id);
-            copy.id = prepared.AddModelObject(copy.name, copy.modelPath);
-            copy.name = NextCopyName(scene, copy.name);
-            edit = ObjectCreationEdit{copy, scene.Objects().size(), scene.IsObjectVisible(*id)};
-        }
-        else if (const auto lightId = selection.SelectedLightId())
+        if (const auto lightId = selection.SelectedLightId())
         {
             for (const auto& light : scene.PointLights()) if (light.id == *lightId)
             {
@@ -515,28 +542,22 @@ namespace ForgeSim::Sandbox
     bool SceneEditHistory::DeleteSelection(SandboxScene& scene, SceneSelection& selection)
     {
         if (!CanDeleteSceneSelection(scene, selection)) return false;
-        if (selection.SelectedObjectIds().size() > 1)
+        if (selection.SelectedObjectId())
         {
             ObjectBatchEdit batch;
             batch.beforeSelection = selection;
             batch.afterSelection = SceneSelection{};
             // Delete from the end so reverse replay restores original list positions.
+            const auto included = SelectedSubtrees(scene, selection);
             const auto objects = scene.Objects();
             for (std::size_t i = objects.size(); i > 0; --i)
-                if (selection.IsObjectSelected(objects[i - 1].id))
+                if (included.contains(objects[i - 1].id))
                     batch.edits.emplace_back(ObjectRemovalEdit{objects[i - 1], i - 1,
                         scene.IsObjectVisible(objects[i - 1].id)});
-            if (batch.edits.size() != selection.SelectedObjectIds().size()) return false;
             return ApplyObjectBatch(scene, std::move(batch), &selection);
         }
         std::optional<SceneEdit> edit;
-        if (const auto id = selection.SelectedObjectId())
-        {
-            const auto objects = scene.Objects();
-            for (std::size_t i = 0; i < objects.size(); ++i)
-                if (objects[i].id == *id) edit = ObjectRemovalEdit{objects[i], i, scene.IsObjectVisible(*id)};
-        }
-        else if (const auto lightId = selection.SelectedLightId())
+        if (const auto lightId = selection.SelectedLightId())
         {
             if (*lightId == scene.MainDirectionalLight().id)
                 edit = DirectionalLightRemovalEdit{scene.MainDirectionalLight(), scene.IsLightVisible(*lightId)};

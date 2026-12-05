@@ -371,14 +371,13 @@ namespace ForgeSim::Sandbox
             ImGui::SameLine();
             if (ImGui::Button("Hide selection")) m_SelectionVisibilityRequested = false;
         }
-        const bool hasSelectedParent = std::ranges::any_of(context.scene.Objects(), [&](const auto& object) {
-            return object.parentId && context.selection.IsObjectSelected(*object.parentId);
-        });
+        const bool hasSelectedParent = SelectionIncludesSceneParent(context.scene, context.selection);
         ImGui::BeginDisabled(!CanDuplicateSceneSelection(context.scene, context.selection));
         if (ImGui::Button("Duplicate selection", ImVec2(-1, 0)))
             m_DuplicateSelectionRequested = true;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Duplicate at the same position (Ctrl+D), then use Move. One directional light is supported; it cannot be duplicated.");
+            ImGui::SetTooltip(hasSelectedParent ? "Duplicate selected objects and their descendants (Ctrl+D)." :
+                "Duplicate at the same position (Ctrl+D), then use Move to separate the copy.");
         ImGui::EndDisabled();
         const auto& selectedNode = context.selection.SelectedNode();
         const auto* owner = selectedNode ? context.scene.FindObject(selectedNode->objectId) : nullptr;
@@ -387,7 +386,7 @@ namespace ForgeSim::Sandbox
         if (ImGui::Button("Delete selection", ImVec2(-1, 0)))
             m_DeleteSelectionRequested = true;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip(hasSelectedParent ? "Unparent the children before deleting their parent." :
+            ImGui::SetTooltip(hasSelectedParent ? "Delete the selected objects and their descendants after confirmation." :
                 "Remove the selected model node, model instance, or light (Delete). Undo restores it.");
         ImGui::EndDisabled();
         ImGui::EndDisabled();

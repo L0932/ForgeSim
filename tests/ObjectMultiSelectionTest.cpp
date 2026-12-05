@@ -228,6 +228,46 @@ namespace
             }), "A selected descendant follows its selected ancestor once");
     }
 
+    void SubtreeHistory()
+    {
+        Fixture f;
+        const auto root = f.ids[3], child = f.ids[1], leaf = f.ids[2];
+        f.scene.FindObject(child)->parentId = root;
+        f.scene.FindObject(leaf)->parentId = child;
+        f.scene.FindObject(leaf)->nodeOverrides[0].position.x = 2.0f;
+        RefreshSceneObjectTransforms(f.scene.Objects());
+        f.selection.SelectObject(root);
+        f.selection.AddObject(leaf);
+        SceneEditHistory history;
+        Require(SelectionIncludesSceneParent(f.scene, f.selection) &&
+            history.DuplicateSelection(f.scene, f.selection) && f.scene.Objects().size() == 7,
+            "Parent and descendant selections copy the complete subtree once");
+        const auto rootCopy = f.selection.SelectedObjectIds().front();
+        const auto leafCopy = *f.selection.SelectedObjectId();
+        const auto childCopy = *f.scene.FindObject(leafCopy)->parentId;
+        Require(rootCopy != root && childCopy != child && leafCopy != leaf &&
+            f.scene.FindObject(childCopy)->parentId == rootCopy &&
+            !f.scene.IsObjectVisible(leafCopy), "Copied descendants use remapped parents and retain visibility");
+        f.scene.FindObject(leafCopy)->nodeOverrides[0].position.x = 5.0f;
+        Require(f.scene.FindObject(leaf)->nodeOverrides[0].position.x == 2.0f,
+            "Copy owns independent node overrides");
+        Require(history.Undo(f.scene, &f.selection) && f.scene.Objects().size() == 4 &&
+            f.selection.IsObjectSelected(root) && f.selection.IsObjectSelected(leaf),
+            "One undo removes the complete copy and restores selection");
+        Require(history.Redo(f.scene, &f.selection) && f.scene.FindObject(leafCopy)->parentId == childCopy,
+            "Redo restores the same copied hierarchy");
+
+        f.selection.SelectObject(rootCopy);
+        Require(history.DeleteSelection(f.scene, f.selection) && !f.scene.FindObject(childCopy) &&
+            !f.scene.FindObject(leafCopy) && f.scene.FindObject(leaf),
+            "Deleting a parent removes its subtree while leaving the original intact");
+        Require(history.Undo(f.scene, &f.selection) && f.scene.FindObject(childCopy)->parentId == rootCopy &&
+            !f.scene.IsObjectVisible(leafCopy) && f.selection.IsObjectSelected(rootCopy),
+            "One undo restores the deleted hierarchy, visibility, and selection");
+        Require(history.Redo(f.scene, &f.selection) && !f.scene.FindObject(rootCopy),
+            "Redo removes the complete hierarchy");
+    }
+
     void ViewportGestures()
     {
         Fixture f;
@@ -257,7 +297,7 @@ namespace
 }
 int main()
 {
-    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); MoveObjectsInHierarchy(); ViewportGestures(); }
+    try { SelectionGestures(); BatchHistory(); GroupTransformsAndFocus(); EditorGroupDragAndPivots(); MoveObjectsInHierarchy(); SubtreeHistory(); ViewportGestures(); }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
     std::cout << "Object multi-selection tests passed\n";
 }
