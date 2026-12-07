@@ -10,12 +10,13 @@
 namespace ForgeSim::Sandbox
 {
     const SceneViewportState& SceneViewportPanel::Begin(
-        const glm::vec2& framebufferScale)
+        const glm::vec2& framebufferScale, bool modeShortcutsBlocked)
     {
         m_State = {};
         m_ImageDrawn = false;
 
-        if(m_Maximized)
+        const bool expanded = m_Maximized || m_PresentationMode;
+        if (expanded)
         {
             // Keep the docked Scene alive behind a temporary, unsaved window.
             // Maximizing must not rewrite the user's dock layout.
@@ -46,9 +47,9 @@ namespace ForgeSim::Sandbox
             ImVec2{ 0.0f, 0.0f });
 
         const bool visible = ImGui::Begin(
-            m_Maximized ? "Scene (maximized)###ForgeSimMaximizedScene" : "Scene",
+            expanded ? "Scene (expanded)###ForgeSimMaximizedScene" : "Scene",
             nullptr,
-            (m_Maximized ? ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings|
+            (expanded ? ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings|
                 ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize : 0) |
             ImGuiWindowFlags_NoScrollbar |
             ImGuiWindowFlags_NoScrollWithMouse |
@@ -60,9 +61,6 @@ namespace ForgeSim::Sandbox
         {
             return m_State;
         }
-
-        m_ToggleMaximizeAfterFrame=SceneShortcutPressed(ImGuiKey_Space,false,false,true);
-        m_State.duplicateSelectionRequested = DuplicateSelectionShortcutPressed();
 
         const ImVec2 position = ImGui::GetCursorScreenPos();
         const ImVec2 size = ImGui::GetContentRegionAvail();
@@ -107,17 +105,25 @@ namespace ForgeSim::Sandbox
                     position.y + size.y
                 });
 
-        // F, Ctrl+F, Delete, selection overlays and Esc opt into hover routing; other shortcuts retain keyboard-focus
-        // requirements. Hover must be over scene content, not its tab/title bar.
-        m_State.toggleSelectionHighlightRequested =
-            ToggleSelectionHighlightShortcutPressed(false, m_State.hovered);
+        // Route viewport shortcuts over scene content even when another panel has focus.
         m_State.focusSelectionRequested = FocusSelectionShortcutPressed(false, m_State.hovered);
         m_State.orbitSelectionRequested = OrbitSelectionShortcutPressed(false, m_State.hovered);
-        m_State.deleteSelectionRequested = DeleteSelectionShortcutPressed(false, m_State.hovered);
-        const bool escapeRequested = SceneShortcutPressed(ImGuiKey_Escape, false, false, false, m_State.hovered);
-        // Esc only restores the panel layout; orbit is toggled with Ctrl+F.
-        const bool restoreMaximized = m_Maximized && escapeRequested;
-        m_ToggleMaximizeAfterFrame = m_ToggleMaximizeAfterFrame || restoreMaximized;
+        const bool escapeRequested =
+            SceneShortcutPressed(ImGuiKey_Escape, modeShortcutsBlocked, false, false, m_State.hovered);
+        if (SceneShortcutPressed(ImGuiKey_F11, modeShortcutsBlocked, false, false, m_State.hovered) ||
+            (m_PresentationMode && escapeRequested))
+            RequestPresentationToggle();
+
+        if (!m_PresentationMode)
+        {
+            m_State.duplicateSelectionRequested = DuplicateSelectionShortcutPressed();
+            m_State.toggleSelectionHighlightRequested =
+                ToggleSelectionHighlightShortcutPressed(false, m_State.hovered);
+            m_State.deleteSelectionRequested = DeleteSelectionShortcutPressed(false, m_State.hovered);
+            m_ToggleMaximizeAfterFrame =
+                SceneShortcutPressed(ImGuiKey_Space, modeShortcutsBlocked, false, true, m_State.hovered) ||
+                (m_Maximized && escapeRequested);
+        }
 
         return m_State;
     }
@@ -159,6 +165,16 @@ namespace ForgeSim::Sandbox
     void SceneViewportPanel::End()
     {
         ImGui::End();
-        if(m_ToggleMaximizeAfterFrame) { SetMaximized(!m_Maximized);m_ToggleMaximizeAfterFrame=false; }
+        if (m_TogglePresentationAfterFrame)
+        {
+            m_PresentationMode = !m_PresentationMode;
+            m_FocusRequested = true;
+        }
+        else if (m_ToggleMaximizeAfterFrame)
+        {
+            SetMaximized(!m_Maximized);
+        }
+        m_TogglePresentationAfterFrame = false;
+        m_ToggleMaximizeAfterFrame = false;
     }
 }

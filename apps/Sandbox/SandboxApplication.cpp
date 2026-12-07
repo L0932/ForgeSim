@@ -552,9 +552,11 @@ namespace ForgeSim::Sandbox
             screenshotTools.DrawMenu(sceneViewportPanel,!changePending && !transformEditor.IsActive() &&
                 !input.GetMouseButtonState(Platform::MouseButton::Right).held);
 
+            const bool presentationMode = sceneViewportPanel.PresentationMode();
             SceneToolbarRequest toolbarRequest;
             const bool layoutReset = m_DebugUI.BeginWorkspace([&]
             {
+                if (presentationMode) return;
                 toolbarRequest = sceneFilePanel.DrawToolbar(SceneToolbarContext{
                     .actionsAllowed = !changePending && !transformEditor.IsActive() &&
                         !input.GetMouseButtonState(Platform::MouseButton::Right).held,
@@ -658,7 +660,9 @@ namespace ForgeSim::Sandbox
 					: 1.0f
 			};
 
-            SceneViewportState viewport = sceneViewportPanel.Begin(framebufferScale);
+            const bool viewportModeShortcutsBlocked = changePending || transformEditor.IsActive() ||
+                input.GetMouseButtonState(Platform::MouseButton::Right).held;
+            SceneViewportState viewport = sceneViewportPanel.Begin(framebufferScale, viewportModeShortcutsBlocked);
             std::optional<std::filesystem::path> droppedModel;
 
 			if (viewport.IsDrawable())
@@ -672,17 +676,14 @@ namespace ForgeSim::Sandbox
 				sceneViewportPanel.DrawImage(
 					m_Renderer.SceneColorTexture());
                 droppedModel = sceneViewportPanel.AcceptModelDrop(m_EditorSession->ProjectRoot(),
-                    !changePending && !transformEditor.IsActive() &&
-                    !input.GetMouseButtonState(Platform::MouseButton::Right).held &&
+                    !presentationMode && !viewportModeShortcutsBlocked &&
                     fileRequest.action == SceneFileAction::None && !fileRequest.createCube && !fileRequest.createEmptyGroup && !fileRequest.createLight &&
                     !hierarchyPanel.CreateEmptyRequested() && !hierarchyPanel.ParentDrop());
 			}
 
-            screenshotTools.HandleShortcuts(changePending || transformEditor.IsActive() ||
-                input.GetMouseButtonState(Platform::MouseButton::Right).held);
-            editorUI = m_DebugUI.DrawTransformEditorToolbar(viewport,
-                changePending || transformEditor.IsActive() ||
-                input.GetMouseButtonState(Platform::MouseButton::Right).held);
+            screenshotTools.HandleShortcuts(viewportModeShortcutsBlocked);
+            if (!presentationMode)
+                editorUI = m_DebugUI.DrawTransformEditorToolbar(viewport, viewportModeShortcutsBlocked);
 
 			const bool leftMouseDown =
 				input.GetMouseButtonState(
@@ -1004,7 +1005,8 @@ namespace ForgeSim::Sandbox
             SceneSelection gizmoSelection = selection;
             // Gizmo visibility is independent of selection tint. Keep the real
             // selection intact for the Inspector, focus/orbit and later restore.
-            if (!scene.RenderingSettings().viewport.showTransformGizmo) gizmoSelection.Clear();
+            if (presentationMode || !scene.RenderingSettings().viewport.showTransformGizmo)
+                gizmoSelection.Clear();
             // Hidden members still participate when another selected object has a visible gizmo.
             const bool anyVisibleObject = std::any_of(selection.SelectedObjectIds().begin(),
                 selection.SelectedObjectIds().end(), [&](auto id) { return isVisibleInHierarchy(id); });
@@ -1142,7 +1144,7 @@ namespace ForgeSim::Sandbox
             // Evaluate after navigation and entity edits, using the same view,
             // projection and logical height as rendering this frame.
             lightPickTargets.clear();
-            if (scene.RenderingSettings().viewport.showSceneLights && viewport.IsDrawable())
+            if (!presentationMode && scene.RenderingSettings().viewport.showSceneLights && viewport.IsDrawable())
             {
                 const auto addLightTarget = [&](const auto& light)
                 {
@@ -1200,13 +1202,13 @@ namespace ForgeSim::Sandbox
 
                 .flipEnvironmentVertically = scene.RenderingSettings().flipEnvironmentVertically,
 
-				.showGrid = scene.RenderingSettings().viewport.showReferenceGrid,
+				.showGrid = !presentationMode && scene.RenderingSettings().viewport.showReferenceGrid,
 
 				.showObjectBounds =
-					scene.RenderingSettings().viewport.showObjectBounds,
+					!presentationMode && scene.RenderingSettings().viewport.showObjectBounds,
 
-				.showLights = scene.RenderingSettings().viewport.showSceneLights,
-                .showDirectionalLightGuide = scene.HasDirectionalLight() && scene.IsLightVisible(scene.MainDirectionalLight().id),
+				.showLights = !presentationMode && scene.RenderingSettings().viewport.showSceneLights,
+                .showDirectionalLightGuide = !presentationMode && scene.HasDirectionalLight() && scene.IsLightVisible(scene.MainDirectionalLight().id),
 
 				.directionalShadows = scene.RenderingSettings().directionalShadows,
                 .fxaa = m_DebugUI.Fxaa(),
@@ -1217,7 +1219,7 @@ namespace ForgeSim::Sandbox
 
 				.selectionHighlight = {
 					.enabled =
-						scene.RenderingSettings().viewport.showSelectionHighlight,
+						!presentationMode && scene.RenderingSettings().viewport.showSelectionHighlight,
 
 					.color =
 						m_DebugUI.SelectionHighlightColor(),
@@ -1252,15 +1254,15 @@ namespace ForgeSim::Sandbox
 				},
 				renderSettings);
 
-            if (viewport.IsDrawable() && scene.RenderingSettings().viewport.showReferenceGrid)
+            if (!presentationMode && viewport.IsDrawable() && scene.RenderingSettings().viewport.showReferenceGrid)
                 DrawGridScaleOverlay({viewport.position.x,viewport.position.y},
                     {viewport.size.x,viewport.size.y},
                     m_Renderer.ReferenceGridSpacing(), selectionOrbit.Active());
 
-            if (selectionOrbit.Active() && viewport.IsDrawable())
+            if (!presentationMode && selectionOrbit.Active() && viewport.IsDrawable())
                 ImGui::GetWindowDrawList()->AddText(ImVec2(viewport.position.x+12,viewport.position.y+viewport.size.y-24),
                     IM_COL32(240,220,135,255),"Orbit mode | RMB drag: orbit | Wheel: zoom | Ctrl+F: return");
-            if (!transformEditor.NodeGizmoMessage().empty() && viewport.IsDrawable())
+            if (!presentationMode && !transformEditor.NodeGizmoMessage().empty() && viewport.IsDrawable())
                 ImGui::GetWindowDrawList()->AddText(nullptr,0,ImVec2(viewport.position.x+12,viewport.position.y+12),
                     IM_COL32(255,210,130,255),transformEditor.NodeGizmoMessage().data(),nullptr,
                     std::max(1.0f,viewport.size.x-24));
@@ -1988,7 +1990,7 @@ namespace ForgeSim::Sandbox
 				static_cast<std::uint32_t>(framebufferExtent.width),
 				static_cast<std::uint32_t>(framebufferExtent.height));
 
-            screenshotTools.DrawFeedback();
+            if (!presentationMode) screenshotTools.DrawFeedback();
 			m_DebugUI.EndFrame();
             screenshotTools.EndFrame(m_Renderer.SceneColorTexture(),static_cast<std::uint32_t>(framebufferExtent.width),
                 static_cast<std::uint32_t>(framebufferExtent.height),viewport.IsDrawable());

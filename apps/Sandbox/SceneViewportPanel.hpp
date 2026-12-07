@@ -34,7 +34,7 @@ namespace ForgeSim::Sandbox
     public:
         // Begin and End must be paired, including when not drawable.
         [[nodiscard]] const SceneViewportState& Begin(
-            const glm::vec2& framebufferScale);
+            const glm::vec2& framebufferScale, bool modeShortcutsBlocked = false);
 
         void DrawImage(unsigned int textureHandle);
         // Call immediately after DrawImage: the image is the only drop target.
@@ -43,11 +43,15 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] bool Maximized() const noexcept { return m_Maximized; }
         void SetMaximized(bool maximized) noexcept
         { if(m_Maximized!=maximized) { m_Maximized=maximized;m_FocusRequested=true; } }
+        [[nodiscard]] bool PresentationMode() const noexcept { return m_PresentationMode; }
+        void RequestPresentationToggle() noexcept { m_TogglePresentationAfterFrame = true; }
         void End();
 
     private:
         SceneViewportState m_State;
         bool m_ImageDrawn = false;
         bool m_Maximized=false,m_ToggleMaximizeAfterFrame=false,m_FocusRequested=false;
+        bool m_PresentationMode = false;
+        bool m_TogglePresentationAfterFrame = false;
     };
 }

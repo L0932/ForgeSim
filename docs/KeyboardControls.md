@@ -31,8 +31,9 @@ Update both when bindings change; list only implemented commands.
 | Files | Ctrl+S | Save scene / choose destination | No text entry, active edit, navigation, or confirmation |
 | Capture | F9 | Save Scene PNG | Navigation stopped; no text input, active edit or popup |
 | Capture | Ctrl+F9 | Save full editor PNG | Feedback appears after image readback |
-| Panels | Shift+Space | Maximize / restore Scene | Scene focused; existing layout preserved |
-| Panels | Esc | Restore maximized Scene | Preserves orbit mode |
+| Panels | Shift+Space | Maximize / restore Scene | Scene focused or hovered |
+| Panels | F11 | Toggle Presentation Mode | Scene focused or hovered |
+| Panels | Esc | Exit Presentation Mode or restore maximized Scene | Preserves orbit mode |
 | Panels | F1 | Show / hide ForgeSim Debug | No text entry or active control |
 | Console | Enter | Execute command | Console input focused |
 | Console | Up / Down | Recall command history | Console input focused |

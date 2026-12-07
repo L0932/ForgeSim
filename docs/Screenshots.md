@@ -12,11 +12,14 @@ and selection tint follow the existing display settings. Disable those guides
 and use **Shift+H** to hide the selection tint and transform gizmo when preparing
 a clean preview.
 
-Use **Capture > Maximize Scene viewport**, or focus Scene and press **Shift+Space**,
-to fill the workspace. Repeat to restore the previous dock layout. **Escape** also
-restores a maximized Scene; press Escape again to exit an active orbit mode.
-Maximizing changes the render resolution to match the available physical pixels.
-It does not change scene camera settings or persist a new dock layout.
+Use **Capture > Maximize Scene viewport**, or press **Shift+Space** with Scene
+focused or hovered, to fill the workspace with editing controls available.
+
+Use **Capture > Presentation Mode** or **F11** with Scene focused or hovered for
+a view without the toolbar, grid, gizmos, status text or screenshot notifications.
+Camera navigation and orbit remain available. Press **F11** or **Escape** to return
+to the previous editor view. Presentation Mode leaves scene display settings and
+the saved dock layout intact.
 
 Menu captures wait a full frame for the menu to close. Images are read before
 buffer swap, and success/failure feedback and Console messages are emitted only

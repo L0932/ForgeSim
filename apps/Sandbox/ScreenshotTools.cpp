@@ -43,8 +43,12 @@ namespace ForgeSim::Sandbox
             if(ImGui::MenuItem("Scene viewport PNG","F9")) m_Request.Request(ScreenshotTarget::Scene);
             if(ImGui::MenuItem("Entire editor PNG","Ctrl+F9")) m_Request.Request(ScreenshotTarget::Editor);
             ImGui::Separator();
+            ImGui::BeginDisabled(viewport.PresentationMode());
             if(ImGui::MenuItem(viewport.Maximized()?"Restore Scene viewport":"Maximize Scene viewport","Shift+Space"))
                 viewport.SetMaximized(!viewport.Maximized());
+            ImGui::EndDisabled();
+            if (ImGui::MenuItem("Presentation Mode", "F11", viewport.PresentationMode()))
+                viewport.RequestPresentationToggle();
             if(ImGui::MenuItem("Screenshot folder...")) m_ChooseDirectory=true;
             ImGui::EndDisabled();
             ImGui::Separator();
