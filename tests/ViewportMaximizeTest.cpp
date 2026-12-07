@@ -74,7 +74,45 @@ int main()
         Require(!state.toggleSelectionHighlightRequested,"Ctrl+Shift+H must not trigger Shift+H");
         io.AddKeyEvent(ImGuiKey_H,false);io.AddKeyEvent(ImGuiMod_Ctrl,false);
         io.AddKeyEvent(ImGuiMod_Shift,false);frame();
-        std::cout<<"Viewport maximize, dock restoration, keyboard controls and selection-overlay routing passed\n";
+        ImGui::SetWindowFocus("Inspector");
+        io.AddMousePosEvent(state.position.x + state.size.x * .5f, state.position.y + state.size.y * .5f);
+        frame();
+        frame();
+        Require(state.hovered, "Cursor should hover Scene with Inspector focused");
+        io.AddKeyEvent(ImGuiMod_Shift, true);
+        io.AddKeyEvent(ImGuiKey_Space, true);
+        frame();
+        Require(panel.Maximized(), "Shift+Space should maximize hovered Scene with Inspector focused");
+        io.AddKeyEvent(ImGuiKey_Space, false);
+        io.AddKeyEvent(ImGuiMod_Shift, false);
+        frame();
+
+        io.AddKeyEvent(ImGuiKey_F11, true);
+        frame();
+        Require(panel.PresentationMode(), "F11 should enter Presentation Mode");
+        io.AddKeyEvent(ImGuiKey_F11, false);
+        frame();
+        Require(state.framebufferExtent.width > normal.width, "Presentation Mode should expand Scene");
+        io.AddKeyEvent(ImGuiKey_Escape, true);
+        frame();
+        Require(!panel.PresentationMode() && panel.Maximized(), "Escape should restore the previous maximized view");
+        io.AddKeyEvent(ImGuiKey_Escape, false);
+        frame();
+        panel.SetMaximized(false);
+        panel.RequestPresentationToggle();
+        frame();
+        frame();
+        Require(panel.PresentationMode() && state.framebufferExtent.width > normal.width,
+            "Presentation Mode should expand a docked Scene");
+        Require(ImGui::FindWindowByName("Scene")->DockId == originalDock,
+            "Presentation Mode should preserve Scene docking");
+        io.AddKeyEvent(ImGuiKey_F11, true);
+        frame();
+        io.AddKeyEvent(ImGuiKey_F11, false);
+        frame();
+        Require(!panel.PresentationMode() && state.framebufferExtent.width == normal.width,
+            "F11 should return to a docked Scene after Presentation Mode");
+        std::cout<<"Viewport maximize, presentation, dock restoration and keyboard routing passed\n";
     }
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     ImGui::DestroyContext();
