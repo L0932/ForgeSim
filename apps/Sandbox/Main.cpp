@@ -30,6 +30,9 @@ namespace
     {
         fs::path modelFilename{};
 
+        int windowWidth = 1920;
+        int windowHeight = 1080; 
+        bool windowSizeSpecified = false;
         bool modelSpecified = false;
         bool help = false;
         bool allowTextureFallbacks = false;
@@ -57,6 +60,46 @@ namespace
             if (argument == "--help" || argument == "-h")
             {
                 result.help = true;
+                continue;
+            }
+
+            if (argument == "--width" || argument == "--height")
+            {
+                if (index + 1 >= argumentCount)
+                {
+                    throw std::invalid_argument(
+                        "Missing value after " + std::string{ argument });
+                }
+
+                const std::string_view value{ arguments[++index] };
+
+                int dimension = 0;
+
+                const auto [end, error] = std::from_chars(
+                    value.data(),
+                    value.data() + value.size(),
+                    dimension
+                );
+
+                if (error != std::errc{} ||
+                    end != value.data() + value.size() ||
+                    dimension <= 0)
+                {
+                    throw std::invalid_argument(
+                        std::string{ argument } + " requires a positive integer.");
+                }
+
+                if (argument == "--width")
+                {
+                    result.windowWidth = dimension;
+                }
+                else
+                {
+                    result.windowHeight = dimension;
+                }
+
+                result.windowSizeSpecified = true;
+
                 continue;
             }
 
@@ -190,6 +233,8 @@ namespace
             "ForgeSimSandbox [model.glb] [options]\n"
             "\n"
             "Options:\n"
+            "  --width PIXELS      Initial window width (default: 1920).\n"
+            "  --height PIXELS     Initial window height (default: 1080).\n"
             "  --scene FILE         Load a scene document.\n"
             "  --project-root DIR   Root for document model references.\n"
             "  --save-scene FILE    Save the scene after normal exit.\n"
@@ -291,11 +336,11 @@ int main(int argumentCount, char* arguments[])
         fs::path modelFilename = commandLine.modelFilename;
 
         const ForgeSim::Platform::WindowSpecification windowSpec{
-            .width = 1280,
-            .height = 720,
+            .width = commandLine.windowWidth,
+            .height = commandLine.windowHeight,
             .title = "ForgeSim Sandbox",
             .verticalSync = true,
-            .startMaximized = true
+            .startMaximized = !commandLine.windowSizeSpecified
         };
 
         if (!scenePath && !commandLine.modelSpecified)
