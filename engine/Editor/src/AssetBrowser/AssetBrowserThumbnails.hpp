@@ -1,5 +1,5 @@
 #pragma once
-#include "AssetBrowser.hpp"
+#include <ForgeSim/Editor/AssetBrowser.hpp>
 #include <ForgeSim/Assets/ImageLoader.hpp>
 #include <ForgeSim/Renderer/OpenGL/Texture2D.hpp>
 #include <chrono>
@@ -7,7 +7,7 @@
 #include <map>
 #include <optional>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
     // Decode one visible image at a time off-thread. Upload and destroy all GL
     // textures on the editor thread. Bound success and failure entries together.

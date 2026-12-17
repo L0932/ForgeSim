@@ -65,8 +65,6 @@ target_sources(
 		Main.cpp
 		EditorSession.hpp
         EditorSession.cpp
-        AssetBrowser.hpp
-        AssetBrowserPanel.hpp
         ModelImportPanel.hpp
         ProjectFolder.hpp
         EnvironmentBackgroundQuality.hpp
@@ -78,15 +76,8 @@ target_sources(
         SceneSaveTransferPanel.hpp
         SceneAssetTransfer.hpp
         SceneAssetTransfer.cpp
-        AssetBrowserPanel.cpp
-        AssetBrowserIcons.hpp
-        AssetBrowserThumbnails.hpp
         ModelAssetDrag.hpp
         ModelDropPlacement.hpp
-		EditorWorkspace.hpp
-		EditorWorkspace.cpp
-        EditorTheme.hpp
-        EditorTheme.cpp
 		LightGizmoTransform.hpp
 		LightGizmoTransform.cpp
 		SandboxApplication.hpp
@@ -208,6 +199,7 @@ target_link_libraries(
 	ForgeSimSandbox
 	PRIVATE
 		ForgeSim::Assets
+		ForgeSim::Editor
 		ForgeSim::Core
 		ForgeSim::PlatformGLFW
 		ForgeSim::Renderer

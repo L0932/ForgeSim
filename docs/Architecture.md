@@ -61,7 +61,20 @@ A separate editor executable, standalone player executable, general runtime coor
 | Renderer | Graphics-facing data, cameras, bounds, picking, and debug geometry |
 | RendererOpenGL | OpenGL resources, shaders, textures, render targets, and rendering helpers |
 | Sandbox scene and document code | Current object/light representation, serialization, validation, and scene reconstruction |
-| Sandbox editor components | Workspace, panels, selection, transform editing, file operations, and editing history |
+| EditorContracts | Standard-library Asset Browser filesystem logic and model drag payloads |
+| Editor | Asset Browser presentation, workspace docking and reset, themes, font loading, and toolbar visibility |
+| Sandbox editor components | Panel orchestration, Console, toolbar contents, presentation mode, selection, transform editing, file operations, and editing history |
+
+Sandbox owns the window, ImGui context, renderer, and scene. After creating the
+context it passes the settings directory and bundled Karla font path to
+`ForgeSim::Editor::EditorWorkspace::Initialize`. The workspace stays alive
+through context shutdown because ImGui retains its settings filename.
+`Draw` receives the toolbar callback and presentation flag and returns whether
+the default layout was applied. Sandbox then restores panel visibility.
+
+The workspace keeps docking and theme helpers private. It uses ImGui for
+`imgui.ini`, nlohmann JSON for `editor-theme.json` and `editor-view.json`,
+and Core for logging. Editor has no dependency on Sandbox.
 
 The CMake targets and their declared dependencies are authoritative. This table summarizes current responsibilities rather than prescribing additional targets.
 

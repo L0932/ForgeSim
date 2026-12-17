@@ -1,5 +1,25 @@
 # Asset Browser
 
+## Code ownership
+
+`ForgeSim::EditorContracts` provides the read-only filesystem browser through
+`<ForgeSim/Editor/AssetBrowser.hpp>`. It owns navigation, listings, search,
+and filtering and uses only the C++ standard library. The filesystem browser
+test links this target directly without ImGui or OpenGL. The same target exposes
+the model drag type and encoder in `<ForgeSim/Editor/ModelAssetPayload.hpp>`.
+
+`ForgeSim::Editor` implements `AssetBrowserPanel` and keeps icons and the
+thumbnail cache private. It uses ImGui for presentation and PlatformGLFW
+for file manager integration. A worker decodes images through Assets.
+The editor thread uploads and releases RendererOpenGL textures. Sandbox
+must destroy the panel before releasing the graphics context.
+
+Sandbox supplies the active root and interaction state, routes keyboard
+focus and project-folder requests, and can reveal or refresh assets.
+It validates drops and owns placement, import, scene edits, and undo.
+
+## Using the browser
+
 Open **View > Asset Browser** to browse the active scene's resolved asset root.
 The header shows that root; switching projects resets the browser location.
 

@@ -1,13 +1,62 @@
-#include "AssetBrowserPanel.hpp"
-#include "ModelAssetDrag.hpp"
+#include <ForgeSim/Editor/AssetBrowserPanel.hpp>
+#include <ForgeSim/Editor/ModelAssetPayload.hpp>
 #include "AssetBrowserIcons.hpp"
 #include <imgui.h>
 #include <ForgeSim/Platform/FileManager.hpp>
 #include <stdexcept>
 
-namespace ForgeSim::Sandbox
+#include "AssetBrowserThumbnails.hpp"
+#include <array>
+#include <utility>
+
+namespace ForgeSim::Editor
 {
-    void AssetBrowserPanel::DrawMenu()
+    struct AssetBrowserPanel::State
+    {
+        void DrawMenu();
+        void Draw(const std::filesystem::path& root, bool interactionAllowed);
+        void DrawFolder(const std::filesystem::path& folder, unsigned depth);
+        void DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles);
+        AssetBrowser m_Browser;
+        AssetBrowserThumbnails m_Thumbnails;
+        std::filesystem::path m_ThumbnailRoot, m_Selected, m_RevealRequest;
+        bool m_ScrollToSelection = false;
+        std::array<char, 256> m_Search{};
+        AssetBrowserFilter m_Filter = AssetBrowserFilter::All;
+        std::string m_FileManagerError;
+        bool m_ThumbnailView = true;
+        bool m_Open = true;
+        bool m_RefreshRequested = false;
+        bool m_Focused = false;
+        bool m_Hovered = false;
+        bool m_ProjectFolderRequested = false;
+    };
+
+    AssetBrowserPanel::AssetBrowserPanel() : m_State(std::make_unique<State>()) {}
+    AssetBrowserPanel::~AssetBrowserPanel() = default;
+
+    void AssetBrowserPanel::DrawMenu() { m_State->DrawMenu(); }
+
+    void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
+    {
+        m_State->Draw(root, interactionAllowed);
+    }
+
+    void AssetBrowserPanel::Reveal(std::filesystem::path path) { m_State->m_RevealRequest = std::move(path); }
+    void AssetBrowserPanel::Refresh() noexcept { m_State->m_RefreshRequested = true; }
+
+    bool AssetBrowserPanel::ConsumeProjectFolderRequest() noexcept
+    {
+        return std::exchange(m_State->m_ProjectFolderRequested, false);
+    }
+
+    bool AssetBrowserPanel::WantsKeyboard() const
+    {
+        // Retained tab focus must not suppress scene shortcuts after the mouse leaves.
+        return m_State->m_Focused && m_State->m_Hovered;
+    }
+
+    void AssetBrowserPanel::State::DrawMenu()
     {
         if (ImGui::BeginMenu("View"))
         {
@@ -16,7 +65,7 @@ namespace ForgeSim::Sandbox
         }
     }
 
-    void AssetBrowserPanel::DrawFolder(const std::filesystem::path& folder, unsigned depth)
+    void AssetBrowserPanel::State::DrawFolder(const std::filesystem::path& folder, unsigned depth)
     {
         const auto key = AssetBrowserText(folder);
         ImGui::PushID(key.c_str());
@@ -55,7 +104,7 @@ namespace ForgeSim::Sandbox
         ImGui::PopID();
     }
 
-    void AssetBrowserPanel::DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles)
+    void AssetBrowserPanel::State::DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles)
     {
         const auto entryId = AssetBrowserText(entry.path);
         ImGui::PushID(entryId.c_str());
@@ -159,7 +208,7 @@ namespace ForgeSim::Sandbox
         ImGui::PopID();
     }
 
-    void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
+    void AssetBrowserPanel::State::Draw(const std::filesystem::path& root, bool interactionAllowed)
     {
         m_Focused = false;
         m_Hovered = false;

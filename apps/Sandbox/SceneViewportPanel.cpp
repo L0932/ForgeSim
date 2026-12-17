@@ -1,5 +1,6 @@
 #include "SceneViewportPanel.hpp"
 #include "ModelAssetDrag.hpp"
+#include <ForgeSim/Editor/ModelAssetPayload.hpp>
 #include "SceneKeyboardShortcuts.hpp"
 
 #include <algorithm>
@@ -151,7 +152,7 @@ namespace ForgeSim::Sandbox
         std::optional<std::filesystem::path> result;
         if (allowed && m_ImageDrawn && m_State.IsDrawable() && ImGui::BeginDragDropTarget())
         {
-            if (const auto* payload = ImGui::AcceptDragDropPayload(ModelAssetDragType))
+            if (const auto* payload = ImGui::AcceptDragDropPayload(Editor::ModelAssetDragType))
             {
                 if (payload->Data && payload->DataSize > 0)
                     result = ResolveModelAssetDrag(std::string_view{

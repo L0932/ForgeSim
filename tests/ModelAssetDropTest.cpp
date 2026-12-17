@@ -1,3 +1,4 @@
+#include <ForgeSim/Editor/ModelAssetPayload.hpp>
 #include "ModelAssetDrag.hpp"
 #include "ModelDropPlacement.hpp"
 #include <chrono>
@@ -31,17 +32,17 @@ int main()
         fs::create_directories(folder);
         const auto model = folder / fs::path{u8"stone-\u77f3.GLB"};
         std::ofstream(model) << "fixture";
-        const auto payload = EncodeModelAssetDrag(root, model);
+        const auto payload = ForgeSim::Editor::EncodeModelAssetDrag(root, model);
         const auto resolved = ResolveModelAssetDrag(payload, root);
         Require(resolved && *resolved == fs::canonical(model), "Model payload round trip failed");
         Require(!ResolveModelAssetDrag(payload, folder), "Project switch accepted a stale drag");
         Require(!ResolveModelAssetDrag("malformed", root), "Malformed payload accepted");
-        const auto bad = AssetBrowserText(root) + '\0' + "../outside.glb";
+        const auto bad = ForgeSim::Editor::AssetBrowserText(root) + '\0' + "../outside.glb";
         Require(!ResolveModelAssetDrag(bad, root), "Parent traversal accepted");
         Require(!ResolveModelAssetDrag(payload + '\0', root), "Extra payload fields accepted");
         const auto notes = folder / "notes.txt";
         std::ofstream(notes) << "fixture";
-        Require(!ResolveModelAssetDrag(EncodeModelAssetDrag(root, notes), root), "Unsupported file accepted");
+        Require(!ResolveModelAssetDrag(ForgeSim::Editor::EncodeModelAssetDrag(root, notes), root), "Unsupported file accepted");
         fs::remove(model);
         Require(!ResolveModelAssetDrag(payload, root), "Deleted source accepted");
         const auto outside = root.parent_path() / (root.filename().string() + "-outside.glb");

@@ -309,6 +309,7 @@ add_subdirectory(engine/core)
 add_subdirectory(engine/Assets)
 add_subdirectory(engine/Platform)
 add_subdirectory(engine/Renderer)
+add_subdirectory(engine/Editor)
 
 # ---------------------------------------------------------------------------
 # Applications
