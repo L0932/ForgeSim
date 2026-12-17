@@ -126,7 +126,7 @@ namespace ForgeSim::Sandbox
         ImGui::DockBuilderFinish(dockspaceId);
     }
 
-    bool EditorWorkspace::Draw(const std::function<void()>& drawMainToolbar)
+    bool EditorWorkspace::Draw(const std::function<void()>& drawMainToolbar, bool presentationMode)
     {
         // Apply outside an open menu/window so its layout uses one palette
         // for the entire frame. Changes take effect on the following frame.
@@ -142,7 +142,7 @@ namespace ForgeSim::Sandbox
         bool resetRequested = false;
 
         // Append View alongside the existing File menu.
-        if (ImGui::BeginMainMenuBar())
+        if (!presentationMode && ImGui::BeginMainMenuBar())
         {
             if (ImGui::BeginMenu("View"))
             {
@@ -183,7 +183,7 @@ namespace ForgeSim::Sandbox
         }
 
         // Reserve toolbar space after menu submission and before the dockspace.
-        if (m_ShowMainToolbar && drawMainToolbar)
+        if (!presentationMode && m_ShowMainToolbar && drawMainToolbar)
             drawMainToolbar();
 
         if (m_ShowStyleEditor)

@@ -119,7 +119,8 @@ namespace ForgeSim::Sandbox
 		void Draw(const SandboxDebugUIContext& context);
 		void EndFrame();
 
-		[[nodiscard]] bool BeginWorkspace(const std::function<void()>& drawMainToolbar = {});
+		[[nodiscard]] bool BeginWorkspace(const std::function<void()>& drawMainToolbar = {},
+            bool presentationMode = false);
 
 		[[nodiscard]] TransformEditorUIState UpdateTransformEditorShortcuts(
 			bool editingActive,
