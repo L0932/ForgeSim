@@ -1,11 +1,11 @@
-#include "AssetBrowser.hpp"
+#include <ForgeSim/Editor/AssetBrowser.hpp>
 #include <chrono>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 
 namespace fs = std::filesystem;
-using namespace ForgeSim::Sandbox;
+using namespace ForgeSim::Editor;
 namespace
 {
     void Require(bool value, const char* message)

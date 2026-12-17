@@ -65,7 +65,6 @@ target_sources(
 		Main.cpp
 		EditorSession.hpp
         EditorSession.cpp
-        AssetBrowser.hpp
         AssetBrowserPanel.hpp
         ModelImportPanel.hpp
         ProjectFolder.hpp
@@ -208,6 +207,7 @@ target_link_libraries(
 	ForgeSimSandbox
 	PRIVATE
 		ForgeSim::Assets
+		ForgeSim::Editor
 		ForgeSim::Core
 		ForgeSim::PlatformGLFW
 		ForgeSim::Renderer

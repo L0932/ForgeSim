@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
     inline std::string AssetBrowserText(const std::filesystem::path& path)
     {

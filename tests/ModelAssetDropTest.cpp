@@ -36,7 +36,7 @@ int main()
         Require(resolved && *resolved == fs::canonical(model), "Model payload round trip failed");
         Require(!ResolveModelAssetDrag(payload, folder), "Project switch accepted a stale drag");
         Require(!ResolveModelAssetDrag("malformed", root), "Malformed payload accepted");
-        const auto bad = AssetBrowserText(root) + '\0' + "../outside.glb";
+        const auto bad = ForgeSim::Editor::AssetBrowserText(root) + '\0' + "../outside.glb";
         Require(!ResolveModelAssetDrag(bad, root), "Parent traversal accepted");
         Require(!ResolveModelAssetDrag(payload + '\0', root), "Extra payload fields accepted");
         const auto notes = folder / "notes.txt";

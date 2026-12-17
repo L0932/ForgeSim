@@ -1,5 +1,5 @@
 #pragma once
-#include "AssetBrowser.hpp"
+#include <ForgeSim/Editor/AssetBrowser.hpp>
 #include "SceneAssetPath.hpp"
 #include <optional>
 #include <stdexcept>
@@ -14,7 +14,7 @@ namespace ForgeSim::Sandbox
     inline std::string EncodeModelAssetDrag(const std::filesystem::path& root,
         const std::filesystem::path& model)
     {
-        return AssetBrowserText(root) + '\0' + AssetBrowserText(model.lexically_relative(root));
+        return Editor::AssetBrowserText(root) + '\0' + Editor::AssetBrowserText(model.lexically_relative(root));
     }
 
     inline std::optional<std::filesystem::path> ResolveModelAssetDrag(
@@ -32,12 +32,12 @@ namespace ForgeSim::Sandbox
             std::error_code error;
             if (!std::filesystem::equivalent(pathFromUtf8(payload.substr(0, split)), activeRoot, error) || error)
                 return std::nullopt;
-            AssetBrowser browser;
+            Editor::AssetBrowser browser;
             browser.SetRoot(activeRoot);
             const auto path = browser.Root() / pathFromUtf8(reference);
             if (!browser.Contains(path) || !std::filesystem::is_regular_file(path, error) || error)
                 return std::nullopt;
-            auto extension = AssetBrowserText(path.extension());
+            auto extension = Editor::AssetBrowserText(path.extension());
             std::transform(extension.begin(), extension.end(), extension.begin(),
                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             if (extension != ".glb" && extension != ".gltf") return std::nullopt;

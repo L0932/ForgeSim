@@ -64,6 +64,7 @@
 #include <ForgeSim/Core/Timer.hpp>
 #include <ForgeSim/Assets/GltfLoader.hpp>
 #include <ForgeSim/Assets/ModelAssetImport.hpp>
+#include <ForgeSim/Editor/AssetBrowser.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <ForgeSim/Platform/FileDialogs.hpp>
 #include <ForgeSim/Platform/InputState.hpp>
@@ -2216,7 +2217,7 @@ namespace ForgeSim::Sandbox
                     createdDirectory.reset();
                     sceneFilePanel.RefreshAssets();
                     sceneFilePanel.RevealAsset(root / receipt.relativeModel);
-                    sceneFileMessage = "Model asset saved to " + AssetBrowserText(receipt.relativeModel);
+                    sceneFileMessage = "Model asset saved to " + Editor::AssetBrowserText(receipt.relativeModel);
                 }
                 catch (const std::exception& error)
                 {
@@ -2286,7 +2287,7 @@ namespace ForgeSim::Sandbox
 
                     EditorSession replacement = *m_EditorSession;
                     auto& detached = *replacement.Scene().FindObject(original->id);
-                    detached.modelPath = AssetBrowserText(copy.relativeModel);
+                    detached.modelPath = Editor::AssetBrowserText(copy.relativeModel);
                     detached.detachedModel = true;
                     copiedHeights.reserve(detached.displacement.size());
                     for (auto& [material, height] : detached.displacement)
@@ -2301,7 +2302,7 @@ namespace ForgeSim::Sandbox
                             std::filesystem::path{"-copy.png"}.native());
                         std::filesystem::copy_file(source, target);
                         copiedHeights.push_back(std::move(target));
-                        height.heightAsset = AssetBrowserText(copiedHeights.back().lexically_relative(root));
+                        height.heightAsset = Editor::AssetBrowserText(copiedHeights.back().lexically_relative(root));
                     }
 
                     const auto preparedRevision = detached.sourceRevision;

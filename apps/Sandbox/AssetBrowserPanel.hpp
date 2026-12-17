@@ -1,5 +1,5 @@
 #pragma once
-#include "AssetBrowser.hpp"
+#include <ForgeSim/Editor/AssetBrowser.hpp>
 #include <array>
 #include "AssetBrowserThumbnails.hpp"
 
@@ -24,13 +24,13 @@ namespace ForgeSim::Sandbox
         [[nodiscard]] bool WantsKeyboard() const { return m_Focused && m_Hovered; }
     private:
         void DrawFolder(const std::filesystem::path& folder, unsigned depth);
-        void DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles);
-        AssetBrowser m_Browser;
+        void DrawEntry(const Editor::AssetBrowserEntry& entry, float width, bool tiles);
+        Editor::AssetBrowser m_Browser;
         AssetBrowserThumbnails m_Thumbnails;
         std::filesystem::path m_ThumbnailRoot, m_Selected, m_RevealRequest;
         bool m_ScrollToSelection = false;
         std::array<char, 256> m_Search{};
-        AssetBrowserFilter m_Filter = AssetBrowserFilter::All;
+        Editor::AssetBrowserFilter m_Filter = Editor::AssetBrowserFilter::All;
         std::string m_FileManagerError;
         bool m_ThumbnailView = true;
         bool m_Open = true;

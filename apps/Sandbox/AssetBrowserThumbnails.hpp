@@ -1,5 +1,5 @@
 #pragma once
-#include "AssetBrowser.hpp"
+#include <ForgeSim/Editor/AssetBrowser.hpp>
 #include <ForgeSim/Assets/ImageLoader.hpp>
 #include <ForgeSim/Renderer/OpenGL/Texture2D.hpp>
 #include <chrono>
@@ -68,7 +68,7 @@ namespace ForgeSim::Sandbox
                     Result result;
                     try
                     {
-                        AssetBrowser browser;
+                        Editor::AssetBrowser browser;
                         browser.SetRoot(root);
                         if (!browser.Contains(path)) throw std::runtime_error("Image is outside the active asset root.");
                         // Resolve once before opening, including in-root aliases.

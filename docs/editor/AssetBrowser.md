@@ -1,5 +1,16 @@
 # Asset Browser
 
+## Code ownership
+
+`ForgeSim::Editor` provides the read-only filesystem browser through
+`<ForgeSim/Editor/AssetBrowser.hpp>`. It owns navigation, listings, search,
+and filtering and uses only the C++ standard library. The filesystem browser
+test links this target directly. Sandbox passes the active asset root and uses
+the results to present the browser. Sandbox also handles drag-and-drop import,
+scene mutations, and undo history.
+
+## Using the browser
+
 Open **View > Asset Browser** to browse the active scene's resolved asset root.
 The header shows that root; switching projects resets the browser location.
 
