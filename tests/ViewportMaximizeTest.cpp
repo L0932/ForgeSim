@@ -20,6 +20,11 @@ int main()
             ImGuiID left=0,right=0;ImGui::DockBuilderSplitNode(dock,ImGuiDir_Left,.6f,&left,&right);
             ImGui::DockBuilderDockWindow("Scene",left);ImGui::DockBuilderDockWindow("Inspector",right);ImGui::DockBuilderFinish(dock);
         }
+        if (!panel.PresentationMode() && ImGui::BeginMainMenuBar())
+        {
+            ImGui::TextUnformatted("Editor menu");
+            ImGui::EndMainMenuBar();
+        }
         ImGui::DockSpaceOverViewport(dock,ImGui::GetMainViewport());
         if(blocked)io.WantTextInput=true;
         state=panel.Begin({1,1});panel.End();
@@ -87,12 +92,15 @@ int main()
         io.AddKeyEvent(ImGuiMod_Shift, false);
         frame();
 
+        const auto maximizedHeight = state.framebufferExtent.height;
         io.AddKeyEvent(ImGuiKey_F11, true);
         frame();
         Require(panel.PresentationMode(), "F11 should enter Presentation Mode");
         io.AddKeyEvent(ImGuiKey_F11, false);
         frame();
         Require(state.framebufferExtent.width > normal.width, "Presentation Mode should expand Scene");
+        Require(state.framebufferExtent.height > maximizedHeight,
+            "Presentation Mode should reclaim the main menu bar height");
         io.AddKeyEvent(ImGuiKey_Escape, true);
         frame();
         Require(!panel.PresentationMode() && panel.Maximized(), "Escape should restore the previous maximized view");

@@ -9,6 +9,16 @@ contains the detailed implementation record.
 
 ### Added
 
+- Add a Windows camera orbit script in `tools/presentation/` for showcase
+  capture, with configurable duration, speed, direction, and startup delay.
+- Accept `--width` and `--height` startup options to set window dimensions;
+  start in windowed mode when either is provided.
+- Hide the main menu bar in F11 Presentation Mode and expand the Scene viewport
+  to fill the application client area. Restore the previous view with F11 or Escape.
+
+
+  ## [0.1.0-preview.15] - 2026-12-09
+
 - Rename individual scene objects in the Inspector or inline in the Hierarchy,
   including linked and detached models.
 - Duplicate or delete scene objects from the Hierarchy context menu, or create

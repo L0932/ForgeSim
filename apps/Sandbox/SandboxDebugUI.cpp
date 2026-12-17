@@ -926,9 +926,9 @@ namespace ForgeSim::Sandbox
 			ImGui::GetDrawData());
 	}
 
-	bool SandboxDebugUI::BeginWorkspace(const std::function<void()>& drawMainToolbar)
+	bool SandboxDebugUI::BeginWorkspace(const std::function<void()>& drawMainToolbar, bool presentationMode)
 	{
-        const bool reset = m_Workspace.Draw(drawMainToolbar);
+        const bool reset = m_Workspace.Draw(drawMainToolbar, presentationMode);
         if (reset)
         {
             m_IsVisible = true;

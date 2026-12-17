@@ -23,8 +23,8 @@ namespace ForgeSim::Sandbox
             ImGui::Begin("Scene",nullptr,ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoCollapse);
             ImGui::End();
             const auto* viewport=ImGui::GetMainViewport();
-            ImGui::SetNextWindowPos(viewport->WorkPos);
-            ImGui::SetNextWindowSize(viewport->WorkSize);
+            ImGui::SetNextWindowPos(m_PresentationMode ? viewport->Pos : viewport->WorkPos);
+            ImGui::SetNextWindowSize(m_PresentationMode ? viewport->Size : viewport->WorkSize);
             ImGui::SetNextWindowViewport(viewport->ID);
         }
         else

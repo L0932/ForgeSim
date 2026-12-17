@@ -18,7 +18,8 @@ namespace ForgeSim::Sandbox
         void Initialize();
 
         // Returns true when the default layout was applied.
-        [[nodiscard]] bool Draw(const std::function<void()>& drawMainToolbar = {});
+        [[nodiscard]] bool Draw(const std::function<void()>& drawMainToolbar = {},
+            bool presentationMode = false);
 
     private:
         void BuildDefaultLayout(unsigned int dockspaceId);

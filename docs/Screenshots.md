@@ -16,7 +16,8 @@ Use **Capture > Maximize Scene viewport**, or press **Shift+Space** with Scene
 focused or hovered, to fill the workspace with editing controls available.
 
 Use **Capture > Presentation Mode** or **F11** with Scene focused or hovered for
-a view without the toolbar, grid, gizmos, status text or screenshot notifications.
+a view without the main menu bar, toolbar, grid, gizmos, status text or screenshot
+notifications.
 Camera navigation and orbit remain available. Press **F11** or **Escape** to return
 to the previous editor view. Presentation Mode leaves scene display settings and
 the saved dock layout intact.

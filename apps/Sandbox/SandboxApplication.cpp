@@ -542,21 +542,23 @@ namespace ForgeSim::Sandbox
 			transformEditor.BeginFrame();
             refreshNodeBounds();
 
-			sceneFilePanel.DrawMenu(
-				!changePending &&
-				!transformEditor.IsActive() &&
-				!input.GetMouseButtonState(
-					Platform::MouseButton::Right).held,
-				m_EditorSession->ScenePath().has_value(), scene.HasDirectionalLight());
-
-            screenshotTools.DrawMenu(sceneViewportPanel,!changePending && !transformEditor.IsActive() &&
-                !input.GetMouseButtonState(Platform::MouseButton::Right).held);
-
             const bool presentationMode = sceneViewportPanel.PresentationMode();
+            if (!presentationMode)
+            {
+                sceneFilePanel.DrawMenu(
+                    !changePending &&
+                    !transformEditor.IsActive() &&
+                    !input.GetMouseButtonState(
+                        Platform::MouseButton::Right).held,
+                    m_EditorSession->ScenePath().has_value(), scene.HasDirectionalLight());
+
+                screenshotTools.DrawMenu(sceneViewportPanel,!changePending && !transformEditor.IsActive() &&
+                    !input.GetMouseButtonState(Platform::MouseButton::Right).held);
+            }
+
             SceneToolbarRequest toolbarRequest;
             const bool layoutReset = m_DebugUI.BeginWorkspace([&]
             {
-                if (presentationMode) return;
                 toolbarRequest = sceneFilePanel.DrawToolbar(SceneToolbarContext{
                     .actionsAllowed = !changePending && !transformEditor.IsActive() &&
                         !input.GetMouseButtonState(Platform::MouseButton::Right).held,
@@ -566,7 +568,7 @@ namespace ForgeSim::Sandbox
                     .sceneName = m_EditorSession->DisplayName(),
                     .dirty = m_EditorSession->HasUnsavedChanges()
                 });
-            });
+            }, presentationMode);
             if (layoutReset) sceneFilePanel.ResetSampleBrowserLayout();
 
 			runtimeDiagnostics.SetEnabled(
