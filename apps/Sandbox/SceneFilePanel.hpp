@@ -26,6 +26,7 @@ namespace ForgeSim::Sandbox
         bool confirmationPending = false;
         std::string_view pendingActionText;
         std::string_view recoveryMessage;
+        std::string_view textureRecoveryDetails;
         bool canLocateModel = false;
         std::filesystem::path projectRoot;
     };
@@ -47,6 +48,7 @@ namespace ForgeSim::Sandbox
         LocateMissingAssets,
         LocateMissingModel,
         RetryMissingAssets,
+        OpenWithTextureFallback,
         CancelPending
     };
 

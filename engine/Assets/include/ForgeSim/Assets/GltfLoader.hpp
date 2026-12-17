@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <optional>
 #include <functional>
+#include <stdexcept>
 #include <string_view>
 
 #include <ForgeSim/Assets/MeshData.hpp>
@@ -17,7 +18,16 @@ namespace ForgeSim::Assets
 	enum class GltfTexturePolicy
 	{
 		Strict,
-		SkipUnusableTextures
+		SkipUnusableTextures,
+		StrictWithRecoveryDiagnostics
+	};
+
+	// The editor can retry these UV compatibility failures with the existing
+	// SkipUnusableTextures policy. Other load errors remain ordinary errors.
+	class GltfUnusableTextureCoordinates final : public std::runtime_error
+	{
+	public:
+		using std::runtime_error::runtime_error;
 	};
 
 	enum class GltfProgressPhase { Started, Advanced, Completed };

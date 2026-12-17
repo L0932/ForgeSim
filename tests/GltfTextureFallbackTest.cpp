@@ -1,6 +1,9 @@
 #include <ForgeSim/Assets/GltfLoader.hpp>
 
+#include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -30,6 +33,20 @@ namespace
 			!material.normalTexture && !material.occlusionTexture &&
 			!material.emissiveTexture;
 	}
+
+	struct TemporaryDirectory
+	{
+		std::filesystem::path path = std::filesystem::temp_directory_path() /
+			("ForgeSimTextureRecovery-" +
+				std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+
+		TemporaryDirectory() { std::filesystem::create_directory(path); }
+		~TemporaryDirectory()
+		{
+			std::error_code ignored;
+			std::filesystem::remove_all(path, ignored);
+		}
+	};
 }
 
 void RunGltfTextureFallbackTests()
@@ -126,4 +143,52 @@ void RunGltfTextureFallbackTests()
 		malformedRejected = true;
 	}
 	Expect(malformedRejected, "Texture fallback swallowed malformed-document errors.");
+
+	const GltfImportOptions recoverableStrict{
+		.texturePolicy = GltfTexturePolicy::StrictWithRecoveryDiagnostics,
+		.onWarning = {}
+	};
+	const auto recoveryDetails = [&](const std::filesystem::path& path) -> std::string
+	{
+		try
+		{
+			static_cast<void>(LoadGltfScene(path, recoverableStrict));
+		}
+		catch (const GltfUnusableTextureCoordinates& error)
+		{
+			return error.what();
+		}
+		return {};
+	};
+	const auto missingUvDetails = recoveryDetails(sharedPath);
+	Expect(missingUvDetails.find("mesh 0, primitive 1, material 0 ('Shared')") != std::string::npos &&
+		missingUvDetails.find("primitive has no TEXCOORD_0") != std::string::npos,
+		"Scene recovery must identify the material and its missing UV attribute.");
+	const auto invalidSetDetails = recoveryDetails(invalidPath);
+	Expect(invalidSetDetails.find("negative texture-coordinate set") != std::string::npos &&
+		invalidSetDetails.find("only TEXCOORD_0 is currently supported") != std::string::npos,
+		"Scene recovery must distinguish invalid indices and unsupported UV sets.");
+	const auto validStrictScene = LoadGltfScene(directory / "TriangleWithNormalMapWithoutTangents.gltf", recoverableStrict);
+	Expect(validStrictScene.materials.at(0).normalTexture.has_value(),
+		"Scene recovery diagnostics must preserve valid textures.");
+
+	const TemporaryDirectory temp;
+	std::ifstream source(invalidPath);
+	auto missingImage = nlohmann::json::parse(source);
+	missingImage.at("images").at(0).at("uri") = "missing-image.png";
+	const auto missingImagePath = temp.path / "missing-image.gltf";
+	std::ofstream(missingImagePath) << missingImage;
+	for (const auto& path : {directory / "Invalid.gltf", missingImagePath})
+	{
+		bool ordinaryFailure = false;
+		try
+		{
+			static_cast<void>(recoveryDetails(path));
+		}
+		catch (const std::runtime_error&)
+		{
+			ordinaryFailure = true;
+		}
+		Expect(ordinaryFailure, "Malformed documents and missing images must fail without offering UV recovery.");
+	}
 }

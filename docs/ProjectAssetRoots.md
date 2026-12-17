@@ -83,8 +83,9 @@ window. Choosing a new root and opening successfully updates the preference.
 Scene documents and global overrides are unaffected.
 
 An explicit project-root override takes precedence over remembered roots.
-Invalid manifests, texture fallback prompts, and startup recovery UI remain
-separate work. CLI errors still report details.
+After finding the assets, **Open Scene...** can also offer a
+[texture fallback](GltfTextureFallbacks.md) for unusable material UVs.
+Invalid manifests and startup recovery UI remain separate work.
 
 Locating a model does not rewrite scene references. For a reference such as
 `Cathedral_01/cathedral.glb`, selecting `C:/Assets/Cathedral_01/cathedral.glb`

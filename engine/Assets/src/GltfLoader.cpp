@@ -989,7 +989,8 @@ namespace ForgeSim::Assets
 				std::size_t meshIndex,
 				std::size_t primitiveIndex,
 				std::size_t materialIndex,
-				const GltfImportOptions& options)
+				const GltfImportOptions& options,
+				std::string& recoveryDetails)
 		{
 			cgltf_material filtered = source;
 			std::uint8_t skippedMask = 0;
@@ -1032,18 +1033,22 @@ namespace ForgeSim::Assets
 					continue;
 				}
 
-				if (options.onWarning)
+				const bool recovering =
+					options.texturePolicy == GltfTexturePolicy::StrictWithRecoveryDiagnostics;
+				if (recovering || options.onWarning)
 				{
-					const std::string message =
-						"glTF texture fallback in '" + path.string() +
-						"', mesh " + std::to_string(meshIndex) +
+					const std::string detail =
+						"mesh " + std::to_string(meshIndex) +
 						", primitive " + std::to_string(primitiveIndex) +
 						", material " + std::to_string(materialIndex) +
 						" ('" + (source.name != nullptr ? source.name : "unnamed") +
-						"'): skipped " + usage + " texture using TEXCOORD_" +
-						std::to_string(coordinateSet) + ": " + reason +
-						"; material factors retained.";
-					options.onWarning(message);
+						"'): " + usage + " texture using TEXCOORD_" +
+						std::to_string(coordinateSet) + ": " + reason;
+					if (recovering)
+						recoveryDetails += "\n" + detail;
+					else
+						options.onWarning("glTF texture fallback in '" + path.string() +
+							"', " + detail + "; texture skipped, material factors retained.");
 				}
 
 				view->texture = nullptr;
@@ -1682,8 +1687,7 @@ namespace ForgeSim::Assets
 		// and skipped usages, so invalid unused materials cannot reach the GPU.
 		std::map<std::pair<std::size_t, std::uint8_t>, MaterialIndex>
 			materialVariants;
-
-		if (options.texturePolicy == GltfTexturePolicy::Strict)
+		const auto loadAuthoredMaterials = [&]
 		{
 			for (cgltf_size materialIndex = 0;
 				materialIndex < data->materials_count;
@@ -1695,7 +1699,9 @@ namespace ForgeSim::Assets
 						*data,
 						path));
 			}
-		}
+		};
+		if (options.texturePolicy == GltfTexturePolicy::Strict)
+			loadAuthoredMaterials();
 
 		sceneAsset.textureResources.images.reserve(
 			data->images_count);
@@ -1845,6 +1851,7 @@ namespace ForgeSim::Assets
 			data->meshes_count);
 
 		LoadStage meshes{&options, "Process meshes", data->meshes_count};
+		std::string recoveryDetails;
 		for (cgltf_size meshIndex = 0;
 			meshIndex < data->meshes_count;
 			++meshIndex)
@@ -1891,7 +1898,7 @@ namespace ForgeSim::Assets
 						: std::nullopt
 				};
 
-				if (options.texturePolicy == GltfTexturePolicy::SkipUnusableTextures &&
+				if (options.texturePolicy != GltfTexturePolicy::Strict &&
 					destinationPrimitive.materialIndex)
 				{
 					const std::size_t sourceIndex =
@@ -1904,20 +1911,24 @@ namespace ForgeSim::Assets
 							static_cast<std::size_t>(meshIndex),
 							static_cast<std::size_t>(primitiveIndex),
 							sourceIndex,
-							options);
-					const auto key = std::pair{ sourceIndex, skippedMask };
-					const auto existing = materialVariants.find(key);
-					if (existing != materialVariants.end())
+							options,
+							recoveryDetails);
+					if (options.texturePolicy == GltfTexturePolicy::SkipUnusableTextures)
 					{
-						destinationPrimitive.materialIndex = existing->second;
-					}
-					else
-					{
-						const MaterialIndex variantIndex = sceneAsset.materials.size();
-						sceneAsset.materials.push_back(
-							LoadMaterial(filteredMaterial, *data, path));
-						materialVariants.emplace(key, variantIndex);
-						destinationPrimitive.materialIndex = variantIndex;
+						const auto key = std::pair{ sourceIndex, skippedMask };
+						const auto existing = materialVariants.find(key);
+						if (existing != materialVariants.end())
+						{
+							destinationPrimitive.materialIndex = existing->second;
+						}
+						else
+						{
+							const MaterialIndex variantIndex = sceneAsset.materials.size();
+							sceneAsset.materials.push_back(
+								LoadMaterial(filteredMaterial, *data, path));
+							materialVariants.emplace(key, variantIndex);
+							destinationPrimitive.materialIndex = variantIndex;
+						}
 					}
 				}
 
@@ -2090,6 +2101,12 @@ namespace ForgeSim::Assets
 
         sceneAsset.sourceRevision = revision;
         sceneAsset.sourceBindingRevision = bindingRevision;
+		if (options.texturePolicy == GltfTexturePolicy::StrictWithRecoveryDiagnostics)
+		{
+			if (!recoveryDetails.empty())
+				throw GltfUnusableTextureCoordinates("Model: " + path.string() + "\n" + recoveryDetails);
+			loadAuthoredMaterials();
+		}
 		return sceneAsset;
 	}
 }

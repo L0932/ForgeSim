@@ -7,10 +7,15 @@ with `--allow-texture-fallbacks`. For example, from the repository root in Git B
 "./out/build/x64-Debug/apps/Sandbox/ForgeSimSandbox.exe" --allow-texture-fallbacks --project-root "C:/ForgeSimAssets" "C:/ForgeSimAssets/Cathedral_01/paul_statue.glb"
 ```
 
-The flag also works with `--scene FILE` and applies to model imports made when
-opening or creating scenes during that session. It is an import policy, not an
-authored scene setting, and is not saved in scene documents. Relaunch with the
-flag when reopening a scene that requires fallback imports.
+The flag also works with `--scene FILE` and applies to model imports during
+that session. It does not change the authored scene.
+
+When using **File → Open Scene...** under the default strict policy, ForgeSim
+offers **Open with fallback** if a model has unusable texture coordinates.
+**Details** lists affected materials and texture usages in the first model that
+requires fallback. The retry logs all skipped textures to the Console. Approving
+the retry applies only to that open, so reopening the same scene can prompt again.
+**Cancel** keeps the current scene and its unsaved edits.
 
 ## What changes
 
@@ -68,8 +73,10 @@ Manual checks:
    and unaffected surfaces retain their textures.
 4. Save the scene, start a new scene, and reopen the saved scene within the same
    session; confirm fallback imports still work.
-5. Restart with the saved scene and the flag; confirm it loads. Restart without
-   the flag; confirm the existing strict behavior returns.
+5. Restart with the saved scene and the flag; confirm it loads. Relaunch without
+   arguments and open that scene from the File menu. Check **Details**, cancel
+   once with unsaved edits present, then retry with **Open with fallback**.
+   Reopen the scene again to confirm the approval applies to just one open.
 6. Load the bundled material gallery without the flag and confirm its appearance
    remains unchanged. Check that missing/corrupt model loads leave an existing
    scene intact through the existing scene-resource preparation path.
