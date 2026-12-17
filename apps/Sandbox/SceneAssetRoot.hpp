@@ -25,4 +25,13 @@ namespace ForgeSim::Sandbox
     [[nodiscard]] SceneAssetRoot ResolveSceneSaveAssetRoot(
         const std::filesystem::path& scenePath,
         const std::filesystem::path& legacyRoot);
+
+    // Local recovery preferences, keyed by canonical scene path.
+    [[nodiscard]] std::optional<std::filesystem::path> ReadRecoveredSceneRoot(
+        const std::filesystem::path& settingsDirectory,
+        const std::filesystem::path& scenePath) noexcept;
+    [[nodiscard]] bool SaveRecoveredSceneRoot(
+        const std::filesystem::path& settingsDirectory,
+        const std::filesystem::path& scenePath,
+        const std::filesystem::path& root) noexcept;
 }
