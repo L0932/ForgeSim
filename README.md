@@ -231,6 +231,23 @@ PNG acceleration is enabled by default. Configure with
 tools are optional; see the [prototype guide](docs/prototypes/HeightDisplacement.md).
 Package preparation and validation are documented in [Releasing](docs/Releasing.md).
 
+## Run a scene in ForgeSimPlayer
+
+From the repository root with a configured Windows Debug build, run
+
+```powershell
+cmake --build out/build/x64-Debug --config Debug --target ForgeSimPlayer
+.\out\build\x64-Debug\apps\Player\ForgeSimPlayer.exe apps/Sandbox/assets/scenes/DirectionalShadowTest.forgesim.json
+```
+
+Move with WASD, hold the right mouse button to look around, scroll to adjust
+speed, and hold left Ctrl for slow movement. Close the window to exit.
+Append `--one-frame` for a hidden OpenGL launch check that exits after one frame.
+
+The player uses the nearest `ForgeSim.project.json` to resolve model paths.
+Without a manifest it uses the scene's directory. The build copies shaders
+and bundled environments beside the executable. Keep models with the project.
+
 ## Documentation
 
 The guides below cover everyday editor workflows, rendering and asset behavior, and the architecture behind ForgeSim.

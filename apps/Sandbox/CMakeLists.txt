@@ -86,23 +86,15 @@ target_sources(
 		SandboxDebugUI.cpp
 		SandboxObject.hpp
 		SandboxPaths.hpp
-		SandboxPaths.cpp
 		SandboxRenderer.hpp
-		SandboxRenderer.cpp
 		SandboxScene.hpp
-		SandboxScene.cpp
 		SceneBounds.hpp
-        SceneBounds.cpp
         SceneAssetPath.hpp
         SceneEnvironment.hpp
-        SceneEnvironment.cpp
         SceneCameraState.hpp
-        SceneCameraState.cpp
 		SceneCameraData.hpp
 		SceneCameraFraming.hpp
-		SceneCameraFraming.cpp
 		SceneCameraValidation.hpp
-		SceneCameraValidation.cpp
 		SceneEditHistory.hpp
 		SceneEditHistory.cpp
         ConsoleLoadingDiagnostics.hpp
@@ -116,7 +108,6 @@ target_sources(
         SamplePreview.hpp
         SceneAssetRecovery.hpp
         SceneAssetRoot.hpp
-        SceneAssetRoot.cpp
         EditorShortcutContext.hpp
         SceneKeyboardShortcuts.hpp
         SelectionFocus.hpp
@@ -139,18 +130,14 @@ target_sources(
 		SceneLightEditing.hpp
 		SceneLightEditing.cpp
 		SceneLightValidation.hpp
-		SceneLightValidation.cpp
 		SceneTransformEditor.hpp
 		SceneTransformEditor.cpp
 		SceneRenderingSettings.hpp
 		SceneRenderingValidation.hpp
-		SceneRenderingValidation.cpp
 		SceneViewportPanel.hpp
 		SceneViewportPanel.cpp
 		ShaderFileMonitor.hpp
-		ShaderFileMonitor.cpp
 		FreeCameraController.hpp
-		FreeCameraController.cpp
 		GizmoTransform.hpp
         ObjectTransformSelection.hpp
         ModelNodeQuery.hpp
@@ -171,18 +158,12 @@ target_sources(
         SelectionOrbitController.hpp
 		GizmoTransform.cpp
 		LightSubmission.hpp
-		LightSubmission.cpp
-		SandboxSceneDocument.cpp
         DefaultWorkspace.hpp
 		SceneDocument.hpp
 		SceneDocumentIO.hpp
-        SceneDocumentIO.cpp
 		SceneDocumentValidation.hpp
-        SceneDocumentValidation.cpp
 		SceneSerializer.hpp
-        SceneSerializer.cpp
 		Transform.hpp
-		Transform.cpp
 		ViewportSelectionController.hpp
 		ViewportSelectionController.cpp
 		ViewportTransformGizmo.hpp
@@ -199,6 +180,7 @@ target_link_libraries(
 	ForgeSimSandbox
 	PRIVATE
 		ForgeSim::Assets
+		ForgeSim::SceneRuntime
 		ForgeSim::Editor
 		ForgeSim::Core
 		ForgeSim::PlatformGLFW
