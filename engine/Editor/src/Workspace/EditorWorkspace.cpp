@@ -1,10 +1,12 @@
-#include "EditorWorkspace.hpp"
+#include <ForgeSim/Editor/EditorWorkspace.hpp>
 #include "EditorDockLayout.hpp"
-#include "SandboxPaths.hpp"
+#include "EditorTheme.hpp"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
+#include <string>
 #include <nlohmann/json.hpp>
 
 #include <imgui.h>
@@ -12,12 +14,44 @@
 
 #include <ForgeSim/Core/Log.hpp>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
-    void EditorWorkspace::Initialize()
+    struct EditorWorkspace::State
+    {
+        static constexpr int SchemaVersion = 1;
+        void Initialize(const std::filesystem::path& settingsDirectory, const std::filesystem::path& fontPath);
+        void BuildDefaultLayout(unsigned int dockspaceId);
+        bool Draw(const std::function<void()>& drawMainToolbar, bool presentationMode);
+
+        // ImGui retains a pointer to this string.
+        std::string m_SettingsPath;
+        std::filesystem::path m_ThemePath;
+        std::filesystem::path m_ViewPath;
+        bool m_ShowMainToolbar = true;
+        EditorTheme m_Theme = EditorTheme::ForgeSimDark;
+        std::optional<EditorTheme> m_PendingTheme;
+        bool m_ShowStyleEditor = false;
+    };
+
+    EditorWorkspace::EditorWorkspace() : m_State(std::make_unique<State>()) {}
+    EditorWorkspace::~EditorWorkspace() = default;
+
+    void EditorWorkspace::Initialize(const std::filesystem::path& settingsDirectory,
+        const std::filesystem::path& fontPath)
+    {
+        m_State->Initialize(settingsDirectory, fontPath);
+    }
+
+    bool EditorWorkspace::Draw(const std::function<void()>& drawMainToolbar, bool presentationMode)
+    {
+        return m_State->Draw(drawMainToolbar, presentationMode);
+    }
+
+    void EditorWorkspace::State::Initialize(const std::filesystem::path& settingsDirectory,
+        const std::filesystem::path& fontPath)
     {
         const std::filesystem::path settingsPath =
-            EditorSettingsDirectory() / "imgui.ini";
+            settingsDirectory / "imgui.ini";
 
         const std::u8string utf8Path =
             settingsPath.generic_u8string();
@@ -39,7 +73,7 @@ namespace ForgeSim::Sandbox
         }
         catch (...) { /* Invalid local preferences keep the default view. */ }
         m_Theme = LoadEditorTheme(m_ThemePath);
-        LoadEditorFont(BundledAssetDirectory() / "fonts" / "Karla-Regular.ttf");
+        LoadEditorFont(fontPath);
         ApplyEditorTheme(m_Theme);
 
         // Set geometry once; palette changes leave these dimensions intact.
@@ -55,7 +89,7 @@ namespace ForgeSim::Sandbox
             "Editor layout settings: " + m_SettingsPath);
     }
 
-    void EditorWorkspace::BuildDefaultLayout(
+    void EditorWorkspace::State::BuildDefaultLayout(
         unsigned int dockspaceId)
     {
         const ImGuiViewport* viewport =
@@ -126,7 +160,7 @@ namespace ForgeSim::Sandbox
         ImGui::DockBuilderFinish(dockspaceId);
     }
 
-    bool EditorWorkspace::Draw(const std::function<void()>& drawMainToolbar, bool presentationMode)
+    bool EditorWorkspace::State::Draw(const std::function<void()>& drawMainToolbar, bool presentationMode)
     {
         // Apply outside an open menu/window so its layout uses one palette
         // for the entire frame. Changes take effect on the following frame.

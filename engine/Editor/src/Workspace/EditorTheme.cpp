@@ -8,9 +8,9 @@
 
 #include <ForgeSim/Core/Log.hpp>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
-    namespace 
+    namespace
     {
         constexpr int SchemaVersion = 1;
     }

@@ -78,10 +78,6 @@ target_sources(
         SceneAssetTransfer.cpp
         ModelAssetDrag.hpp
         ModelDropPlacement.hpp
-		EditorWorkspace.hpp
-		EditorWorkspace.cpp
-        EditorTheme.hpp
-        EditorTheme.cpp
 		LightGizmoTransform.hpp
 		LightGizmoTransform.cpp
 		SandboxApplication.hpp

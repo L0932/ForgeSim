@@ -1684,6 +1684,12 @@ forgesim_set_project_warnings(ForgeSimScreenshotTests)
 set_target_properties(ForgeSimScreenshotTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.Screenshot COMMAND ForgeSimScreenshotTests)
 
+add_executable(ForgeSimEditorWorkspaceTests EditorWorkspaceTest.cpp)
+target_link_libraries(ForgeSimEditorWorkspaceTests PRIVATE ForgeSim::Editor ForgeSim::ImGui)
+forgesim_set_project_warnings(ForgeSimEditorWorkspaceTests)
+set_target_properties(ForgeSimEditorWorkspaceTests PROPERTIES FOLDER "ForgeSim/Tests")
+add_test(NAME ForgeSim.Editor.Workspace COMMAND ForgeSimEditorWorkspaceTests)
+
 add_executable(ForgeSimViewportMaximizeTests ViewportMaximizeTest.cpp
     ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneViewportPanel.cpp)
 target_include_directories(ForgeSimViewportMaximizeTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")

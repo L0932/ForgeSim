@@ -3,12 +3,12 @@
 #include <filesystem>
 #include <string_view>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
-    enum class EditorTheme 
-    { 
-        ForgeSimDark, 
-        Light, 
+    enum class EditorTheme
+    {
+        ForgeSimDark,
+        Light,
         ImGuiClassic,
         ImGuiDark,
         ForgeSimDarkBlue

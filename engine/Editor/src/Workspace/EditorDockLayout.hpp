@@ -3,7 +3,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
     // Preserve the current dock proportions when the host window changes size.
     // ImGui otherwise gives the size difference to the central Scene alone.

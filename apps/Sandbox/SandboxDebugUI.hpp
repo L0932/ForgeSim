@@ -1,7 +1,7 @@
 #pragma once
 
 #include "DirectionalShadowSettings.hpp"
-#include "EditorWorkspace.hpp"
+#include <ForgeSim/Editor/EditorWorkspace.hpp>
 #include "SceneLight.hpp"
 #include "SceneLightValidation.hpp"
 #include "SceneSelection.hpp"
@@ -169,7 +169,7 @@ namespace ForgeSim::Sandbox
 
 		TransformEditorUIState m_TransformEditorState;
 
-		EditorWorkspace m_Workspace;
+		Editor::EditorWorkspace m_Workspace;
         SceneViewportTools m_ViewportTools;
 	};
 }

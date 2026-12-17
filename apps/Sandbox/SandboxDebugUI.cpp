@@ -53,7 +53,8 @@ namespace ForgeSim::Sandbox
 		ImGuiIO& io = ImGui::GetIO();
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
-		m_Workspace.Initialize();
+		m_Workspace.Initialize(EditorSettingsDirectory(),
+            BundledAssetDirectory() / "fonts" / "Karla-Regular.ttf");
         m_ViewportTools.Load(EditorSettingsDirectory() / "viewport-tools.json");
 
 
