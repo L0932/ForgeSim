@@ -7,6 +7,12 @@ contains the detailed implementation record.
 
 ## [Unreleased]
 
+### Changed
+
+- Move the Asset Browser, thumbnail previews, workspace docking, and editor
+  themes into a reusable Editor module. Existing layouts and preferences
+  carry forward (#161).
+
 ### Added
 
 - Remember recovered asset folders per scene across editor restarts without
