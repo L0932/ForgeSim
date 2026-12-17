@@ -456,9 +456,13 @@ namespace ForgeSim::Sandbox
         std::optional<Assets::GltfTexturePolicy> pendingTexturePolicy;
         bool recoveringAssets = false;
         std::string assetRecoveryMessage;
+        std::string textureRecoveryDetails;
         std::string missingModelReference;
         bool missingHeightImage = false;
 		std::optional<std::filesystem::path> pendingProjectRoot;
+        const auto editorSettingsDirectory = EditorSettingsDirectory();
+        bool tryRecoveredRoot = false;
+        bool rememberRecoveredRoot = false;
 
 		// Committing a prepared session must not fail after the model changes.
 		static_assert(
@@ -613,7 +617,8 @@ namespace ForgeSim::Sandbox
 						.navigationActive =
 							input.GetMouseButtonState(
 								Platform::MouseButton::Right).held,
-						.confirmationPending = pendingAction != PendingSceneAction::None && !recoveringAssets && !sceneSaveTransferPanel.Pending(),
+						.confirmationPending = pendingAction != PendingSceneAction::None &&
+                            !recoveringAssets && textureRecoveryDetails.empty() && !sceneSaveTransferPanel.Pending(),
 						.pendingActionText =
 							pendingAction == PendingSceneAction::New
 								? "creating a new scene"
@@ -621,6 +626,7 @@ namespace ForgeSim::Sandbox
 									? "opening another scene"
 									: "closing",
                         .recoveryMessage = assetRecoveryMessage,
+                        .textureRecoveryDetails = textureRecoveryDetails,
                         .canLocateModel = !missingModelReference.empty(),
                         .projectRoot = m_EditorSession->ProjectRoot()
 					});
@@ -1750,10 +1756,14 @@ namespace ForgeSim::Sandbox
                                 ? Assets::GltfTexturePolicy::SkipUnusableTextures
                                 : Assets::GltfTexturePolicy::Strict}
                             : std::nullopt;
+                        if (!sample && m_Renderer.TexturePolicy() == Assets::GltfTexturePolicy::Strict)
+                            pendingTexturePolicy = Assets::GltfTexturePolicy::StrictWithRecoveryDiagnostics;
 						pendingProjectRoot = bundledSample
 							? BundledAssetDirectory().parent_path()
 							: ResolveSceneAssetRoot(*path, sceneOpenRoot.Override(),
                                     BundledAssetDirectory().parent_path()).root;
+                        tryRecoveredRoot = !sample && !sceneOpenRoot.Override();
+                        rememberRecoveredRoot = false;
 						sceneFileMessage.clear();
 						pendingAction = PendingSceneAction::Open;
 
@@ -1887,6 +1897,7 @@ namespace ForgeSim::Sandbox
                             break;
                         }
                         pendingProjectRoot = *root;
+                        rememberRecoveredRoot = !pendingSample;
                         recoveringAssets = false;
                         assetRecoveryMessage.clear();
                         completePendingAction = true;
@@ -1905,6 +1916,7 @@ namespace ForgeSim::Sandbox
                         static_cast<void>(timer.Restart());
                         if (!folder) break;
                         pendingProjectRoot = *folder;
+                        rememberRecoveredRoot = !pendingSample;
                         recoveringAssets = false;
                         assetRecoveryMessage.clear();
                         completePendingAction = true;
@@ -1919,9 +1931,19 @@ namespace ForgeSim::Sandbox
                         }
                         break;
 
+                    case SceneFileAction::OpenWithTextureFallback:
+                        if (!textureRecoveryDetails.empty())
+                        {
+                            textureRecoveryDetails.clear();
+                            pendingTexturePolicy = Assets::GltfTexturePolicy::SkipUnusableTextures;
+                            completePendingAction = true;
+                        }
+                        break;
+
 					case SceneFileAction::CancelPending:
                         recoveringAssets = false;
                         assetRecoveryMessage.clear();
+                        textureRecoveryDetails.clear();
 						pendingAction = PendingSceneAction::None;
 						pendingOpenPath.clear();
 						pendingProjectRoot.reset();
@@ -2395,8 +2417,9 @@ namespace ForgeSim::Sandbox
             }
 
 			// The editor frame must end before beginning a loading frame.
-			if (openAfterFrame)
+			while (openAfterFrame)
 			{
+                openAfterFrame = false;
                 const bool logLoadTimings = m_Renderer.LoadingDiagnostics();
                 const auto loadStart = std::chrono::steady_clock::now();
                 const auto logTiming = [&](std::string_view label, auto start)
@@ -2437,6 +2460,11 @@ namespace ForgeSim::Sandbox
 					// Empty scenes render no objects and can retain
 					// the renderer's existing unused model resources.
 					*m_EditorSession = std::move(replacement);
+                    if (rememberRecoveredRoot &&
+                        !SaveRecoveredSceneRoot(editorSettingsDirectory, pendingOpenPath, m_EditorSession->ProjectRoot()))
+                    {
+                        Core::LogWarning("Scene opened, but its recovered asset root could not be remembered.");
+                    }
 					sceneNavigationResetRequested = true;
 					m_DebugUI.ResetSceneControls();
 					cameraRestoreRequest.reset();
@@ -2458,6 +2486,17 @@ namespace ForgeSim::Sandbox
 				}
                 catch (const MissingSceneAssets& missing)
                 {
+                    if (tryRecoveredRoot)
+                    {
+                        tryRecoveredRoot = false;
+                        const auto root = ReadRecoveredSceneRoot(editorSettingsDirectory, pendingOpenPath);
+                        if (root && *root != missing.root)
+                        {
+                            pendingProjectRoot = *root;
+                            openAfterFrame = true;
+                            continue;
+                        }
+                    }
                     // Retain the requested scene/root and load options for retry.
                     // No replacement session or renderer resources were committed.
                     recoveringAssets = true;
@@ -2471,6 +2510,12 @@ namespace ForgeSim::Sandbox
                             break;
                         }
                     sceneFileMessage = "Scene assets are missing. Locate their folder or cancel.";
+                    Core::LogWarning(sceneFileMessage);
+                }
+                catch (const Assets::GltfUnusableTextureCoordinates& error)
+                {
+                    textureRecoveryDetails = error.what();
+                    sceneFileMessage = "Scene textures require fallback approval.";
                     Core::LogWarning(sceneFileMessage);
                 }
 				catch (const std::exception& exception)

@@ -9,6 +9,11 @@ contains the detailed implementation record.
 
 ### Added
 
+- Remember recovered asset folders per scene across editor restarts without
+  rewriting scene files (#111).
+- Offer a one-time texture fallback when opening scenes with unusable glTF
+  texture coordinates, with details on affected materials and textures (#111).
+
 - Add a Windows camera orbit script in `tools/presentation/` for showcase
   capture, with configurable duration, speed, direction, and startup delay.
 - Accept `--width` and `--height` startup options to set window dimensions;

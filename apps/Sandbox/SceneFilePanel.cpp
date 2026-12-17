@@ -249,7 +249,8 @@ namespace ForgeSim::Sandbox
         const bool actionsAllowed =
             !context.editingActive &&
             !context.navigationActive &&
-            !context.confirmationPending && context.recoveryMessage.empty();
+            !context.confirmationPending && context.recoveryMessage.empty() &&
+            context.textureRecoveryDetails.empty();
 
         const SceneFileAction menuAction =
             std::exchange(m_MenuAction, SceneFileAction::None);
@@ -321,6 +322,38 @@ namespace ForgeSim::Sandbox
                 request.action == SceneFileAction::RetryMissingAssets ||
                 request.action == SceneFileAction::CancelPending)
                 ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+
+        constexpr const char* texturePopup = "Unusable texture coordinates###SceneTextureRecovery";
+        if (!context.textureRecoveryDetails.empty() && !ImGui::IsPopupOpen(texturePopup))
+            ImGui::OpenPopup(texturePopup);
+        if (ImGui::BeginPopupModal(texturePopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 480.0f);
+            ImGui::TextUnformatted("Some textures use UV coordinates ForgeSim cannot use. "
+                "Open this scene with the affected textures skipped?");
+            ImGui::PopTextWrapPos();
+            if (ImGui::CollapsingHeader("Details"))
+            {
+                ImGui::BeginChild("TextureRecoveryDetails", ImVec2(480.0f, 220.0f));
+                const auto& details = context.textureRecoveryDetails;
+                ImGui::PushTextWrapPos();
+                ImGui::TextUnformatted(details.data(), details.data() + details.size());
+                ImGui::PopTextWrapPos();
+                ImGui::EndChild();
+            }
+            if (ImGui::Button("Open with fallback"))
+            {
+                request.action = SceneFileAction::OpenWithTextureFallback;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel"))
+            {
+                request.action = SceneFileAction::CancelPending;
+                ImGui::CloseCurrentPopup();
+            }
             ImGui::EndPopup();
         }
 

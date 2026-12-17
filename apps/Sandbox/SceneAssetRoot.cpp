@@ -3,6 +3,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
+#include <cstdint>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -14,6 +16,25 @@ namespace ForgeSim::Sandbox
         constexpr int ProjectManifestSchemaVersion = 1;
 
         namespace fs = std::filesystem;
+
+        fs::path RecoveryRecordPath(const fs::path& directory, const std::string& scene)
+        {
+            // Use a stable filename across runs. The record also stores the
+            // full scene path, which is checked before trusting the root.
+            std::uint64_t hash = 14695981039346656037ull;
+            for (const auto byte : scene)
+            {
+                hash ^= static_cast<unsigned char>(byte);
+                hash *= 1099511628211ull;
+            }
+            return directory / (std::to_string(hash) + ".json");
+        }
+
+        std::string PathText(const fs::path& path)
+        {
+            const auto text = path.generic_u8string();
+            return {text.begin(), text.end()};
+        }
 
         fs::path ExistingDirectory(const fs::path& path)
         {
@@ -84,4 +105,57 @@ namespace ForgeSim::Sandbox
         return {ExistingDirectory(legacyRoot), SceneAssetRootSource::LegacyFallback, std::nullopt};
     }
 
+    std::optional<fs::path> ReadRecoveredSceneRoot(
+        const fs::path& settingsDirectory, const fs::path& scenePath) noexcept
+    {
+        try
+        {
+            const auto scene = PathText(fs::canonical(scenePath));
+            std::ifstream input(RecoveryRecordPath(settingsDirectory / "scene-roots", scene));
+            if (!input) return std::nullopt;
+            const auto record = nlohmann::json::parse(input);
+            if (record.at("version") != 1 || record.at("scene") != scene)
+                return std::nullopt;
+            const auto root = record.at("root").get<std::string>();
+            const fs::path path{std::u8string{root.begin(), root.end()}};
+            if (path.is_absolute()) return ExistingDirectory(path);
+        }
+        catch (const std::exception&) { /* Ignore stale or unreadable preferences. */ }
+        return std::nullopt;
+    }
+
+    bool SaveRecoveredSceneRoot(const fs::path& settingsDirectory,
+        const fs::path& scenePath, const fs::path& root) noexcept
+    {
+        fs::path temporaryDirectory;
+        try
+        {
+            const auto scene = PathText(fs::canonical(scenePath));
+            const auto record = nlohmann::json{
+                {"version", 1}, {"scene", scene}, {"root", PathText(ExistingDirectory(root))}
+            }.dump(2);
+            const auto directory = settingsDirectory / "scene-roots";
+            fs::create_directories(directory);
+            const auto destination = RecoveryRecordPath(directory, scene);
+            const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+            const auto candidate = directory / (".write-" + std::to_string(stamp));
+            if (!fs::create_directory(candidate)) return false;
+            temporaryDirectory = candidate;
+            const auto temporaryFile = temporaryDirectory / "record.json";
+            std::ofstream output(temporaryFile, std::ios::binary);
+            output << record << '\n';
+            output.close();
+            if (!output) throw std::runtime_error("Cannot write recovered root.");
+            fs::rename(temporaryFile, destination);
+            std::error_code ignored;
+            fs::remove(temporaryDirectory, ignored);
+            return true;
+        }
+        catch (const std::exception&)
+        {
+            std::error_code ignored;
+            if (!temporaryDirectory.empty()) fs::remove_all(temporaryDirectory, ignored);
+            return false;
+        }
+    }
 }

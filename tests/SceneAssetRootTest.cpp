@@ -127,7 +127,32 @@ int main()
         try { static_cast<void>(ResolveSceneAssetRoot(scene, pack / "missing", fallback)); }
         catch (const std::exception&) { failed = true; }
         Require(failed, "Invalid override must not silently fall back");
-        std::cout << "Scene asset root discovery, precedence, relocation, and validation passed\n";
+
+        const auto settings = temp.path / "settings";
+        const auto unicodeScene = scene.parent_path() / fs::path(u8"caf\u00e9.scene.json");
+        std::ofstream(unicodeScene) << "{}";
+        Require(!ReadRecoveredSceneRoot(settings, unicodeScene), "An unknown scene has no recovered root");
+        Require(SaveRecoveredSceneRoot(settings, unicodeScene, pack / "content"),
+            "A recovered root can be saved");
+        Require(ReadRecoveredSceneRoot(settings, unicodeScene) == fs::canonical(pack / "content"),
+            "A recovered root can be read from local settings");
+        Require(!ReadRecoveredSceneRoot(settings, scene), "Recovery is scoped to the selected scene");
+        Require(SaveRecoveredSceneRoot(settings, scene, fallback), "A second scene has its own record");
+        Require(SaveRecoveredSceneRoot(settings, unicodeScene, overrideRoot), "A corrected root replaces the old root");
+        Require(ReadRecoveredSceneRoot(settings, unicodeScene) == fs::canonical(overrideRoot),
+            "The corrected root is used on subsequent opens");
+        Require(!SaveRecoveredSceneRoot(settings, unicodeScene, temp.path / "missing"),
+            "A nonexistent root cannot overwrite a valid record");
+        Require(ReadRecoveredSceneRoot(settings, unicodeScene) == fs::canonical(overrideRoot),
+            "A failed save preserves the previous record");
+        Require(ReadRecoveredSceneRoot(settings, scene) == fs::canonical(fallback),
+            "Correcting one scene does not overwrite another scene's record");
+        fs::remove(overrideRoot);
+        Require(!ReadRecoveredSceneRoot(settings, unicodeScene), "A stale root is ignored");
+        for (const auto& entry : fs::directory_iterator(settings / "scene-roots"))
+            std::ofstream(entry.path(), std::ios::trunc) << "{invalid";
+        Require(!ReadRecoveredSceneRoot(settings, scene), "An unreadable record is ignored");
+        std::cout << "Scene asset root discovery, relocation, and recovery preferences passed\n";
     }
     catch (const std::exception& error)
     {

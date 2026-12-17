@@ -75,12 +75,17 @@ window lists their stored references, attempted root, and resolved paths. Use:
 - **Cancel** to keep the current scene.
 
 Every reference is checked again before a replacement is adopted. Cancellation
-and failed loading preserve the active scene and its edits. The chosen root
-applies only to that prepared scene; no document or global override is rewritten.
+and failed loading preserve the active scene and its edits. After a successful
+recovery through **Open Scene...**, ForgeSim remembers the chosen root for that
+scene in its local editor settings. If normal discovery finds missing assets on
+a later open, ForgeSim checks the remembered root before showing the recovery
+window. Choosing a new root and opening successfully updates the preference.
+Scene documents and global overrides are unaffected.
 
-This initial recovery handles missing scene-level files during editor opens.
-Invalid manifests, texture fallback prompts, remembered per-scene roots, and
-startup recovery UI remain separate work. CLI errors still report details.
+An explicit project-root override takes precedence over remembered roots.
+After finding the assets, **Open Scene...** can also offer a
+[texture fallback](GltfTextureFallbacks.md) for unusable material UVs.
+Invalid manifests and startup recovery UI remain separate work.
 
 Locating a model does not rewrite scene references. For a reference such as
 `Cathedral_01/cathedral.glb`, selecting `C:/Assets/Cathedral_01/cathedral.glb`

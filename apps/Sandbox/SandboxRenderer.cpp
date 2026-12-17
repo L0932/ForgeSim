@@ -174,6 +174,10 @@ namespace ForgeSim::Sandbox
 				{
 					return Assets::LoadGltfScene(path, options);
 				}
+				catch (const Assets::GltfUnusableTextureCoordinates&)
+				{
+					throw;
+				}
 				catch (const std::exception& exception)
 				{
 					throw std::runtime_error("glTF load failed [" + std::string{activeStage} +
