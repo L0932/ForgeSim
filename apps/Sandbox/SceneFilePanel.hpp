@@ -1,7 +1,7 @@
 #pragma once
 
 #include "EditorConsole.hpp"
-#include "AssetBrowserPanel.hpp"
+#include <ForgeSim/Editor/AssetBrowserPanel.hpp>
 #include "SceneLight.hpp"
 #include <optional>
 #include "BundledSamples.hpp"
@@ -114,7 +114,7 @@ namespace ForgeSim::Sandbox
         bool m_KeyboardControlsOpen = false;
         ImGuiTextFilter m_KeyboardControlsFilter;
         EditorConsole m_Console;
-        AssetBrowserPanel m_AssetBrowser;
+        Editor::AssetBrowserPanel m_AssetBrowser;
         std::optional<SceneLightKind> m_CreateLightRequest;
         bool m_CreateCubeRequest = false;
         bool m_CreateEmptyGroupRequest = false;

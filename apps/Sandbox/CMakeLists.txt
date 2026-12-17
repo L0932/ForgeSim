@@ -65,7 +65,6 @@ target_sources(
 		Main.cpp
 		EditorSession.hpp
         EditorSession.cpp
-        AssetBrowserPanel.hpp
         ModelImportPanel.hpp
         ProjectFolder.hpp
         EnvironmentBackgroundQuality.hpp
@@ -77,9 +76,6 @@ target_sources(
         SceneSaveTransferPanel.hpp
         SceneAssetTransfer.hpp
         SceneAssetTransfer.cpp
-        AssetBrowserPanel.cpp
-        AssetBrowserIcons.hpp
-        AssetBrowserThumbnails.hpp
         ModelAssetDrag.hpp
         ModelDropPlacement.hpp
 		EditorWorkspace.hpp

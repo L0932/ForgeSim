@@ -1,13 +1,62 @@
-#include "AssetBrowserPanel.hpp"
-#include "ModelAssetDrag.hpp"
+#include <ForgeSim/Editor/AssetBrowserPanel.hpp>
+#include <ForgeSim/Editor/ModelAssetPayload.hpp>
 #include "AssetBrowserIcons.hpp"
 #include <imgui.h>
 #include <ForgeSim/Platform/FileManager.hpp>
 #include <stdexcept>
 
-namespace ForgeSim::Sandbox
+#include "AssetBrowserThumbnails.hpp"
+#include <array>
+#include <utility>
+
+namespace ForgeSim::Editor
 {
-    void AssetBrowserPanel::DrawMenu()
+    struct AssetBrowserPanel::State
+    {
+        void DrawMenu();
+        void Draw(const std::filesystem::path& root, bool interactionAllowed);
+        void DrawFolder(const std::filesystem::path& folder, unsigned depth);
+        void DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles);
+        AssetBrowser m_Browser;
+        AssetBrowserThumbnails m_Thumbnails;
+        std::filesystem::path m_ThumbnailRoot, m_Selected, m_RevealRequest;
+        bool m_ScrollToSelection = false;
+        std::array<char, 256> m_Search{};
+        AssetBrowserFilter m_Filter = AssetBrowserFilter::All;
+        std::string m_FileManagerError;
+        bool m_ThumbnailView = true;
+        bool m_Open = true;
+        bool m_RefreshRequested = false;
+        bool m_Focused = false;
+        bool m_Hovered = false;
+        bool m_ProjectFolderRequested = false;
+    };
+
+    AssetBrowserPanel::AssetBrowserPanel() : m_State(std::make_unique<State>()) {}
+    AssetBrowserPanel::~AssetBrowserPanel() = default;
+
+    void AssetBrowserPanel::DrawMenu() { m_State->DrawMenu(); }
+
+    void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
+    {
+        m_State->Draw(root, interactionAllowed);
+    }
+
+    void AssetBrowserPanel::Reveal(std::filesystem::path path) { m_State->m_RevealRequest = std::move(path); }
+    void AssetBrowserPanel::Refresh() noexcept { m_State->m_RefreshRequested = true; }
+
+    bool AssetBrowserPanel::ConsumeProjectFolderRequest() noexcept
+    {
+        return std::exchange(m_State->m_ProjectFolderRequested, false);
+    }
+
+    bool AssetBrowserPanel::WantsKeyboard() const
+    {
+        // Retained tab focus must not suppress scene shortcuts after the mouse leaves.
+        return m_State->m_Focused && m_State->m_Hovered;
+    }
+
+    void AssetBrowserPanel::State::DrawMenu()
     {
         if (ImGui::BeginMenu("View"))
         {
@@ -16,16 +65,16 @@ namespace ForgeSim::Sandbox
         }
     }
 
-    void AssetBrowserPanel::DrawFolder(const std::filesystem::path& folder, unsigned depth)
+    void AssetBrowserPanel::State::DrawFolder(const std::filesystem::path& folder, unsigned depth)
     {
-        const auto key = Editor::AssetBrowserText(folder);
+        const auto key = AssetBrowserText(folder);
         ImGui::PushID(key.c_str());
         auto flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth |
             ImGuiTreeNodeFlags_FramePadding;
         if (folder == m_Browser.Current()) flags |= ImGuiTreeNodeFlags_Selected;
         // Limit expansion and exclude aliases from the tree to prevent link cycles.
         if (depth >= 32) flags |= ImGuiTreeNodeFlags_Leaf;
-        const auto name = folder == m_Browser.Root() ? std::string{"Project"} : Editor::AssetBrowserText(folder.filename());
+        const auto name = folder == m_Browser.Root() ? std::string{"Project"} : AssetBrowserText(folder.filename());
         const bool open = ImGui::TreeNodeEx("folder", flags, " ");
         const auto row = ImGui::GetItemRectMin();
         const float iconSize = ImGui::GetFontSize();
@@ -55,9 +104,9 @@ namespace ForgeSim::Sandbox
         ImGui::PopID();
     }
 
-    void AssetBrowserPanel::DrawEntry(const Editor::AssetBrowserEntry& entry, float width, bool tiles)
+    void AssetBrowserPanel::State::DrawEntry(const AssetBrowserEntry& entry, float width, bool tiles)
     {
-        const auto entryId = Editor::AssetBrowserText(entry.path);
+        const auto entryId = AssetBrowserText(entry.path);
         ImGui::PushID(entryId.c_str());
         ImGui::BeginDisabled(!entry.available);
         const auto position = ImGui::GetCursorScreenPos();
@@ -159,7 +208,7 @@ namespace ForgeSim::Sandbox
         ImGui::PopID();
     }
 
-    void AssetBrowserPanel::Draw(const std::filesystem::path& root, bool interactionAllowed)
+    void AssetBrowserPanel::State::Draw(const std::filesystem::path& root, bool interactionAllowed)
     {
         m_Focused = false;
         m_Hovered = false;
@@ -169,7 +218,7 @@ namespace ForgeSim::Sandbox
             m_Thumbnails.Reset();
             m_Selected.clear();
             m_Search.fill(0);
-            m_Filter = Editor::AssetBrowserFilter::All;
+            m_Filter = AssetBrowserFilter::All;
             m_FileManagerError.clear();
         }
         m_Browser.SetRoot(root);
@@ -190,7 +239,7 @@ namespace ForgeSim::Sandbox
             {
                 m_Selected = m_Browser.Current() / m_RevealRequest.filename();
                 m_Search.fill(0);
-                m_Filter = Editor::AssetBrowserFilter::All;
+                m_Filter = AssetBrowserFilter::All;
                 m_FileManagerError.clear();
                 m_ScrollToSelection = true;
             }
@@ -241,9 +290,9 @@ namespace ForgeSim::Sandbox
                     ImGui::SameLine();
                     ImGui::TextUnformatted("/");
                     ImGui::SameLine();
-                    const auto id = Editor::AssetBrowserText(breadcrumb);
+                    const auto id = AssetBrowserText(breadcrumb);
                     ImGui::PushID(id.c_str());
-                    if (ImGui::SmallButton(Editor::AssetBrowserText(component).c_str())) m_Browser.Navigate(breadcrumb);
+                    if (ImGui::SmallButton(AssetBrowserText(component).c_str())) m_Browser.Navigate(breadcrumb);
                     ImGui::PopID();
                 }
                 if (ImGui::BeginTable("##AssetLayout", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV))
@@ -285,7 +334,7 @@ namespace ForgeSim::Sandbox
                     const float nextFilterX = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + spacing;
                     const float filterRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
                     if (filterRight - nextFilterX >= frameHeight) ImGui::SameLine();
-                    const bool filtered = m_Filter != Editor::AssetBrowserFilter::All;
+                    const bool filtered = m_Filter != AssetBrowserFilter::All;
                     if (filtered)
                         ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
                     if (ImGui::Button("##AssetTypeFilter", ImVec2(frameHeight, frameHeight)))
@@ -313,18 +362,18 @@ namespace ForgeSim::Sandbox
                         for (int index = 0; index < 7; ++index)
                             if (ImGui::MenuItem(filterLabels[index], nullptr,
                                 static_cast<int>(m_Filter) == index))
-                                m_Filter = static_cast<Editor::AssetBrowserFilter>(index);
+                                m_Filter = static_cast<AssetBrowserFilter>(index);
                         ImGui::EndPopup();
                     }
                     if (ImGui::BeginChild("##Files", ImVec2(0, 0)))
                     {
                         const bool searching = m_Search[0] != '\0';
                         const auto& listing = m_Browser.Search(m_Search.data(), m_Filter);
-                        if (searching || m_Filter != Editor::AssetBrowserFilter::All)
+                        if (searching || m_Filter != AssetBrowserFilter::All)
                             ImGui::Text("%zu items (including folders)", listing.entries.size());
                         if (!listing.error.empty()) ImGui::TextWrapped("%s", listing.error.c_str());
                         if (listing.entries.empty() && listing.error.empty())
-                            ImGui::TextUnformatted(searching || m_Filter != Editor::AssetBrowserFilter::All ? "No assets match the current search and type filter." : "This folder is empty.");
+                            ImGui::TextUnformatted(searching || m_Filter != AssetBrowserFilter::All ? "No assets match the current search and type filter." : "This folder is empty.");
                         const float available = ImGui::GetContentRegionAvail().x;
                         const int columns = m_ThumbnailView ? std::max(1, static_cast<int>(available / 108.0f)) : 1;
                         const int count = static_cast<int>(listing.entries.size());
@@ -336,7 +385,7 @@ namespace ForgeSim::Sandbox
                             clipper.Begin(rows);
                             if (m_ScrollToSelection)
                             {
-                                const auto selected = std::ranges::find(listing.entries, m_Selected, &Editor::AssetBrowserEntry::path);
+                                const auto selected = std::ranges::find(listing.entries, m_Selected, &AssetBrowserEntry::path);
                                 if (selected != listing.entries.end())
                                     clipper.IncludeItemByIndex(static_cast<int>(selected - listing.entries.begin()) / columns);
                                 else m_ScrollToSelection = false;

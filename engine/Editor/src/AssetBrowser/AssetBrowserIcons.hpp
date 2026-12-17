@@ -1,7 +1,7 @@
 #pragma once
 #include <imgui.h>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
     enum class AssetBrowserIcon { Folder, Model, Image, File };
     inline void DrawAssetBrowserIcon(ImVec2 position, float size, AssetBrowserIcon kind)

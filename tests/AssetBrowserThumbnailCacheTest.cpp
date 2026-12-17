@@ -28,7 +28,7 @@ namespace ForgeSim::Renderer::OpenGL
 int main()
 {
     namespace fs = std::filesystem;
-    using namespace ForgeSim::Sandbox;
+    using namespace ForgeSim::Editor;
     const auto root = fs::temp_directory_path() / ("ForgeSimThumbCache-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     try

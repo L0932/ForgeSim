@@ -7,7 +7,7 @@
 #include <map>
 #include <optional>
 
-namespace ForgeSim::Sandbox
+namespace ForgeSim::Editor
 {
     // Decode one visible image at a time off-thread. Upload and destroy all GL
     // textures on the editor thread. Bound success and failure entries together.
@@ -68,7 +68,7 @@ namespace ForgeSim::Sandbox
                     Result result;
                     try
                     {
-                        Editor::AssetBrowser browser;
+                        AssetBrowser browser;
                         browser.SetRoot(root);
                         if (!browser.Contains(path)) throw std::runtime_error("Image is outside the active asset root.");
                         // Resolve once before opening, including in-root aliases.

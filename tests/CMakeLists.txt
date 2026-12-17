@@ -1687,7 +1687,7 @@ add_test(NAME ForgeSim.Sandbox.Screenshot COMMAND ForgeSimScreenshotTests)
 add_executable(ForgeSimViewportMaximizeTests ViewportMaximizeTest.cpp
     ${PROJECT_SOURCE_DIR}/apps/Sandbox/SceneViewportPanel.cpp)
 target_include_directories(ForgeSimViewportMaximizeTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")
-target_link_libraries(ForgeSimViewportMaximizeTests PRIVATE ForgeSim::Editor ForgeSim::ImGui ForgeSim::PlatformGLFW glm::glm-header-only)
+target_link_libraries(ForgeSimViewportMaximizeTests PRIVATE ForgeSim::EditorContracts ForgeSim::ImGui ForgeSim::PlatformGLFW glm::glm-header-only)
 target_compile_features(ForgeSimViewportMaximizeTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimViewportMaximizeTests)
 set_target_properties(ForgeSimViewportMaximizeTests PROPERTIES FOLDER "ForgeSim/Tests")
@@ -1766,7 +1766,7 @@ set_target_properties(ForgeSimImageCacheCodecTests PROPERTIES FOLDER "ForgeSim/T
 add_test(NAME ForgeSim.Assets.ImageCacheCodec COMMAND ForgeSimImageCacheCodecTests)
 
 add_executable(ForgeSimAssetBrowserTests AssetBrowserTest.cpp)
-target_link_libraries(ForgeSimAssetBrowserTests PRIVATE ForgeSim::Editor)
+target_link_libraries(ForgeSimAssetBrowserTests PRIVATE ForgeSim::EditorContracts)
 target_compile_features(ForgeSimAssetBrowserTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimAssetBrowserTests)
 set_target_properties(ForgeSimAssetBrowserTests PROPERTIES FOLDER "ForgeSim/Tests")
@@ -1774,7 +1774,7 @@ add_test(NAME ForgeSim.Sandbox.AssetBrowser COMMAND ForgeSimAssetBrowserTests)
 
 add_executable(ForgeSimModelAssetDropTests ModelAssetDropTest.cpp)
 target_include_directories(ForgeSimModelAssetDropTests PRIVATE "${PROJECT_SOURCE_DIR}/apps/Sandbox")
-target_link_libraries(ForgeSimModelAssetDropTests PRIVATE ForgeSim::Editor ForgeSim::Renderer)
+target_link_libraries(ForgeSimModelAssetDropTests PRIVATE ForgeSim::EditorContracts ForgeSim::Renderer)
 target_compile_features(ForgeSimModelAssetDropTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimModelAssetDropTests)
 set_target_properties(ForgeSimModelAssetDropTests PROPERTIES FOLDER "ForgeSim/Tests")
@@ -1789,9 +1789,9 @@ add_test(NAME ForgeSim.Assets.ImageThumbnail COMMAND ForgeSimImageThumbnailTests
 
 add_executable(ForgeSimAssetBrowserThumbnailCacheTests AssetBrowserThumbnailCacheTest.cpp)
 target_include_directories(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE
-    "${PROJECT_SOURCE_DIR}/apps/Sandbox"
+    "${PROJECT_SOURCE_DIR}/engine/Editor/src/AssetBrowser"
     "${PROJECT_SOURCE_DIR}/engine/Renderer/OpenGL/include")
-target_link_libraries(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE ForgeSim::Assets ForgeSim::Editor)
+target_link_libraries(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE ForgeSim::Assets ForgeSim::EditorContracts)
 target_compile_features(ForgeSimAssetBrowserThumbnailCacheTests PRIVATE cxx_std_20)
 forgesim_set_project_warnings(ForgeSimAssetBrowserThumbnailCacheTests)
 set_target_properties(ForgeSimAssetBrowserThumbnailCacheTests PROPERTIES FOLDER "ForgeSim/Tests")
