@@ -7,8 +7,12 @@ contains the detailed implementation record.
 
 ## [Unreleased]
 
+## [0.1.0-preview.16] - 2026-12-18
+
 ### Changed
 
+- Preview downloads now use consistent filenames for the portable ZIP,
+  Windows installer, and their SHA-256 checksums (#154).
 - Move the Asset Browser, thumbnail previews, workspace docking, and editor
   themes into a reusable Editor module. Existing layouts and preferences
   carry forward (#161).
@@ -26,16 +30,13 @@ contains the detailed implementation record.
   rewriting scene files (#111).
 - Offer a one-time texture fallback when opening scenes with unusable glTF
   texture coordinates, with details on affected materials and textures (#111).
-
 - Add a Windows camera orbit script in `tools/presentation/` for showcase
   capture, with configurable duration, speed, direction, and startup delay.
-- Accept `--width` and `--height` startup options to set window dimensions;
-  start in windowed mode when either is provided.
+- Start Sandbox in windowed mode with a custom `--width` or `--height`.
 - Hide the main menu bar in F11 Presentation Mode and expand the Scene viewport
   to fill the application client area. Restore the previous view with F11 or Escape.
 
-
-  ## [0.1.0-preview.15] - 2026-12-09
+## [0.1.0-preview.15] - 2026-12-09
 
 - Rename individual scene objects in the Inspector or inline in the Hierarchy,
   including linked and detached models.
