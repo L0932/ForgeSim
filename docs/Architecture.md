@@ -80,9 +80,9 @@ The CMake targets and their declared dependencies are authoritative. This table 
 
 ---
 
-## Planned Application Separation
+## Application Separation
 
-ForgeSim is expected to evolve from one Sandbox composition layer toward three conceptual areas:
+ForgeSim has two application targets and shared engine capabilities.
 
 | Area | Intended responsibility |
 |---|---|
@@ -90,7 +90,13 @@ ForgeSim is expected to evolve from one Sandbox composition layer toward three c
 | Editor application | Scene authoring, inspection, validation, project configuration, previews, and packaging controls |
 | Player application | Running a packaged ForgeSim application without editor-only UI or authoring dependencies |
 
-The exact executable and target names remain provisional. `ForgeSimPlayer` may be used as the initial standalone runtime name, but the architectural requirement is the separation of runtime execution from editor-only behavior rather than a particular name.
+`ForgeSimPlayer` opens a scene supplied on the command line. It owns the GLFW
+window and event loop and destroys `ScenePlayback` before the OpenGL context.
+`ForgeSim::SceneRuntime` compiles the non-UI scene, camera, document and
+rendering sources shared with Sandbox. Those implementations still live in
+`apps/Sandbox`, a private include directory of the library. Player only sees
+the playback interface and draws to the default framebuffer. Startup scene
+configuration and player packaging remain future work.
 
 The editor and player may share application-bootstrap and rendering code. They must not share editor-only widgets, editing history, docking state, or Dear ImGui authoring logic through the runtime dependency graph.
 

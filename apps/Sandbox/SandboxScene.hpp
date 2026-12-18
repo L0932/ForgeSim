@@ -105,6 +105,13 @@ namespace ForgeSim::Sandbox
 
         [[nodiscard]] bool IsObjectVisible(SandboxObjectId id) const noexcept
         { return !m_HiddenObjects.contains(id); }
+        [[nodiscard]] bool IsVisibleInHierarchy(SandboxObjectId id) const noexcept
+        {
+            const auto* object = FindObject(id);
+            while (object && IsObjectVisible(object->id))
+                object = object->parentId ? FindObject(*object->parentId) : nullptr;
+            return object == nullptr;
+        }
         [[nodiscard]] bool IsLightVisible(SceneLightId id) const noexcept
         { return !m_HiddenLights.contains(id); }
         [[nodiscard]] bool HasHiddenObjects() const noexcept { return !m_HiddenObjects.empty(); }

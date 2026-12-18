@@ -489,10 +489,7 @@ namespace ForgeSim::Sandbox
         };
         const auto isVisibleInHierarchy = [&](SandboxObjectId id)
         {
-            auto* object = scene.FindObject(id);
-            while (object && scene.IsObjectVisible(object->id))
-                object = object->parentId ? scene.FindObject(*object->parentId) : nullptr;
-            return object == nullptr;
+            return scene.IsVisibleInHierarchy(id);
         };
 		bool viewportNavigationActive = false;
 

@@ -37,6 +37,7 @@ endif()
 # Project options
 # ---------------------------------------------------------------------------
 
+option(FORGESIM_BUILD_PLAYER "Build the standalone ForgeSim player" ON)
 option(FORGESIM_BUILD_SANDBOX "Build the ForgeSim sandbox application" ON)
 option(FORGESIM_BUILD_TESTS "Build ForgeSim tests" ON)
 option(FORGESIM_WARNING_AS_ERRORS "Treat compiler warnings as errors" OFF)
@@ -314,6 +315,14 @@ add_subdirectory(engine/Editor)
 # ---------------------------------------------------------------------------
 # Applications
 # ---------------------------------------------------------------------------
+
+if(FORGESIM_BUILD_PLAYER OR FORGESIM_BUILD_SANDBOX)
+    add_subdirectory(apps/SceneRuntime)
+endif()
+
+if(FORGESIM_BUILD_PLAYER)
+    add_subdirectory(apps/Player)
+endif()
 
 if(FORGESIM_BUILD_SANDBOX)
     add_subdirectory(apps/Sandbox)
