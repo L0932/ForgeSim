@@ -17,6 +17,9 @@ contains the detailed implementation record.
 
 - Launch a scene in the standalone ForgeSimPlayer, navigate with the free
   camera, or run a hidden one-frame rendering check (#187).
+- Double-click ForgeSimPlayer to open the scene configured in
+  `ForgeSimPlayer.json`. Relative paths keep working when you move the
+  package folder (#188).
 - Remember recovered asset folders per scene across editor restarts without
   rewriting scene files (#111).
 - Offer a one-time texture fallback when opening scenes with unusable glTF

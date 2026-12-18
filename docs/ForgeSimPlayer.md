@@ -45,28 +45,60 @@ Expect `0` on success. A nonzero result indicates a launch, argument, or
 rendering failure. Use the visible launch to check materials, lighting,
 and framing.
 
-## Double-click launch (planned for #188)
+## Double-click a packaged scene
 
-The current build requires a scene argument. Launching it without one
-prints usage and exits with code `2`. [Issue #188](https://github.com/L0932/ForgeSim/issues/188)
-describes a package that opens its configured scene when you double-click
-`ForgeSimPlayer.exe`. The configuration filename and format are still
-unspecified. This example illustrates the intended folder structure.
+Put `ForgeSimPlayer.json` beside `ForgeSimPlayer.exe` and double-click the
+executable. With no scene argument, Player reads this file from the
+executable's directory. A scene argument bypasses the package configuration
+and uses the project discovery rules above.
+
+### Assemble the shadow demo by hand
+
+Copy the executable from the Windows Release build's `apps/Player` folder.
+Copy its entire `assets/shaders` directory and the studio HDR file shown
+below. Copy the scene and model from `apps/Sandbox/assets` in the repository.
+This model embeds its geometry. For other scenes, include all referenced
+textures, buffers, and environments as well.
 
 ```text
 ShadowDemo/
   ForgeSimPlayer.exe
-  <package configuration>
+  ForgeSimPlayer.json
   scenes/DirectionalShadowTest.forgesim.json
   assets/
     models/ShadowTestCube.gltf
     shaders/
-    environments/
+    environments/studio_small_01_4k.hdr
 ```
 
-The intended startup scene is `scenes/DirectionalShadowTest.forgesim.json`
-and the asset root is `.`, both relative to the folder containing the
-executable. The scene already includes `assets/` in its model reference.
-Keep the shaders, bundled environments, and any model dependencies in
-their relative locations. Moving or renaming the whole folder should
-then preserve both paths regardless of the launch working directory.
+Save this UTF-8 JSON as `ShadowDemo/ForgeSimPlayer.json`.
+
+```json
+{
+  "version": 1,
+  "startupScene": "scenes/DirectionalShadowTest.forgesim.json",
+  "assetRoot": "."
+}
+```
+
+Both paths start at the folder containing the executable, regardless of the
+working directory. The scene references `assets/models/ShadowTestCube.gltf`,
+so `assetRoot` is `.` (the package folder). Setting it to `assets` would
+look for `assets/assets/models/ShadowTestCube.gltf`. No project manifest
+is needed. Use forward slashes and relative paths. Absolute paths, parent
+traversal, and links resolving outside the package are rejected for these
+fields.
+
+Move or rename the entire folder with its contents intact. For example,
+after renaming it to `Moved Demo`, run these commands from its parent in
+Git Bash to check startup without opening a visible window.
+
+```bash
+"./Moved Demo/ForgeSimPlayer.exe" --one-frame
+echo $?
+```
+
+If double-clicking closes the window immediately, run the same command from
+a terminal to see the error. Check the configuration filename and version,
+then the reported field or missing asset path. The package needs a working
+OpenGL context even for the hidden check.

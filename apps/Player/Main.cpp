@@ -1,4 +1,6 @@
 #include "ScenePlayback.hpp"
+#include "PlayerPackage.hpp"
+#include <ForgeSim/Platform/ApplicationPaths.hpp>
 
 #include <chrono>
 #include <iostream>
@@ -13,16 +15,27 @@ int main(int argc, char** argv)
 {
     try
     {
-        const bool once = argc == 3 && std::filesystem::path(argv[2]) == "--one-frame";
-        if (argc != 2 && !once)
+        const bool once = argc > 1 && std::filesystem::path(argv[argc - 1]) == "--one-frame";
+        const int paths = argc - 1 - (once ? 1 : 0);
+        if (paths > 1 || (paths == 1 && std::filesystem::path(argv[1]) == "--one-frame"))
         {
-            std::cerr << "Usage: ForgeSimPlayer <scene-path> [--one-frame]\n";
+            std::cerr << "Usage: ForgeSimPlayer [scene-path] [--one-frame]\n";
             return 2;
         }
 
+        std::filesystem::path scene;
+        std::optional<std::filesystem::path> root;
+        if (paths == 0)
+        {
+            const auto package = ForgeSim::LoadPlayerPackage(ForgeSim::Platform::ExecutableDirectory());
+            scene = package.startupScene;
+            root = package.assetRoot;
+        }
+        else scene = argv[1];
+
         using Clock = std::chrono::steady_clock;
         ForgeSim::Platform::GlfwWindow window({1280, 720, "ForgeSim Player"});
-        ForgeSim::ScenePlayback playback(argv[1]);
+        ForgeSim::ScenePlayback playback(scene, root);
         if (!once) window.Show();
         auto previous = Clock::now();
         while (!window.ShouldClose())

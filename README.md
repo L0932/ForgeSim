@@ -244,8 +244,9 @@ Move with WASD, hold the right mouse button to look around, scroll to adjust
 speed, and hold left Ctrl for slow movement. Close the window to exit.
 Append `--one-frame` for a hidden OpenGL launch check that exits after one frame.
 
-See the [ForgeSimPlayer guide](docs/ForgeSimPlayer.md) for camera controls,
-smoke tests, and how the player finds scenes and assets.
+To launch by double-clicking, place `ForgeSimPlayer.json` beside the executable.
+The [ForgeSimPlayer guide](docs/ForgeSimPlayer.md) covers the package layout,
+camera controls, and smoke tests.
 
 ## Documentation
 

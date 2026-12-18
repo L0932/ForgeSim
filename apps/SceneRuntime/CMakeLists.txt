@@ -20,6 +20,8 @@ add_library(ForgeSimSceneRuntime STATIC
     ../Sandbox/SceneAssetRoot.cpp
     ScenePlayback.cpp
     ScenePlayback.hpp
+    PlayerPackage.cpp
+    PlayerPackage.hpp
 )
 add_library(ForgeSim::SceneRuntime ALIAS ForgeSimSceneRuntime)
 target_include_directories(ForgeSimSceneRuntime PUBLIC . PRIVATE ../Sandbox)
