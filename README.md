@@ -244,9 +244,8 @@ Move with WASD, hold the right mouse button to look around, scroll to adjust
 speed, and hold left Ctrl for slow movement. Close the window to exit.
 Append `--one-frame` for a hidden OpenGL launch check that exits after one frame.
 
-The player uses the nearest `ForgeSim.project.json` to resolve model paths.
-Without a manifest it uses the scene's directory. The build copies shaders
-and bundled environments beside the executable. Keep models with the project.
+See the [ForgeSimPlayer guide](docs/ForgeSimPlayer.md) for camera controls,
+smoke tests, and how the player finds scenes and assets.
 
 ## Documentation
 
