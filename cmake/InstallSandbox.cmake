@@ -119,6 +119,7 @@ install(
 )
 
 function(forgesim_install_notice dependency source_file)
+    set_property(GLOBAL APPEND PROPERTY FORGESIM_NOTICE_FILES "${dependency}|${source_file}")
     if(NOT EXISTS "${source_file}")
         message(
             FATAL_ERROR

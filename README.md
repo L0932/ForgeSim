@@ -244,7 +244,8 @@ Move with WASD, hold the right mouse button to look around, scroll to adjust
 speed, and hold left Ctrl for slow movement. Close the window to exit.
 Append `--one-frame` for a hidden OpenGL launch check that exits after one frame.
 
-To launch by double-clicking, place `ForgeSimPlayer.json` beside the executable.
+Use **Build → Windows x64…** in the Release Sandbox to export a saved scene
+as a runnable folder. Double-click `ForgeSimPlayer.exe` inside the new folder.
 The [ForgeSimPlayer guide](docs/ForgeSimPlayer.md) covers the package layout,
 camera controls, and smoke tests.
 

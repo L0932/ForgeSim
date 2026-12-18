@@ -98,7 +98,9 @@ rendering sources shared with Sandbox. Those implementations still live in
 the playback and package interfaces and draws to the default framebuffer.
 Without a scene argument, Player resolves the startup scene and asset root
 from [ForgeSimPlayer.json](ForgeSimPlayer.md) beside the executable.
-Explicit scenes retain project manifest discovery. Editor export is separate.
+Explicit scenes retain project manifest discovery. Sandbox uses the scene
+transfer planner to stage a Windows player folder, checks it through the
+package loader, and publishes it by renaming the staging directory.
 
 The editor and player may share application-bootstrap and rendering code. They must not share editor-only widgets, editing history, docking state, or Dear ImGui authoring logic through the runtime dependency graph.
 

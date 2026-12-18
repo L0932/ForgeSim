@@ -93,8 +93,15 @@ namespace ForgeSim::Sandbox
                 {
                     const auto source = fs::canonical(root / reference);
                     if (!Inside(source, root))
-                        throw std::runtime_error("Model resolves outside the scene project.");
-                    const auto model = Assets::PlanModelImport(source);
+                        throw std::runtime_error("Model resolves outside the scene project: " + object.modelPath);
+                    const auto model = [&]
+                    {
+                        try { return Assets::PlanModelImport(source); }
+                        catch (const std::exception& error)
+                        {
+                            throw std::runtime_error(object.modelPath + ": " + error.what());
+                        }
+                    }();
                     ++plan.modelCount;
                     // Preserve the scene's authored model reference, including
                     // its filename; dependencies retain relative URI layouts.

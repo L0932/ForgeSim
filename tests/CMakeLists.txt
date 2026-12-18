@@ -1684,6 +1684,19 @@ forgesim_set_project_warnings(ForgeSimScreenshotTests)
 set_target_properties(ForgeSimScreenshotTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.Screenshot COMMAND ForgeSimScreenshotTests)
 
+if(TARGET ForgeSimExportRuntime)
+    add_executable(ForgeSimPlayerExportTests PlayerExportTest.cpp
+        ../apps/Sandbox/PlayerExport.cpp ../apps/Sandbox/SceneAssetTransfer.cpp)
+    target_include_directories(ForgeSimPlayerExportTests PRIVATE ../apps/Sandbox)
+    target_link_libraries(ForgeSimPlayerExportTests PRIVATE ForgeSim::SceneRuntime
+        ForgeSim::Assets ForgeSim::Renderer glm::glm-header-only)
+    target_compile_definitions(ForgeSimPlayerExportTests PRIVATE GLM_ENABLE_EXPERIMENTAL)
+    forgesim_set_project_warnings(ForgeSimPlayerExportTests)
+    add_dependencies(ForgeSimPlayerExportTests ForgeSimExportRuntime ForgeSimSandboxAssets)
+    add_test(NAME ForgeSim.Player.Export COMMAND ForgeSimPlayerExportTests
+        "$<TARGET_FILE_DIR:ForgeSimSandbox>")
+endif()
+
 if(TARGET ForgeSimPlayer)
     add_executable(ForgeSimPlayerPackageTests PlayerPackageTest.cpp)
     target_link_libraries(ForgeSimPlayerPackageTests PRIVATE ForgeSim::SceneRuntime)
