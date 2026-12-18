@@ -151,7 +151,7 @@ namespace ForgeSim::Assets
                 for (const auto& [key, child] : value.items())
                 {
                     if (extension && key == "uri")
-                        throw std::runtime_error("Import of extension-provided URIs is not supported yet.");
+                        throw std::runtime_error("Unsupported extension URI: " + child.dump());
                     RejectExtensionUris(child, extension || key == "extensions");
                 }
             else if (value.is_array())
@@ -215,11 +215,18 @@ namespace ForgeSim::Assets
                 if (!entry.contains("uri")) continue;
                 const auto uri = entry.at("uri").get<std::string>();
                 if (uri.starts_with("data:")) continue;
-                const auto relative = DecodeUri(uri);
-                const auto source = fs::canonical(model.parent_path() / relative);
-                if (!Within(source, model.parent_path()))
-                    throw std::runtime_error("Model dependency resolves outside the model folder.");
-                add(source, relative);
+                try
+                {
+                    const auto relative = DecodeUri(uri);
+                    const auto source = fs::canonical(model.parent_path() / relative);
+                    if (!Within(source, model.parent_path()))
+                        throw std::runtime_error("Model dependency resolves outside the model folder.");
+                    add(source, relative);
+                }
+                catch (const std::exception& error)
+                {
+                    throw std::runtime_error("Dependency '" + uri + "': " + error.what());
+                }
             }
         }
         return plan;

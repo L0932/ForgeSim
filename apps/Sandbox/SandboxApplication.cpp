@@ -23,6 +23,7 @@
 #include "SceneCameraFraming.hpp"
 #include "SceneCameraState.hpp"
 #include "SceneEnvironment.hpp"
+#include "PlayerExport.hpp"
 #include "EnvironmentImageImport.hpp"
 #include "ImportHeightImage.hpp"
 #include "SceneDocumentIO.hpp"
@@ -487,6 +488,10 @@ namespace ForgeSim::Sandbox
             RefreshSceneObjectTransforms(scene.Objects());
             m_Renderer.RefreshObjectBounds(scene.Objects());
         };
+#ifdef FORGESIM_WINDOWS_EXPORT
+        std::string buildResult;
+        bool showBuildResult = false;
+#endif
         const auto isVisibleInHierarchy = [&](SandboxObjectId id)
         {
             return scene.IsVisibleInHierarchy(id);
@@ -545,6 +550,9 @@ namespace ForgeSim::Sandbox
             refreshNodeBounds();
 
             const bool presentationMode = sceneViewportPanel.PresentationMode();
+#ifdef FORGESIM_WINDOWS_EXPORT
+            bool exportRequested = false;
+#endif
             if (!presentationMode)
             {
                 sceneFilePanel.DrawMenu(
@@ -556,6 +564,32 @@ namespace ForgeSim::Sandbox
 
                 screenshotTools.DrawMenu(sceneViewportPanel,!changePending && !transformEditor.IsActive() &&
                     !input.GetMouseButtonState(Platform::MouseButton::Right).held);
+#ifdef FORGESIM_WINDOWS_EXPORT
+                if (ImGui::BeginMainMenuBar())
+                {
+                    if (ImGui::BeginMenu("Build"))
+                    {
+                        exportRequested = ImGui::MenuItem("Windows x64...", nullptr, false,
+                            !changePending && !transformEditor.IsActive() &&
+                            !input.GetMouseButtonState(Platform::MouseButton::Right).held);
+                        ImGui::EndMenu();
+                    }
+                    ImGui::EndMainMenuBar();
+                }
+                if (showBuildResult)
+                {
+                    ImGui::OpenPopup("Windows x64 build");
+                    showBuildResult = false;
+                }
+                if (ImGui::BeginPopupModal("Windows x64 build", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+                {
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 36);
+                    ImGui::TextUnformatted(buildResult.c_str());
+                    ImGui::PopTextWrapPos();
+                    if (ImGui::Button("OK")) ImGui::CloseCurrentPopup();
+                    ImGui::EndPopup();
+                }
+#endif
             }
 
             SceneToolbarRequest toolbarRequest;
@@ -2018,6 +2052,43 @@ namespace ForgeSim::Sandbox
                 static_cast<std::uint32_t>(framebufferExtent.height),viewport.IsDrawable());
 
 			m_Window.SwapBuffers();
+#ifdef FORGESIM_WINDOWS_EXPORT
+            if (exportRequested)
+            {
+                try
+                {
+                    const auto startup = Platform::ShowFileDialog(m_Window, Platform::FileDialogMode::Open,
+                        {.defaultDirectory = m_EditorSession->DefaultSceneDirectory(),
+                         .suggestedFileName = {}, .title = L"Choose saved startup scene",
+                         .filterName = L"ForgeSim scenes", .filterPattern = L"*.json", .defaultExtension = {}});
+                    if (startup)
+                    {
+                        const auto destination = Platform::ShowFileDialog(m_Window, Platform::FileDialogMode::SelectFolder,
+                            {.defaultDirectory = startup->parent_path(), .suggestedFileName = {},
+                             .title = L"Choose parent folder for the Windows x64 build", .defaultExtension = {}});
+                        if (destination)
+                        {
+                            const auto app = BundledAssetDirectory().parent_path();
+                            const auto root = m_EditorSession->ScenePath() &&
+                                std::filesystem::equivalent(*startup, *m_EditorSession->ScenePath())
+                                ? m_EditorSession->ProjectRoot()
+                                : ResolveSceneAssetRoot(*startup, sceneOpenRoot.Override(), app).root;
+                            const auto output = ExportWindowsPlayer(*startup, root, *destination, app);
+                            buildResult = "Built " + output.string();
+                            Core::LogInfo(buildResult);
+                            showBuildResult = true;
+                        }
+                    }
+                }
+                catch (const std::exception& error)
+                {
+                    buildResult = std::string("Build failed: ") + error.what();
+                    Core::LogError(buildResult);
+                    showBuildResult = true;
+                }
+                static_cast<void>(timer.Restart());
+            }
+#endif
             if (transferAfterFrame)
             {
                 bool committed = false;

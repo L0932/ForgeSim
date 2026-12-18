@@ -20,6 +20,8 @@ contains the detailed implementation record.
 - Double-click ForgeSimPlayer to open the scene configured in
   `ForgeSimPlayer.json`. Relative paths keep working when you move the
   package folder (#188).
+- Export a saved scene with **Build → Windows x64…**. Each build creates
+  a new runnable folder with the player, dependencies, and notices (#189).
 - Remember recovered asset folders per scene across editor restarts without
   rewriting scene files (#111).
 - Offer a one-time texture fallback when opening scenes with unusable glTF

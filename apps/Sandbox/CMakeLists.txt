@@ -197,3 +197,10 @@ target_link_libraries(
 forgesim_set_project_warnings(ForgeSimSandbox)
 
 include("${PROJECT_SOURCE_DIR}/cmake/InstallSandbox.cmake")
+
+if(WIN32 AND TARGET ForgeSimPlayer AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    include("${PROJECT_SOURCE_DIR}/cmake/PlayerExport.cmake")
+    target_sources(ForgeSimSandbox PRIVATE PlayerExport.cpp PlayerExport.hpp)
+    target_compile_definitions(ForgeSimSandbox PRIVATE FORGESIM_WINDOWS_EXPORT)
+    add_dependencies(ForgeSimSandbox ForgeSimExportRuntime)
+endif()

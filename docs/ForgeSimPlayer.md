@@ -45,6 +45,34 @@ Expect `0` on success. A nonzero result indicates a launch, argument, or
 rendering failure. Use the visible launch to check materials, lighting,
 and framing.
 
+## Export from Sandbox
+
+1. Save the scene and any edits you want to include. Build reads the selected
+   file on disk. It leaves the open editor session alone.
+2. In the Windows x64 **Release** Sandbox, choose **Build → Windows x64…**.
+   Select the startup scene, then choose a parent folder for the build.
+3. Open the reported `Windows-x64` folder and double-click `ForgeSimPlayer.exe`.
+   Subsequent exports use `Windows-x64-2`, `Windows-x64-3`, and so on. A failed
+   export leaves previous builds intact.
+
+Use a Release build for distribution. Debug builds need the developer runtime.
+The menu requires both the Sandbox and Player CMake targets. Keep the
+`PlayerRuntime` directory beside the Sandbox executable.
+
+The active scene uses the editor's current project root. Other scenes use
+the scene-open override or nearest project manifest, falling back to the
+Sandbox application folder. If a dependency is missing, check the reported
+path and the project root before trying again.
+
+The exporter copies the scene to `startup.scene.json`, sets `assetRoot` to
+`content`, and preserves project-relative paths underneath it. It includes
+referenced glTF buffers and textures, height images, and the selected
+environment. External glTF files must stay beneath their model folder.
+The package also includes shaders, runtime files, launch instructions,
+library notices, and sample asset credits. Put your own asset credits in
+`ATTRIBUTION.md` at the project root to include them. Review the credits
+and redistribution permissions before sharing the folder.
+
 ## Double-click a packaged scene
 
 Put `ForgeSimPlayer.json` beside `ForgeSimPlayer.exe` and double-click the
