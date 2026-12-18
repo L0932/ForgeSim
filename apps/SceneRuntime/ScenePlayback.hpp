@@ -3,6 +3,7 @@
 #include <ForgeSim/Platform/GlfwWindow.hpp>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 namespace ForgeSim
 {
@@ -10,7 +11,8 @@ namespace ForgeSim
     class ScenePlayback final
     {
     public:
-        explicit ScenePlayback(const std::filesystem::path& scenePath);
+        explicit ScenePlayback(const std::filesystem::path& scenePath,
+            const std::optional<std::filesystem::path>& assetRoot = std::nullopt);
         ~ScenePlayback();
 
         void DrawFrame(Platform::GlfwWindow& window, float deltaSeconds);

@@ -95,8 +95,10 @@ window and event loop and destroys `ScenePlayback` before the OpenGL context.
 `ForgeSim::SceneRuntime` compiles the non-UI scene, camera, document and
 rendering sources shared with Sandbox. Those implementations still live in
 `apps/Sandbox`, a private include directory of the library. Player only sees
-the playback interface and draws to the default framebuffer. Startup scene
-configuration and player packaging remain future work.
+the playback and package interfaces and draws to the default framebuffer.
+Without a scene argument, Player resolves the startup scene and asset root
+from [ForgeSimPlayer.json](ForgeSimPlayer.md) beside the executable.
+Explicit scenes retain project manifest discovery. Editor export is separate.
 
 The editor and player may share application-bootstrap and rendering code. They must not share editor-only widgets, editing history, docking state, or Dear ImGui authoring logic through the runtime dependency graph.
 

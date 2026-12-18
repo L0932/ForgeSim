@@ -62,10 +62,11 @@ namespace ForgeSim
         }
     };
 
-    ScenePlayback::ScenePlayback(const std::filesystem::path& scenePath)
+    ScenePlayback::ScenePlayback(const std::filesystem::path& scenePath,
+        const std::optional<std::filesystem::path>& assetRoot)
     {
         const auto path = std::filesystem::absolute(scenePath);
-        const auto root = ResolveSceneAssetRoot(path, std::nullopt, path.parent_path());
+        const auto root = ResolveSceneAssetRoot(path, assetRoot, path.parent_path());
         m_State = std::make_unique<State>(path, root.root);
     }
 

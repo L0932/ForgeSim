@@ -1684,6 +1684,13 @@ forgesim_set_project_warnings(ForgeSimScreenshotTests)
 set_target_properties(ForgeSimScreenshotTests PROPERTIES FOLDER "ForgeSim/Tests")
 add_test(NAME ForgeSim.Sandbox.Screenshot COMMAND ForgeSimScreenshotTests)
 
+if(TARGET ForgeSimPlayer)
+    add_executable(ForgeSimPlayerPackageTests PlayerPackageTest.cpp)
+    target_link_libraries(ForgeSimPlayerPackageTests PRIVATE ForgeSim::SceneRuntime)
+    forgesim_set_project_warnings(ForgeSimPlayerPackageTests)
+    add_test(NAME ForgeSim.Player.Package COMMAND ForgeSimPlayerPackageTests)
+endif()
+
 add_executable(ForgeSimEditorWorkspaceTests EditorWorkspaceTest.cpp)
 target_link_libraries(ForgeSimEditorWorkspaceTests PRIVATE ForgeSim::Editor ForgeSim::ImGui)
 forgesim_set_project_warnings(ForgeSimEditorWorkspaceTests)
