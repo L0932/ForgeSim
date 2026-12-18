@@ -450,14 +450,14 @@ This phase establishes general runtime capabilities required by chess, immersive
 
 ## Standalone Player
 
-- [ ] Create an editor-independent `ForgeSimPlayer` target
-- [ ] Keep Dear ImGui editor systems out of the player dependency graph
-- [ ] Load a packaged project manifest
-- [ ] Load a configured startup scene
+- [x] Create an editor-independent `ForgeSimPlayer` target
+- [x] Keep Dear ImGui editor systems out of the player dependency graph
+- [x] Load a packaged project manifest (`ForgeSimPlayer.json`)
+- [x] Load a configured startup scene
 - [ ] Reuse the established fixed-step and rendering lifecycle
 - [ ] Support clean startup, fatal-error reporting, and deterministic shutdown
-- [ ] Preserve the existing editor and Sandbox workflows
-- [ ] Run without access to the source or build checkout
+- [x] Preserve the existing editor and Sandbox workflows
+- [x] Run without access to the source or build checkout
 
 ## Runtime Input and Application Logic
 
@@ -471,15 +471,15 @@ This phase establishes general runtime capabilities required by chess, immersive
 
 ## Project Build and Packaging
 
-- [ ] Select and persist a startup scene
-- [ ] Add a **Build → Windows x64** workflow
-- [ ] Collect transitively referenced project assets
+- [x] Select and persist a startup scene
+- [x] Add a **Build → Windows x64** workflow
+- [x] Collect transitively referenced project assets
 - [ ] Validate missing, external, unsupported, and non-redistributable assets
-- [ ] Copy the prebuilt player and required runtime dependencies
-- [ ] Write packaged runtime configuration
+- [x] Copy the prebuilt player and required runtime dependencies
+- [x] Write packaged runtime configuration
 - [ ] Generate third-party attribution information
 - [ ] Produce a runnable folder and optional ZIP
-- [ ] Prevent packaged projects from depending on the original project location
+- [x] Prevent packaged projects from depending on the original project location
 - [ ] Validate the output as a standard user on a clean machine
 
 ## Initial OpenXR Runtime
